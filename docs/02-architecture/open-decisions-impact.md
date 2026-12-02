@@ -193,7 +193,7 @@
 - **Database Impact:** `backup_history` records `encryption_scheme_version` and key-wrapping mode (never storing the plaintext passphrase/recovery key).
 - **Functional Impact:** Defines onboarding/backup setup UX and replacement-device restore UX; directly determines how a user recovers data if original phone is lost.
 - **Available Implementation Approaches:**
-  1. *User-defined Backup Passphrase* (Argon2id / PBKDF2-HMAC-SHA256 deriving KEK to unwrap random 256-bit DEK).
+  1. *User-defined Backup Passphrase* (`PBKDF2-HMAC-SHA256`, `600,000` iterations deriving KEK to unwrap random 256-bit DEK).
   2. *App-generated 256-bit Recovery Key* (formatted as human-readable mnemonic/hex blocks saved by user).
   3. *Dual-slot Envelope Encryption:* Random 256-bit DEK wrapped by **both** a user passphrase slot and an exported Recovery Key slot.
 - **Recommended Approach (Technically Justified):** **Approach 3 (or 1)** — Envelope encryption allows changing passphrases without re-encrypting large archives and ensures zero dependency on Device A's hardware Keystore/Keychain.

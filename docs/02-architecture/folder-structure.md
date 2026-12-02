@@ -77,7 +77,7 @@ RUVILO/
 │   │   ├── security/
 │   │   │   ├── SecureStorageService.ts   # Keychain / Keystore adapter
 │   │   │   ├── BiometricAuthService.ts
-│   │   │   ├── PinService.ts             # Salted PBKDF2/Argon2 PIN hash + lockout
+│   │   │   ├── PinService.ts             # Salted PBKDF2-HMAC-SHA256 PIN hash + lockout
 │   │   │   └── CryptoService.ts          # AES-256-GCM, SHA-256, KDF
 │   │   ├── storage/
 │   │   │   ├── AttachmentFileStore.ts    # App-private receipt storage & orphan cleanup

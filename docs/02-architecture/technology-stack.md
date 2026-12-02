@@ -18,7 +18,7 @@
 | **CI/CD & Local Build** | Can build completely locally (`npx expo run:android`, `npx expo run:ios`, Xcode/Gradle) without mandatory EAS cloud dependency. | Standard local Gradle / Xcode builds. |
 | **Maintenance Risk** | Upgrades follow synchronized Expo SDK releases (strong compatibility testing across core native packages). | Must independently align React Native core upgrades with 6–8 separate third-party native modules. |
 
-**Ratified Decision (`ADR-002`, `ACCEPTED 2026-12-02`):** **Expo Development Builds (Prebuild / Continuous Native Generation)** targeting React Native 0.76+ New Architecture. **Expo Go is explicitly excluded as a production development environment.** Prior to project initialization, confirm the exact Expo SDK + React Native compatibility matrix against Android `8.0 / API 26+` (`NFR-COMPAT-001`) and iOS `15.1+` (`NFR-COMPAT-002`).
+**Ratified Decision (`ADR-002`, `ACCEPTED 2026-12-02`):** **Expo Development Builds (Prebuild / Continuous Native Generation)** targeting React Native 0.76+ New Architecture. **Expo Go is explicitly excluded as a production development environment.** Step 7 PoC inspection (`2026-12-02`) confirmed **Expo SDK `55`** (`expo@55.0.32`, `react-native@0.83.10`, `expo-sqlite@55.0.20`, requiring `node >= 20.19.4`) retains Android `API 24+` (`NFR-COMPAT-001` targets `26+`) and iOS `15.1+` (`NFR-COMPAT-002`), whereas Expo SDK `58` raises iOS deployment baselines; full compatibility matrix is documented in [expo-compatibility-matrix.md](file:///d:/learning/RUVILO/docs/02-architecture/expo-compatibility-matrix.md) (on-device runtime verification remains `NOT TESTED`).
 
 ---
 
@@ -91,7 +91,7 @@
 
 ### 2.8 Local Filesystem, Compression & Cryptography (Attachments & Backup)
 - **Recommended Filesystem:** **`expo-file-system`** (Expo Dev Build) or **`react-native-fs` / `react-native-blob-util`** (RN CLI) + **`expo-image-picker` / `expo-document-picker`** (or `react-native-image-picker` / `react-native-document-picker`).
-- **Recommended Compression & Crypto:** Native/JSI zlib/zip (**`react-native-zip-archive`** or streaming zip) + JSI/native AES-256-GCM + SHA-256 + PBKDF2/Argon2 (**`react-native-quick-crypto`** or native WebCrypto/JSI crypto module; avoid slow pure-JS encryption for large attachment archives).
+- **Recommended Compression & Crypto:** Native/JSI zlib/zip (**`react-native-zip-archive`** or streaming zip) + JSI/native AES-256-GCM + SHA-256 + PBKDF2-HMAC-SHA256 (`600,000` iterations per `ADR-011`) (**`react-native-quick-crypto`** or native WebCrypto/JSI crypto module; avoid slow pure-JS encryption for large attachment archives).
 - **Considerations:** Native streaming/file-level compression & encryption prevent JavaScript OOM crashes when backing up hundreds of receipt images.
 
 ### 2.9 Background Scheduling (Automatic Backup)
@@ -112,7 +112,7 @@
 | Layer / Concern | Approved Choice | Notes / Conditions |
 |---|---|---|
 | Build Workflow | Expo Development Builds (`expo prebuild` / CNG) | Expo Go excluded for production (`ADR-002`) |
-| Framework & Language | React Native (0.76+ New Arch) + TypeScript (`strict`) | Android `API 26+` (`NFR-COMPAT-001`), iOS `15.1+` (`NFR-COMPAT-002`) |
+| Framework & Language | React Native (`0.83.10` / Expo SDK `55`, `node >= 20.19.4`) + TypeScript (`strict`) | Android `API 26+` (`NFR-COMPAT-001`), iOS `15.1+` (`NFR-COMPAT-002`); see [expo-compatibility-matrix.md](file:///d:/learning/RUVILO/docs/02-architecture/expo-compatibility-matrix.md) |
 | Navigation | React Navigation (Native Stack + Bottom Tabs) | Typed params (`ADR-001`) |
 | Local Database | `expo-sqlite` with SQLCipher | Conditionally approved pending 8-point SQLCipher PoC (`ADR-003`) |
 | Data Access | Typed SQLite Repositories + `TransactionManager` | Parameterized SQL + composite tenant FKs (`ADR-004`, `ADR-007`) |

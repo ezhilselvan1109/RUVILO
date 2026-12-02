@@ -79,13 +79,13 @@
   - *Visibility:* High user reassurance (users see `.rvbak` files with dates/sizes in their Drive).
   - *Accidental Deletion Risk:* **Higher** — users may accidentally trash or rename files in Google Drive.
   - *Replacement-Device Restore:* Works across devices sharing the same Google account and RUVILO OAuth client ID (`drive.file` grants access to files created by the same app client).
-- **Review Note:** Both options satisfy least privilege (`NFR-PRIVACY-001`). Stakeholder decision is requested on whether **tamper safety (`appDataFolder`)** or **user Drive visibility (`drive.file`)** is preferred.
+- **Ratified Choice (`ADR-010`, `ACCEPTED 2026-12-02`):** Hidden `appDataFolder` (`https://www.googleapis.com/auth/drive.appdata`) ratified to prevent accidental user deletion/renaming while supporting replacement-device discovery.
 
 ---
 
 ### 2.5 `ADR-011` — Backup Encryption
 - **AES-256-GCM & Integrity Verification:** Provides authenticated encryption (confidentiality + ciphertext tamper detection via GCM auth tag) wrapping a ZIP containing `manifest.json` (with per-file SHA-256 digests), `ruvilo_snapshot.db`, and `attachments/`.
-- **Key Derivation & Portable Recovery Credentials (`OD-013`):** Deriving KEK from the user's passphrase/recovery key via **Argon2id** (or PBKDF2-HMAC-SHA256 ≥ 310,000 iterations + 128-bit random salt) wraps a random 256-bit DEK stored in the `.rvbak` header. **No original-device Keystore/Keychain key is required for Device B decryption.**
+- **Key Derivation & Portable Recovery Credentials (`OD-013`):** Deriving KEK from the user's passphrase/recovery key via **PBKDF2-HMAC-SHA256 (`600,000` iterations + 128-bit random salt)** wraps a random 256-bit DEK stored in the `.rvbak` header. **No original-device Keystore/Keychain key is required for Device B decryption.**
 - **Automatic Background Backup Compatibility (Important Architectural Detail):**
   - Background tasks (`WorkManager`/`BGTaskScheduler`) run while the user is not present to type a passphrase.
   - Solution in `ADR-011`: During backup setup, cache **a copy of the backup wrapping public/vault DEK (or KEK)** in Device A's OS Secure Storage (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` / Android Keystore) solely to allow Device A's background worker to encrypt snapshots unattended—while **always** writing the portable Recovery-Passphrase/Recovery-Key-wrapped DEK slot into every `.rvbak` header so Device B can always decrypt without Device A!
@@ -95,7 +95,7 @@
 ---
 
 ### 2.6 Financial Recognition Policy (`financial-data-design.md`)
-`financial-data-design.md` §4 currently leaves open whether MVP **Net Profit** uses **Cash-Paid** or **Accrual** payroll recognition when a payroll is finalized in Month 1 and paid in Month 2.
+`financial-data-design.md` §4 ratifies **Cash-Paid Payroll Basis (`FIN-REC-001` Option A)** for MVP **Cash-Basis Net Profit** when payroll is finalized in Month 1 and paid in Month 2.
 
 - **Exact Distinctions Recommended for MVP Clarity:**
   1. **Cash Balance (Physical Drawer Liquidity as of Date $D$):** Opening Cash + Cash Adjustments + Cash Inflows (Cash Income + Cash Advance Repayments) − Cash Outflows (Cash Expenses + Cash Salary Payouts + Cash Salary Advances). *Excludes UPI, Bank, Card.*

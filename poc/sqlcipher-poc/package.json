@@ -1,0 +1,23 @@
+{
+  "name": "ruvilo-sqlcipher-poc",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "prebuild:android": "npx expo prebuild --platform android --clean",
+    "prebuild:ios": "npx expo prebuild --platform ios --clean",
+    "verify:crypto": "node poc-crypto-verify.mjs"
+  },
+  "dependencies": {
+    "expo": "55.0.32",
+    "expo-file-system": "55.0.26",
+    "expo-secure-store": "55.0.18",
+    "expo-sqlite": "55.0.20",
+    "react": "19.2.0",
+    "react-native": "0.83.10"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.2"
+  }
+}

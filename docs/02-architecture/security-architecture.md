@@ -29,7 +29,7 @@ RUVILO strictly separates four independent security layers—none may be conflat
 ## 3. Application Lock, PIN & Biometrics (`OD-009` Option A)
 
 - **Optional App Lock:** User chooses whether to enable App Lock PIN (and optional OS biometric convenience unlock) in Security Settings (`FR-SETTINGS-001`).
-- **PIN Storage & Brute-Force Protection:** Salted PBKDF2-HMAC-SHA256 / Argon2id PIN hash stored in Android Keystore / iOS Keychain (never plaintext in SQLite), with exponential lockout throttling after failed attempts.
+- **PIN Storage & Brute-Force Protection:** Salted PBKDF2-HMAC-SHA256 PIN hash stored in Android Keystore / iOS Keychain (never plaintext in SQLite), with exponential lockout throttling after failed attempts.
 - **Biometrics:** Convenience unlock backed by `expo-local-authentication`, always falling back to local PIN.
 
 ---
