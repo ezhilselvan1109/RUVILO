@@ -19,5 +19,6 @@ Project task tracker for **RUVILO**.
 
 | ID | Task | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| `TASK-000` | Workspace Initialization | `REVIEW` | Initial directories (`.agents/`, `docs/`, `src/`, `assets/`, `tests/`) and root documentation (`README.md`, `AGENTS.md`, `TASKS.md`, `CHANGELOG.md`) created. Awaiting user approval before next preparation phase. |
-| `TASK-001` | Project Overview & Core Requirements Documentation | `NOT_STARTED` | Populate `docs/00-project-overview/` and `docs/01-requirements/` after workspace initialization approval. |
+| `TASK-000` | Workspace Initialization | `COMPLETED` | Initial directories (`.agents/`, `docs/`, `src/`, `assets/`, `tests/`) and root documentation (`README.md`, `AGENTS.md`, `TASKS.md`, `CHANGELOG.md`) created and verified. |
+| `TASK-001` | Project Overview & Core Requirements Documentation | `REVIEW` | Created 4 docs in `docs/00-project-overview/` and 8 docs in `docs/01-requirements/` (`BR-001`–`BR-014`, 50 `FR-*`, 17 `NFR-*`, 27 `US-*`, 41 `AC-*`, 14 `OD-*`, full traceability matrix). Consistency check passed; awaiting user approval and open-decision sign-off. |
+| `TASK-002` | System Architecture & Data Design | `NOT_STARTED` | Populate `docs/02-architecture/` after `TASK-001` approval and open decision resolution (`OD-001`–`OD-014`). |
