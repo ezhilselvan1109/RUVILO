@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — RUVILO
 
-**Document Status:** Draft for Review  
+**Document Status:** `APPROVED` (`2026-12-02`)  
 **Project:** RUVILO — Offline-first Business Management Mobile Application  
 **Target Platforms:** Android & iOS (React Native + TypeScript)
 
@@ -27,7 +27,7 @@ RUVILO is a single-device, offline-first mobile business management system. It m
 
 ## 4. Operating Environment
 
-- **Mobile OS:** Android and iOS (supported versions proposed in [non-functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/non-functional-requirements.md) under `NFR-COMPAT-001` and `NFR-COMPAT-002`).
+- **Mobile OS:** Android (`8.0 / API 26+`) and iOS (`15.1+`) (approved targets in [non-functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/non-functional-requirements.md) under `NFR-COMPAT-001` and `NFR-COMPAT-002`; unverified until tested).
 - **Application Runtime:** React Native with TypeScript.
 - **Primary Data Store:** Local SQLite database on device internal storage.
 - **Attachment Store:** Local app-private file storage for income/expense receipt attachments.
@@ -76,7 +76,7 @@ Complete workflows, validations, error scenarios, and acceptance criteria are sp
 
 ## 7. Non-Functional Requirements Index
 
-Measurable targets and proposed benchmarks are defined in [non-functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/non-functional-requirements.md):
+Measurable targets and approved acceptance benchmarks (unverified until tested) are defined in [non-functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/non-functional-requirements.md):
 - `NFR-OFFLINE-001` (Offline Availability)
 - `NFR-PERF-001`, `NFR-PERF-002` (Performance)
 - `NFR-STARTUP-001` (Application Startup)
@@ -96,7 +96,7 @@ Measurable targets and proposed benchmarks are defined in [non-functional-requir
 
 | ID | Interface | Purpose & Constraints |
 |---|---|---|
-| `EIR-001` | **Google OAuth 2.0 (Native Mobile Flow)** | Authorizes access strictly to RUVILO's Google Drive backup scope (`drive.appdata` or dedicated backup folder — decided in architecture). Must never be used for RUVILO owner login. |
+| `EIR-001` | **Google OAuth 2.0 (Native Mobile PKCE Flow)** | Authorizes access strictly to RUVILO's private `appDataFolder` via the `drive.appdata` OAuth scope (`ADR-010`). Must never be used for RUVILO owner login. |
 | `EIR-002` | **Google Drive REST API** | Uploads encrypted backup archives, lists backup version metadata, and downloads backup snapshots for restore. Never used for live queries or delta sync. |
 | `EIR-003` | **Device Media / Document Picker & Private Storage** | Allows attaching receipt images/files to income and expense records, stored inside app-private local storage and included in backup archives. |
 | `EIR-004` | **OS Biometric / Local Lock APIs** | Supports optional/configured biometric unlock paired with local PIN fallback (`OD-009`). |
@@ -132,15 +132,15 @@ Measurable targets and proposed benchmarks are defined in [non-functional-requir
 | `BRR-005` | **Integrity & Version Verification:** Before applying any restore, the app must verify archive checksum, schema compatibility, and successful decryption. |
 | `BRR-006` | **Conflict Warning & Atomic Replacement:** Restoring an older backup over newer local data must detect timestamp/version divergence, warn the user explicitly (`OD-008`), and execute atomically with rollback if any step fails. |
 
-### Technical Decisions Deferred to Architecture Phase (`docs/02-architecture/`)
-1. SQLite library selection and encryption-at-rest strategy (e.g., SQLCipher vs OS filesystem protection).
-2. Google Drive storage location (`appDataFolder` hidden app space vs user-visible `RUVILO Backups` folder).
-3. Backup archive format (e.g., encrypted ZIP/tar containing SQLite hot-backup/VACUUM INTO file + attachment blobs + JSON manifest).
-4. Cross-device key derivation scheme (PBKDF2/Argon2 passphrase vs 256-bit recovery key) for `OD-013`.
-5. Background scheduling mechanism on Android (WorkManager) and iOS (BGAppRefreshTask/BGProcessingTask) plus foreground fallback trigger.
-6. Schema migration and backward-compatible restore migration pipeline when restoring an older app schema onto a newer app version.
+### Technical Decisions Ratified in Architecture Phase (`docs/02-architecture/`)
+1. SQLite library & DB encryption: `expo-sqlite` with SQLCipher (`ADR-003`, conditionally approved subject to mandatory 8-point SQLCipher PoC).
+2. Google Drive storage location: private `appDataFolder` via `drive.appdata` scope (`ADR-010`).
+3. Backup archive format: compressed ZIP containing consistent SQLite snapshot + attachment blobs + SHA-256 `manifest.json`, encrypted with AES-256-GCM (`ADR-011`).
+4. Cross-device key derivation scheme: KDF-derived KEK from portable recovery passphrase with optional recovery key (`OD-013`, `ADR-011`).
+5. Background scheduling: best-effort Android `WorkManager` / iOS `BGTaskScheduler` via `expo-background-task`.
+6. Schema migration: versioned forward-only migrations (`PRAGMA user_version` + `schema_migrations` + `.db.bak` safety copies) (`ADR-012`).
 
 ## 12. Constraints and Dependencies
 
-- **Constraints:** React Native + TypeScript only; SQLite primary local DB; Android & iOS platforms; offline-first mandatory; no live cloud DB or sync.
-- **Dependencies:** Resolution of open business decisions in [open-decisions.md](file:///d:/learning/RUVILO/docs/01-requirements/open-decisions.md) prior to finalizing data schema and domain rules.
+- **Constraints:** React Native + TypeScript only; SQLite primary local DB; Android (API 26+) & iOS (15.1+) platforms; offline-first mandatory; no live cloud DB or sync.
+- **Dependencies:** All 14 business decisions (`OD-001`–`OD-014`), 7 NFR target benchmarks, 12 ADRs, `FIN-REC-001`, and `ARCH-FIX-001` are recorded in [owner-approval-register.md](file:///d:/learning/RUVILO/docs/01-requirements/owner-approval-register.md); implementation remains gated on the mandatory `ADR-003` SQLCipher proof-of-concept and React Native / Expo SDK OS compatibility matrix verification.

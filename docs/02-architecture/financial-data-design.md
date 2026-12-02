@@ -1,90 +1,92 @@
 # Financial and Cash Data Architecture — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
-**Related Requirements:** `FR-INCOME-001`–`003`, `FR-EXPENSE-001`–`003`, `FR-CASH-001`–`002`, `FR-PAYROLL-003`, `FR-ADVANCE-001`–`002`  
-**Open Decision Dependencies:** `OD-005`, `OD-007`, `OD-010`, `OD-014`
+**Document Status:** `APPROVED` (`2026-12-02` — `FIN-REC-001` Option A, `ADR-009`, `OD-005`, `OD-007`, `OD-014`, `ARCH-FIX-001`)  
+**Related Requirements:** `FR-INCOME-001`–`003`, `FR-EXPENSE-001`–`003`, `FR-CASH-001`–`002`, `FR-PAYROLL-003`, `FR-ADVANCE-001`–`002`
 
 ---
 
-## 1. Architectural Pattern: Hybrid Source Transactions + Unified `payment_records` Ledger
+## 1. Architectural Pattern: Hybrid Source Transactions + Unified `payment_records` Ledger (`ADR-009`)
 
-### Options Evaluated
-1. **Pure Source-Table Aggregation (No Unified Ledger):** Cash Management unions `income_transactions`, `expense_transactions`, `salary_advances`, `advance_repayments`, and `cash_adjustments` on every query.
-   - *Drawback:* Complex 5-way `UNION ALL` queries on every Dashboard/Cash render and harder to enforce single-posting invariants.
-2. **Pure Single Ledger (All Income/Expense/Payroll Mixed in One Table):**
-   - *Drawback:* Loses rich domain columns (`category_id`, `salary_payment_id`, `vendor_name`, `adjustment_type`) or creates sparse nullable tables.
-3. **Recommended — Hybrid Approach (Domain Source Tables + Unified `payment_records` Channel Ledger):**
-   - Domain tables (`income_transactions`, `expense_transactions`, `salary_advances`, `advance_repayments`, `cash_adjustments`) store full domain semantics and category/payroll linkages.
-   - Every monetary flow affecting `Cash`, `UPI`, `Bank`, or `Card` atomically writes (in the same `BEGIN IMMEDIATE` transaction) exactly one active row in `payment_records` with `(source_type, source_id, direction, payment_method, amount_paise, transaction_date)`.
-
-### Why Hybrid Is Optimal for RUVILO
-- **Fast O(indexed) Cash & Channel Queries:** Cash Balance and daily Cash/UPI/Bank/Card summaries scan a single indexed table `payment_records(business_id, transaction_date, payment_method, status)`.
-- **Structural Duplicate-Posting Prevention:** Partial unique index `UNIQUE (source_type, source_id) WHERE status = 'POSTED'` guarantees no event can post twice to Cash Management.
-- **Clean Separation of Cash Movements vs. P&L Expenses:** Non-P&L cash movements (`SALARY_ADVANCE`, `ADVANCE_REPAYMENT`, `CASH_ADJUSTMENT`) appear in `payment_records` (affecting Cash/Bank balances) while remaining completely separate from `income_transactions` and `expense_transactions` (affecting Operating Surplus and Net Profit).
+- Domain tables (`income_transactions`, `expense_transactions`, `salary_advances`, `advance_repayments`, `cash_adjustments`) preserve full domain semantics, categories, attachments, and payroll/period links.
+- Every active monetary movement affecting `CASH`, `UPI`, `BANK`, or `CARD` atomically writes (inside the same `BEGIN IMMEDIATE` transaction) **at most one active row** in `payment_records` enforced by `UNIQUE (source_type, source_id) WHERE status = 'POSTED'`.
 
 ---
 
 ## 2. Transaction & Posting Rules (Zero Double-Counting)
 
-| Business Event | Domain Record Created | `payment_records` Posting | P&L Impact (`Income` / `Expense`) | Cash / Channel Impact |
+| Business Event | Domain Record Created | `payment_records` Posting | P&L Impact | Cash / Channel Impact |
 |---|---|---|---|---|
 | **Record Income** (`FR-INCOME-001`) | `income_transactions` | `source_type='INCOME'`, `INFLOW` | **+Income** | **+Channel Balance** (`CASH`/`UPI`/`BANK`/`CARD`) |
-| **Record Direct Expense** (`FR-EXPENSE-001`) | `expense_transactions` (`salary_payment_id = NULL`) | `source_type='EXPENSE'`, `OUTFLOW` | **+Expense** | **−Channel Balance** |
-| **Finalize Payroll (with Advance Deduction)** (`FR-PAYROLL-002`) | `payroll_items` (`FINALIZED`) + `advance_repayments` (`PAYROLL_DEDUCTION`) | **None at finalization** *(non-cash deduction; cash already moved when advance was issued)* | **Recognized payroll cost** *(see §4)* | **0** *(until salary is paid)* |
-| **Pay Salary** (`FR-PAYROLL-003`) | `salary_payments` + 1 linked `expense_transactions` (`salary_payment_id`) | `source_type='EXPENSE'` (linked to that `expense_transactions.id`), `OUTFLOW` | **Salary Expense** (`paid` or `finalized` per §4) | **−Channel Balance** (`amount_paise` paid) |
-| **Issue Salary Advance** (`FR-ADVANCE-001`) | `salary_advances` | `source_type='SALARY_ADVANCE'`, `OUTFLOW` | **0** *(Employee receivable, NOT expense)* | **−Channel Balance** |
-| **Manual Advance Repayment** (`FR-ADVANCE-002`) | `advance_repayments` (`MANUAL`) | `source_type='ADVANCE_REPAYMENT'`, `INFLOW` | **0** *(Receivable recovery, NOT income)* | **+Channel Balance** |
-| **Opening Cash / Drawer Adjustment** (`OD-014`) | `cash_adjustments` (`CASH`) | `source_type='CASH_ADJUSTMENT'`, `INFLOW` or `OUTFLOW` | **0** *(Capital/Drawer adjustment, NOT revenue/cost)* | **±Cash Balance** |
+| **Record Direct Expense** (`FR-EXPENSE-001`) | `expense_transactions` (`salary_payment_id = NULL`) | `source_type='EXPENSE'`, `OUTFLOW` | **+Non-Salary Expense** | **−Channel Balance** |
+| **Finalize Payroll (with Advance Deduction)** (`FR-PAYROLL-002`) | `payroll_items` (`FINALIZED`) + `advance_repayments` (`PAYROLL_DEDUCTION`) | **0** *(non-cash deduction; cash moved when advance was issued)* | **0 on Cash-Basis Net Profit**; increases **Payable Salaries** | **0** *(until salary is paid)* |
+| **Pay Salary (Full or Installment)** (`FR-PAYROLL-003`, `OD-005`) | `salary_payments` + 1 linked `expense_transactions` (`salary_payment_id`) | `source_type='EXPENSE'` (linked to that expense ID), `OUTFLOW` | **+Paid Salary Expense** *(reduces Payable Salaries)* | **−Channel Balance** (`amount_paise` paid) |
+| **Issue Salary Advance** (`FR-ADVANCE-001`) | `salary_advances` | `source_type='SALARY_ADVANCE'`, `OUTFLOW` | **0** *(Employee receivable, NEVER expense)* | **−Channel Balance** |
+| **Manual Advance Repayment** (`FR-ADVANCE-002`) | `advance_repayments` (`MANUAL`) | `source_type='ADVANCE_REPAYMENT'`, `INFLOW` | **0** *(Receivable recovery, NEVER income)* | **+Channel Balance** |
+| **Opening Cash / Drawer Adjustment** (`OD-014`, `ARCH-FIX-001` §F) | `cash_adjustments` (`CHECK (payment_method = 'CASH')`) | `source_type='CASH_ADJUSTMENT'`, `CASH` `INFLOW`/`OUTFLOW` | **0** *(Never income or expense)* | **±Physical Cash Balance** |
 
-> **Critical Duplicate-Posting Safeguard:**
-> 1. `expense_transactions` enforces `UNIQUE (salary_payment_id) WHERE salary_payment_id IS NOT NULL`, preventing two expense rows for one salary payment.
-> 2. Payroll-linked `expense_transactions` rows cannot be directly edited or deleted from Expense Management (`FR-EXPENSE-002`).
-> 3. Payroll Advance Deduction (`PAYROLL_DEDUCTION`) never creates a `payment_records` cash inflow because net cash paid out to the employee is already reduced by `advance_deduction_paise`!
-
----
-
-## 3. Payment Channel Differentiation
-
-Every movement in `payment_records` carries an explicit enum `payment_method`:
-- `CASH`: Physical cash drawer / till.
-- `UPI`: Unified Payments Interface digital transfers.
-- `BANK`: Direct bank transfer / NEFT / IMPS / cheque cleared.
-- `CARD`: Debit/credit card terminal / POS settlements.
-
-**Daily & Period Aggregations (`FR-CASH-001`):**
-- **Cash Received:** `SUM(amount_paise)` where `payment_method = 'CASH'` and `direction = 'INFLOW'` (operational + manual repayments + cash inflows, or broken down cleanly between Operational Cash In vs Opening/Adjustments).
-- **Cash Paid:** `SUM(amount_paise)` where `payment_method = 'CASH'` and `direction = 'OUTFLOW'`.
-- **UPI / Bank / Card Totals:** Reported per channel (`Inflows`, `Outflows`, `Net Channel Movement`) strictly isolated from physical **Cash Balance**.
+> **Duplicate-Posting Safeguards (`ARCH-FIX-001` §D):**
+> 1. `expense_transactions` enforces `UNIQUE (salary_payment_id) WHERE salary_payment_id IS NOT NULL AND status = 'ACTIVE'`, guaranteeing one active expense per salary payout while allowing replacement if a payout is reversed.
+> 2. Payroll-linked `expense_transactions` rows cannot be edited or deleted directly in Expense Management (`FR-EXPENSE-002`).
+> 3. Payroll Advance Deductions (`PAYROLL_DEDUCTION`) never post to `payment_records` or `expense_transactions`.
 
 ---
 
-## 4. Exact Separation: Cash Balance vs. Operating Surplus vs. Net Profit
+## 3. Payment Channel Differentiation & `CASH`-Only Adjustments
 
-Per `FR-CASH-002` and `AC-CASH-002`, RUVILO enforces three distinct definitions and labels:
-
-### 4.1 Cash Balance (Physical Liquidity on Hand)
-$$\text{Cash Balance}_{\text{as of } D} = \sum_{\substack{\text{method}=\text{CASH} \\ \text{date} \le D}} \text{Inflows}_{\text{paise}} - \sum_{\substack{\text{method}=\text{CASH} \\ \text{date} \le D}} \text{Outflows}_{\text{paise}}$$
-- **Includes:** Opening Cash, Owner Cash Deposits/Withdrawals (`cash_adjustments`), Cash Sales/Income, Cash Expenses, Cash Salary Payouts, Cash Salary Advances, Cash Manual Advance Repayments.
-- **Excludes:** All `UPI`, `Bank`, and `Card` transactions.
-
-### 4.2 Operating Surplus (Period Core Operating Cash-Basis / Payment-Channel Operating Result)
-$$\text{Operating Surplus}_{[D_1, D_2]} = \sum_{[D_1, D_2]} \text{Active Income}_{\text{all methods}} - \sum_{[D_1, D_2]} \text{Active Operating \& Salary Payout Expenses}_{\text{all methods}}$$
-- **Includes:** Income and Expense transactions across **all** payment channels (`Cash`, `UPI`, `Bank`, `Card`).
-- **Excludes:** Opening Cash, Owner Deposits/Withdrawals (`cash_adjustments`), and Employee Salary Advance issuances/manual repayments (which are balance-sheet receivable transfers, not operating revenue/cost).
-
-### 4.3 Net Profit (Period Economic Earnings)
-$$\text{Net Profit}_{[D_1, D_2]} = \sum_{[D_1, D_2]} \text{Recognized Income} - \sum_{[D_1, D_2]} \left(\text{Non-Salary Operating Expenses} + \text{Recognized Payroll Cost}\right)$$
-
-> **Assumptions Requiring Stakeholder Confirmation (No Invented Accounting/Tax Policy):**
-> 1. **Cash vs. Accrual Payroll Recognition for Net Profit:** In small-business cash bookkeeping (`AC-CASH-002`), when salary is finalized and paid in the same period, `Operating Surplus` and `Net Profit` match (`Income − (Direct Expenses + Salary Expense)`). If a payroll is **finalized** in Month 1 (`gross_pay_paise`) but **paid** in Month 2 (`salary_payments`), confirm whether MVP `Net Profit` should recognize:
->    - **Option A (Cash-Paid Basis — matching `expense_transactions`):** Both Operating Surplus and Net Profit reflect paid salary expenses (plus unpaid finalized payroll liability shown separately as *Payable Salaries*), OR
->    - **Option B (Accrual Payroll Basis):** Net Profit deducts finalized `gross_pay_paise` in the payroll period (making Net Profit distinct from cash-paid Operating Surplus even before payment), while `Operating Surplus` tracks cash/digital operating inflows minus paid expenses.
-> 2. **Tax / Depreciation Exclusion:** Per MVP scope (`project-scope.md`), GST/VAT, income tax provisions, and asset depreciation are explicitly **out of scope** and excluded from MVP Net Profit calculations.
+Every row in `payment_records` carries `payment_method IN ('CASH', 'UPI', 'BANK', 'CARD')`.
+- Physical **Cash Balance** aggregates exclusively `payment_method = 'CASH'` flows.
+- `cash_adjustments` enforces `CHECK (payment_method = 'CASH')` directly in SQLite (`ARCH-FIX-001` §F) so opening cash, owner till deposits, and owner cash withdrawals affect **Cash Balance** only and never pollute P&L income/expenses.
 
 ---
 
-## 5. Edit, Deletion & Reversal Integrity
+## 4. Approved Financial Recognition Policy (`FIN-REC-001` — Option A)
 
-- Editing an editable `income_transactions` or `expense_transactions` row (`OD-007`) updates its paired `payment_records` row inside the same SQLite transaction.
-- Deleting/reversing a transaction marks `status = 'DELETED' | 'REVERSED'` (or reverses `payment_records`) rather than leaving orphaned `payment_records` rows, and cleans up orphaned attachment files only when safe.
-- Any `expense_transactions` row with `salary_payment_id IS NOT NULL` is read-only in Expense Management (`FR-EXPENSE-002`).
+**Owner-Approved Policy (`2026-12-02`):** **Option A — Cash-Paid Payroll Basis for MVP Net Profit**, explicitly labeled in the UI and Reports as a **cash-basis management metric**, not a complete accrual accounting or tax statement.
+
+### 4.1 Four Distinct Required Metrics
+
+1. **Cash Balance (Physical Drawer Liquidity as of Date $D$):**
+   $$\text{Cash Balance}_{\le D} = \sum_{\substack{\text{method}=\text{CASH} \\ \text{date} \le D}} \text{Inflows}_{\text{paise}} - \sum_{\substack{\text{method}=\text{CASH} \\ \text{date} \le D}} \text{Outflows}_{\text{paise}}$$
+   *(Includes Opening Cash, Cash Adjustments, Cash Income, Cash Expenses, Cash Salary Payouts, Cash Advances, Cash Repayments. Excludes UPI/Bank/Card.)*
+
+2. **Operating Surplus (Period Cash/Payment Operating Flow $[D_1, D_2]$):**
+   $$\text{Operating Surplus}_{[D_1, D_2]} = \text{Total Active Income}_{[D_1, D_2]} - \text{Total Active Operating \& Paid Salary Expenses}_{[D_1, D_2]}$$
+   *(Includes `Cash`, `UPI`, `Bank`, `Card` income and expenses; excludes Opening Cash, `cash_adjustments`, and `salary_advances` / `advance_repayments`.)*
+
+3. **Cash-Basis Net Profit (Cash-Basis Management Metric $[D_1, D_2]$):**
+   $$\text{Cash-Basis Net Profit}_{[D_1, D_2]} = \text{Total Active Income}_{[D_1, D_2]} - \text{Non-Salary Operating Expenses}_{[D_1, D_2]} - \text{Paid Salary Expenses}_{[D_1, D_2]}$$
+   *(Under approved `FIN-REC-001` Option A, excludes unpaid finalized payroll, advances, advance repayments, opening cash, and non-P&L cash adjustments, and never double-counts salary payments.)*
+
+4. **Payable Salaries (Unpaid Finalized Payroll Liability Snapshot):**
+   $$\text{Payable Salaries}_{\text{as of } D} = \sum_{\substack{\text{status} \in \{\text{FINALIZED}, \text{PARTIALLY\_PAID}\} \\ \text{period\_end} \le D}} (\text{net\_payable\_paise} - \text{paid\_paise})$$
+
+### 4.2 Illustrative Multi-Month Example (Payroll Finalized in Month 1, Paid in Month 2)
+
+Assume Business A starts with `₹0` Cash Balance, has no advances, and performs the following:
+- **Month 1 (January 2027):**
+  - Income: `₹50,000` (`UPI`)
+  - Direct Rent Expense: `₹10,000` (`Bank`)
+  - Jan 31: Payroll finalized for Staff A with `Net Payable = ₹15,000` (`status = 'FINALIZED'`, `paid_paise = 0`).
+  - **January Results:**
+    - `Cash Balance`: **`₹0`** (all transactions UPI/Bank)
+    - `Operating Surplus`: `₹50,000 − ₹10,000` = **`₹40,000`**
+    - `Cash-Basis Net Profit`: `₹50,000 − ₹10,000 − ₹0` = **`₹40,000`**
+    - `Payable Salaries` *(reported separately)*: **`₹15,000`**
+- **Month 2 (February 2027):**
+  - Income: `₹45,000` (`Cash`)
+  - Direct Electricity Expense: `₹3,000` (`Cash`)
+  - Feb 05: Owner pays Jan Payroll installment 1 = `₹10,000` (`Bank`) and Feb 10 installment 2 = `₹5,000` (`Cash`).
+  - **February Results:**
+    - `Cash Balance`: `₹0 + ₹45,000 − ₹3,000 − ₹5,000` = **`₹37,000`**
+    - `Operating Surplus`: `₹45,000 − (₹3,000 + ₹15,000)` = **`₹27,000`**
+    - `Cash-Basis Net Profit`: `₹45,000 − ₹3,000 − ₹15,000` = **`₹27,000`** *(paid salary recognized cleanly once on payout dates without double-counting)*
+    - `Payable Salaries`: `₹15,000 − ₹15,000` = **`₹0`**
+
+---
+
+## 5. Controlled Month Closing & Reversal Audit (`OD-007` Option B, `ARCH-FIX-001` §E)
+
+- **Explicit Month Closing (`closed_periods`):** Viewing or exporting any report never closes a period. Only an explicit owner **Close Month** action inserts/updates `closed_periods(business_id, period_month, status = 'CLOSED')`.
+- **Closed-Period Protection:** Direct edits/deletions of `income_transactions`, `expense_transactions`, or `cash_adjustments` inside a `CLOSED` month are blocked. Corrections require either:
+  1. **Controlled Reversal + Replacement:** Atomically mark original row & `payment_records` as `REVERSED` (populating `reversed_at_utc`, `reversal_reason`), and insert replacement entry linking `reverses_id = <original_id>` (in an open adjustment date or logged period reopen), OR
+  2. **Logged Period Reopen:** Owner records reason in `period_unlock_logs`, corrects entry atomically, and re-closes the month.

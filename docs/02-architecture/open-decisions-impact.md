@@ -1,7 +1,7 @@
 # Architecture Impact Analysis of Open Business Decisions — RUVILO
 
-**Source of Truth:** [open-decisions.md](file:///d:/learning/RUVILO/docs/01-requirements/open-decisions.md)  
-**Purpose:** Evaluates all 14 `OPEN` business decisions (`OD-001`–`OD-014`) for architectural, database, and functional impact without silently approving or inventing business policies. Where architecture can remain configurable via strategy interfaces or metadata flags, those decoupling points are identified explicitly; where a decision blocks implementation lock-in, it is marked as a **Blocking Dependency**.
+**Source of Truth:** [open-decisions.md](file:///d:/learning/RUVILO/docs/01-requirements/open-decisions.md) & [owner-approval-register.md](file:///d:/learning/RUVILO/docs/01-requirements/owner-approval-register.md)  
+**Purpose:** Documents the architectural, database, and functional impact of all `14` owner-approved decisions (`OD-001`–`OD-014`, approved `2026-12-02`).
 
 ---
 
@@ -9,20 +9,20 @@
 
 | Decision ID | Topic | Can Architecture Design Proceed Without Approval? | Blocking Dependency (Before Implementation)? | Key Design Flexibility |
 |---|---|---|---|---|
-| `OD-001` | Business deletion vs archival | Yes (with soft-archive + conditional hard-delete design) | **Yes** (before Business delete UI/FK cascade lock) | `archived_at` + `status` column supports Option A/C cleanly |
-| `OD-002` | Attendance edit after payroll finalization | Yes (via lock-guard policy check) | **Yes** (before Attendance & Payroll mutation rules) | Policy guard `AttendanceLockPolicy` checks finalized payroll overlap |
-| `OD-003` | Unpaid absence salary calculation | Yes (via pluggable proration strategy) | **Yes** (before Payroll calculation engine implementation) | `ProrationStrategy` interface (`calendar_days`, `fixed_30`, `working_days`, `none`) |
-| `OD-004` | Multiple concurrent salary advances | Yes (multi-row `salary_advances` table supports all options) | **No** (single business-rule check at creation) | Multi-row advance table supports 1 or N advances; rule enforces limit if needed |
-| `OD-005` | Partial / installment salary payments | Yes (separate `salary_payments` child table) | **Yes** (before Payroll payout UI & status transitions) | `salary_payments` 1:N child table natively supports 1 or N payouts |
-| `OD-006` | Manual vs automatic payroll generation | Yes (use case triggered manually or by period detector) | **No** (UI/trigger layer only) | Domain `GeneratePayrollDraftUseCase` is trigger-agnostic |
-| `OD-007` | Edit/delete income & expense after monthly report | Yes (via optional period-lock check) | **No** (default editable + optional lock metadata) | `PeriodLockService` hook before edit/delete |
-| `OD-008` | Restoring older backup over newer local data | Yes (metadata comparison + confirmation gate) | **Yes** (before Restore UX finalization) | Manifest timestamp comparison + warning/safety-copy flow |
-| `OD-009` | Mandatory vs optional PIN/biometric lock | Yes (configurable AuthGate policy) | **Yes** (before Onboarding & Owner Switcher UX) | `AppLockPolicy` supports optional, mandatory global, or per-owner PIN |
-| `OD-010` | MVP languages & currencies | Yes (i18n abstraction + `currency_code` on `businesses`) | **Yes** (before UI copy & consolidated report formatting) | Currency stored per business; consolidated reports group by currency |
-| `OD-011` | Half-day ratio & overtime calculation | Yes (parameterized rate fields in `salary_structures`) | **Yes** (before Salary Config & Payroll engine) | Configurable `half_day_factor` and `overtime_rate_type` |
-| `OD-012` | Paid vs unpaid `Leave` and `Holiday` treatment | Yes (explicit `is_paid` flag / policy lookup) | **Yes** (before Attendance & Payroll engine) | `attendance.is_paid` or `leave_records` / business policy |
-| `OD-013` | Portable backup encryption recovery mechanism | Yes (envelope encryption + KDF/key provider) | **Yes** (before Backup/Restore implementation) | Envelope DEK wrapped by Passphrase KDF and/or Recovery Key |
-| `OD-014` | Opening cash balance & non-P&L cash adjustments | Yes (dedicated `cash_adjustments` table) | **Yes** (before Cash Management & P&L formulas) | `cash_adjustments` kept separate from `income_transactions` / `expense_transactions` |
+| `OD-001` | Business deletion vs archival | Approved (`2026-12-02`): **Option A** | **Resolved** (Archive with history; hard delete only if empty) | `archived_at_utc` + `status` column + `ON DELETE RESTRICT` |
+| `OD-002` | Attendance edit after payroll finalization | Approved (`2026-12-02`): **Option C** | **Resolved** (Immutable finalized payroll + controlled adjustments) | `attendance_correction_history` + `payroll_adjustments` |
+| `OD-003` | Unpaid absence salary calculation | Approved (`2026-12-02`): **Custom Hybrid** | **Resolved** (`Monthly` = calendar days; `Fixed` = unprorated by default) | `ProrationStrategy` (`CALENDAR_DAYS` vs `NONE`) |
+| `OD-004` | Multiple concurrent salary advances | Approved (`2026-12-02`): **Option A** | **Resolved** (Allow multiple open advances) | 1:N `salary_advances` with FIFO/explicit allocation |
+| `OD-005` | Partial / installment salary payments | Approved (`2026-12-02`): **Option A** | **Resolved** (Allow installments) | `salary_payments` 1:N child table |
+| `OD-006` | Manual vs automatic payroll generation | Approved (`2026-12-02`): **Option A** | **Resolved** (Manual draft generation) | Owner-triggered `GeneratePayrollPeriodUseCase` |
+| `OD-007` | Edit/delete income & expense after monthly report | Approved (`2026-12-02`): **Option B** | **Resolved** (Explicit Month Close + controlled correction) | `closed_periods` + `period_unlock_logs` + reversal links |
+| `OD-008` | Restoring older backup over newer local data | Approved (`2026-12-02`): **Option B** | **Resolved** (Verified local safety backup + crash marker) | Safety snapshot + restore-in-progress marker |
+| `OD-009` | Mandatory vs optional PIN/biometric lock | Approved (`2026-12-02`): **Option A** | **Resolved** (Optional app lock) | `AuthGate` + `AppLockPolicy` |
+| `OD-010` | MVP languages & currencies | Approved (`2026-12-02`): **Option A** | **Resolved** (English UI, per-business currency, default INR; never combine unlike currencies) | `businesses.currency_code` + grouped consolidated totals |
+| `OD-011` | Half-day ratio & overtime calculation | Approved (`2026-12-02`): **Option C** | **Resolved** (Configurable per structure) | Snapshot fields on `payroll_items` (`ARCH-FIX-001` §B) |
+| `OD-012` | Paid vs unpaid `Leave` and `Holiday` treatment | Approved (`2026-12-02`): **Option A** | **Resolved** (Holiday paid; Leave explicit Paid/Unpaid) | `attendance.is_paid` (`1 | 0`) |
+| `OD-013` | Portable backup encryption recovery mechanism | Approved (`2026-12-02`): **Option C** | **Resolved** (Passphrase + optional recovery key) | AES-256-GCM + PBKDF2-HMAC-SHA256 `600k` dual key slots |
+| `OD-014` | Opening cash balance & non-P&L cash adjustments | Approved (`2026-12-02`): **Option A** | **Resolved** (Separate `CASH`-only adjustments) | `cash_adjustments` with `CHECK (payment_method = 'CASH')` |
 
 ---
 
@@ -51,8 +51,7 @@
   1. *Strict Lock:* Reject attendance edits/deletes on dates covered by a finalized payroll for that employee (unless payroll is explicitly cancelled/reversed prior to payment, if reversal is allowed).
   2. *Warning Only (Snapshot Preserved):* Allow attendance edit while keeping the finalized `payroll_items` snapshot unchanged (creates divergence between live attendance report and historical payroll slip).
   3. *Delta Adjustment:* Allow edit and generate a carry-forward adjustment item for the next payroll.
-- **Recommended Approach (Technically Justified):** **Approach 1 (Strict Lock)** — Eliminates discrepancy between Attendance Reports and finalized Salary Slips while keeping the snapshot invariant airtight.
-- **Proceed Without Approval / Blocking Status:** Architecture designs a `checkAttendanceEditable(businessId, employeeId, date)` domain policy guard; **Blocking before Attendance & Payroll implementation**.
+- **Owner-Approved Decision (`2026-12-02`):** **Option C — Preserve finalized payroll. Handle subsequent attendance corrections through controlled adjustments.** Finalized `payroll_items` remain immutable (`BEFORE UPDATE` triggers + app guard); corrections log prior/new state in `attendance_correction_history` and create a controlled `payroll_adjustments` row for the next open payroll cycle.
 
 ---
 
@@ -66,8 +65,7 @@
   2. *Fixed 30-day divisor:* `daily_rate = monthly_amount / 30`.
   3. *Configurable working-days divisor:* Owner sets standard working days (e.g., 26 or calendar days) per structure/business.
   4. *Type distinction:* `Monthly` prorates on unpaid absences; `Fixed` does not prorate automatically unless manual deduction is entered.
-- **Recommended Approach (Technically Justified):** **Strategy Pattern (`ProrationStrategy`) supporting `CALENDAR_DAYS`, `FIXED_30`, `CUSTOM_DAYS`, and `NONE` (for `Fixed`)**, with integer-paise deterministic rounding recorded in the payroll snapshot.
-- **Proceed Without Approval / Blocking Status:** Architecture defines the strategy interface and snapshot columns; **Blocking before Payroll calculation implementation**.
+- **Owner-Approved Decision (`2026-12-02`):** **Custom Hybrid Decision — `Monthly` salary uses `CALENDAR_DAYS` proration; `Fixed` salary defaults to `NONE` (no automatic absence proration unless explicitly configured or manually adjusted).** Formulas and edge cases documented in [business-decision-review.md](file:///d:/learning/RUVILO/docs/01-requirements/business-decision-review.md) and [payroll-and-advance-design.md](file:///d:/learning/RUVILO/docs/02-architecture/payroll-and-advance-design.md).
 
 ---
 
@@ -118,8 +116,7 @@
 - **Available Implementation Approaches:**
   1. *Editable (except payroll-linked salary expenses) with reversal/audit timestamps.*
   2. *Explicit "Close Month" lock* blocking direct edits prior to `locked_until_date` (requiring reversal entry).
-- **Recommended Approach (Technically Justified):** **Approach 1 for MVP** (preserving audit trail via soft-delete/reversal where needed, and always blocking direct edits on payroll-linked expenses).
-- **Proceed Without Approval / Blocking Status:** **Non-blocking** for architecture (guarded by `TransactionEditPolicy` interface).
+- **Owner-Approved Decision (`2026-12-02`):** **Option B — Controlled month closing and correction workflow.** Viewing or exporting reports never closes a month; closing is an explicit owner action recorded in `closed_periods`; edits inside a `CLOSED` month block direct mutation and route through dated reversal/replacement (`reverses_id`) or logged administrative unlock (`period_unlock_logs`).
 
 ---
 

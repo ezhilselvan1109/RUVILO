@@ -1,14 +1,14 @@
 # Database Migration Strategy — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
-**Scope:** Versioned forward-only SQLite schema migration pipeline supporting offline upgrades and cross-version backup restoration.  
-*(No actual SQL migration files are created in this phase.)*
+**Document Status:** `APPROVED` (`2026-12-02` — Subject to `ADR-003` SQLCipher Encrypted Migration PoC)  
+**Scope:** Versioned forward-only SQLite schema migration pipeline supporting offline upgrades, SQLCipher encrypted DBs, and cross-version backup restoration.  
+*(Executable SQL migration files are deferred to implementation phase.)*
 
 ---
 
 ## 1. Initial Schema Version & Numbering
 
-- **Initial Version:** `v1` (integer `1`), corresponding to the baseline MVP 21-table schema in [database-design.md](file:///d:/learning/RUVILO/docs/02-architecture/database-design.md).
+- **Initial Version:** `v1` (integer `1`), corresponding to the baseline MVP `25`-table schema in [database-design.md](file:///d:/learning/RUVILO/docs/02-architecture/database-design.md).
 - **Version Tracking:**
   - SQLite `PRAGMA user_version` stores the current integer schema version (`1`, `2`, `3`, ...).
   - A companion `schema_migrations` internal metadata table (`version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum_sha256 TEXT NOT NULL, applied_at_utc TEXT NOT NULL`) records audit details for every applied migration.
@@ -21,7 +21,7 @@
 ## 2. Forward Migrations & Transaction Handling
 
 1. **Forward-Only Discipline:** Once a migration version is shipped in a release build, its definition is immutable. Schema fixes in subsequent releases add a new migration (`N + 1`) rather than editing past migrations.
-2. **Startup Execution:** On app startup (and immediately after a Drive restore), `MigrationRunner` inspects `PRAGMA user_version` and runs all pending migrations `current + 1 ... TARGET_VERSION` sequentially before exposing repositories to the Application layer.
+2. **Startup Execution:** On app startup (after opening the SQLCipher DB with key from Secure Storage and clearing/recovering any restore-in-progress crash marker per `ARCH-FIX-001` §G, and immediately after a Drive restore), `MigrationRunner` inspects `PRAGMA user_version` and runs all pending migrations `current + 1 ... TARGET_VERSION` sequentially before exposing repositories to the Application layer.
 3. **Atomic Per-Migration Transactions:**
    - Every migration executes inside `BEGIN EXCLUSIVE` / `BEGIN IMMEDIATE`:
      1. Execute DDL/DML statements.
@@ -34,7 +34,7 @@
 
 ## 3. Pre-Migration Safety Backup & Failure Recovery
 
-- **Pre-Upgrade Local Safety Copy:** Before executing migrations when `current_version < TARGET_VERSION` (especially migrations involving table rebuilds or structural data transforms), `MigrationRunner` creates a local point-in-time file copy of the SQLite database (`ruvilo_pre_migration_v{current}.db.bak`) in app-private storage.
+- **Pre-Upgrade Local Safety Copy:** Before executing migrations when `current_version < TARGET_VERSION`, `MigrationRunner` creates and verifies a local point-in-time file copy of the SQLite database (`ruvilo_pre_migration_v{current}.db.bak`) in app-private storage. Under `ADR-003`, encrypted migration execution must pass the mandatory 8-point SQLCipher PoC before implementation.
 - **Failure Recovery:**
   1. If any migration SQL statement or `foreign_key_check` fails, the transaction executes `ROLLBACK`, leaving `user_version` at the last known good version.
   2. If the OS kills the process mid-upgrade or corruption is detected, startup recovery restores the `ruvilo_pre_migration_v{current}.db.bak` file cleanly and presents a clear diagnostic screen (`Recovery / Restore from Google Drive` option) rather than launching against a half-migrated schema.
@@ -71,7 +71,7 @@ Every migration (`v1`, `v2`, ...) requires automated tests under `tests/integrat
 ```text
 Migration Registry (Illustrative Only):
   v1 -> 0001_initial_mvp_schema
-        Creates 21 baseline MVP tables, composite tenant FKs, unique constraints, and indexes.
+        Creates 25 baseline MVP tables, composite tenant FKs, triggers, unique constraints, and indexes.
         Sets PRAGMA user_version = 1.
 
   v2 -> 0002_example_add_payroll_note_index  (hypothetical future upgrade)

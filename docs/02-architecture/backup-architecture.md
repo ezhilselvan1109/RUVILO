@@ -1,125 +1,101 @@
 # Google Drive Backup and Restore Architecture — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
-**Related Requirements:** `FR-BACKUP-001`–`004`, `FR-RESTORE-001`–`003`, `BRR-001`–`006`, `NFR-BACKUP-001`, `NFR-RESTORE-001`, `NFR-SECURITY-002`  
-**Open Decision Dependencies:** `OD-008`, `OD-013`
+**Document Status:** `APPROVED` (`2026-12-02` — `ADR-010`, `ADR-011`, `OD-008`, `OD-013`, `ARCH-FIX-001` §G–H; `ADR-003` SQLCipher Snapshot Handling Subject to Mandatory 8-Point PoC)  
+**Related Requirements:** `FR-BACKUP-001`–`004`, `FR-RESTORE-001`–`003`, `BRR-001`–`006`, `NFR-BACKUP-001`, `NFR-RESTORE-001`, `NFR-SECURITY-002`
 
 ---
 
 ## 1. Architectural Principles & Hard Boundaries
 
-1. **Cold Snapshot Storage Only:** SQLite remains the sole live database. Google Drive stores self-contained encrypted snapshot archives only—never live queries or bidirectional sync.
-2. **OAuth Purpose Restriction:** Google OAuth 2.0 authorizes Drive backup/restore access only (`FR-BACKUP-001`); it never authenticates local RUVILO owner profiles.
-3. **Device-Independent Recovery:** Encryption keys protecting Drive backups must be derivable from a user-held recovery credential (`OD-013`), never bound exclusively to Device A's hardware Keystore/Keychain.
-4. **Best-Effort Background Execution:** Android (`WorkManager`) and iOS (`BGTaskScheduler`) strictly control when background jobs run; automatic backups are always **best-effort** with transparent status reporting and foreground catch-up.
+1. **Cold Snapshot Storage Only:** SQLite remains the sole live database. Google Drive stores encrypted snapshot archives only—never live queries, cloud DB storage, backend APIs, or bidirectional sync.
+2. **OAuth Purpose Restriction (`ADR-010`):** Google OAuth 2.0 authorizes Drive `appDataFolder` access strictly for backup/restore (`FR-BACKUP-001`)—never for authenticating local RUVILO owner profiles.
+3. **Device-Independent Recovery (`OD-013`, `ADR-011`):** Backup encryption uses portable recovery credentials (passphrase + optional recovery key) so any replacement device can decrypt without Device A's Keystore or Keychain.
+4. **Best-Effort Background Execution:** Android (`WorkManager`) and iOS (`BGTaskScheduler`) control background execution timing; automatic backups are strictly **best-effort** with honest status reporting and foreground catch-up.
 
 ---
 
-## 2. Google OAuth & Drive Storage Evaluation
+## 2. Google OAuth & `appDataFolder` Storage (`ADR-010`)
 
-### 2.1 OAuth Integration Strategy
-- **Flow:** OAuth 2.0 Authorization Code Flow with **PKCE** (or native Google Sign-In SDK configured without embedding any `client_secret` in mobile source/binaries, satisfying `SEC-005`).
-- **Tokens:** Refresh + Access tokens stored exclusively in **iOS Keychain / Android Keystore** (`expo-secure-store` / `react-native-keychain`). Access tokens expire (~1 hour) and are silently refreshed using the refresh token prior to Drive REST v3 API calls.
-
-### 2.2 Storage Location Evaluation: `appDataFolder` vs. User-Visible Drive Folder (`ADR-010`)
-
-| Dimension | `appDataFolder` (`drive.appdata` scope) | User-Visible Folder e.g. `RUVILO Backups/` (`drive.file` scope) |
-|---|---|---|
-| **Google OAuth Verification Scope** | Restricted-use app-hidden space; minimal visibility clutter. | `drive.file` (per-file access created by RUVILO only—lowest-friction Google OAuth verification). |
-| **User Visibility in Drive UI** | Hidden from normal Google Drive files list (user only sees total app storage usage under Drive Settings → Manage Apps). | Visible inside user's Google Drive (`My Drive/RUVILO Backups/`). |
-| **Accidental Deletion / Tampering Risk** | **Very low** — users cannot accidentally move, rename, or delete individual backup files in Drive UI. | **Moderate** — users might manually delete/rename `.ruvilo` files, though `drive.file` protects all other unrelated Drive files. |
-| **User Confidence & Portability** | Some users worry when they cannot "see" a backup file in Drive. | High transparency; user can visually confirm backup file timestamps/sizes or copy the encrypted archive elsewhere. |
-| **Multi-Device Discovery** | Accessible by any RUVILO install authorized with the same Google account + client ID. | Accessible by any RUVILO install using `drive.file` (for files created by RUVILO). |
-
-**Proposed Recommendation (`ADR-010`, `PROPOSED`):** **`appDataFolder` (`drive.appdata`)** as primary recommendation to prevent accidental user deletion/corruption of encrypted archives—or **`RUVILO Backups/` via `drive.file`** if stakeholder prefers user-visible files in Drive UI. Both scopes isolate RUVILO from reading unrelated user Drive documents (`NFR-PRIVACY-001`).
+- **OAuth Scope & PKCE Flow:** Uses mobile **OAuth 2.0 PKCE** requesting strictly `https://www.googleapis.com/auth/drive.appdata` without embedding any `client_secret` in source control or app binaries (`SEC-005`). Tokens reside exclusively in Android Keystore / iOS Keychain.
+- **Private App-Managed Storage (`appDataFolder`):**
+  - **Upload & Download:** Resumable uploads (`uploadType=resumable`, `parents: ['appDataFolder']`) and authenticated media downloads to app-private staging.
+  - **Listing & Version Handling:** `files.list` with `spaces=appDataFolder` reads Drive `appProperties` (`schema_version`, `created_at_utc`, `last_local_mutation_utc`, `sha256_hex`) to display sorted snapshot versions inside RUVILO's Backup & Restore UI.
+  - **Replacement-Device Discovery:** Signing into the same Google account on Device B with RUVILO automatically exposes all `appDataFolder` snapshots.
+  - **User-Visible Limitation:** Snapshots inside `appDataFolder` are hidden from Google Drive's normal file list (users only see total app quota under *Google Drive → Settings → Manage Apps*), preventing accidental user deletion/renaming while making RUVILO's in-app Backup History UI the primary inspection view.
+  - **Revoked OAuth & Offline Handling:** Revoked/expired OAuth (`401`/`403`) marks Drive connection `NEEDS_REAUTH`; offline attempts fail safely without altering local SQLite data and log `FAILED` in `backup_history`.
 
 ---
 
-## 3. Backup Archive Format, Snapshot Consistency & Encryption
+## 3. WAL-Compatible SQLite Snapshot & SQLCipher Rules (`ARCH-FIX-001` §H)
 
-### 3.1 Consistent SQLite Snapshot
-Copying a live WAL-mode SQLite file directly risks torn pages or missing `-wal` frames. Therefore, the Backup Engine uses SQLite's native snapshot mechanism:
-- Execute `VACUUM INTO '<staging_dir>/ruvilo_snapshot.db'` (or SQLite Online Backup API) inside a read-consistent boundary.
-- Result: A single, defragmented, standalone SQLite database file with all committed transactions consolidated and zero `-wal`/`-shm` sidecars required.
+- **WAL Mode & Active Transactions:** Live SQLite runs in `PRAGMA journal_mode = WAL`. Simply copying `.db` misses uncommitted/uncheckpointed `-wal` frames. Therefore, the Backup Engine executes SQLite's snapshot export (`VACUUM INTO '<staging>/ruvilo_snapshot.db'` or native backup API) inside a consistent read boundary, consolidating committed WAL frames into a standalone database file.
+- **SQLCipher Mandatory Gate (`ADR-003`):**
+  - If SQLCipher encrypts the live DB using Device A's Keystore/Keychain key, a raw SQLCipher-encrypted copy would be unreadable on Device B!
+  - Therefore, during backup staging inside app-private temp storage, `ruvilo_snapshot.db` must be exported into a portable snapshot form immediately wrapped inside the AES-256-GCM `.rvbak` archive (or re-keyed to the backup DEK), and staging files must be wiped immediately after encryption/cancellation.
+  - **Validation Requirement:** Do **not** assume a backup is valid merely because an archive file was created—post-staging verification must confirm archive readability, manifest SHA-256 hashes, and AEAD tag integrity; live SQLCipher snapshot export + Device B restore **must** pass the mandatory 8-point SQLCipher PoC (`ADR-003`) before implementation.
 
-### 3.2 Archive Contents & Compression
-Staging builds an uncompressed bundle, computes integrity hashes, compresses via ZIP, and then encrypts:
+---
+
+## 4. Archive Format, Integrity Manifest & Portable Encryption (`ADR-011`, `OD-013`)
+
 ```text
 staging_bundle.zip
-├── manifest.json            # Metadata + SHA-256 hashes of every entry
-├── ruvilo_snapshot.db       # Consistent SQLite snapshot (vN)
-└── attachments/             # Copied receipt images/documents matching `attachments` table
+├── manifest.json            # App/schema version, timestamps, record counts, SHA-256 per file
+├── ruvilo_snapshot.db       # Consistent standalone SQLite snapshot
+└── attachments/             # Receipt attachments matching `attachments` table
     └── <attachment_id>.<ext>
 ```
 
-### 3.3 Integrity Manifest (`manifest.json`)
-```json
-{
-  "format_version": 1,
-  "app_version": "0.1.0",
-  "schema_version": 1,
-  "created_at_utc": "2026-12-02T13:30:00.000Z",
-  "last_local_mutation_utc": "2026-12-02T13:28:11.000Z",
-  "device_platform": "android",
-  "counts": { "owners": 2, "businesses": 3, "employees": 18, "attachments": 42 },
-  "db_sha256": "<hex>",
-  "attachments_sha256": { "attachments/<id>.jpg": "<hex>" }
-}
-```
-Plus an outer archive integrity tag (AEAD GCM authentication tag + header SHA-256) verified prior to unpacking.
-
-### 3.4 Portable Envelope Encryption (`OD-013`, `ADR-011`)
-1. Generate a random 256-bit **Data Encryption Key (DEK)** per backup (or per backup vault).
-2. Encrypt `staging_bundle.zip` using **AES-256-GCM** with unique 96-bit IV/nonce and AAD bound to format/header metadata.
-3. Wrap the DEK using a **Key Encryption Key (KEK)** derived via **Argon2id (or PBKDF2-HMAC-SHA256 with ≥ 310,000 iterations + random 128-bit salt)** from the user's **Recovery Passphrase** and/or **256-bit Recovery Key** (`OD-013`).
-4. Store the wrapped DEK, KDF parameters, salt, and nonce inside the backup file header (`ruvilo_<UTC_TIMESTAMP>_v<SCHEMA>.rvbak`).
-5. **Result:** A brand-new replacement device with zero prior local keys can derive the KEK from the user's passphrase/recovery key, unwrap the DEK, verify AEAD tag + SHA-256 manifest, and decrypt cleanly.
+- **Authenticated Encryption:** **AES-256-GCM** (96-bit CSPRNG nonce, 128-bit authentication tag, AAD bound to `.rvbak` header metadata) encrypting `staging_bundle.zip` using a fresh 256-bit random **DEK**.
+- **Exact KDF Specification:** **PBKDF2-HMAC-SHA256 with `600,000` iterations** and a 128-bit CSPRNG salt (`kdf_alg: "pbkdf2-sha256"`, `iterations: 600000` recorded in `.rvbak` header) deriving the 256-bit **KEK** from the user's **Recovery Passphrase**.
+- **Optional Portable Recovery Key (`OD-013` Option C):** When enabled, a CSPRNG 256-bit Recovery Key wraps a second independent `key_slot` for the DEK in the `.rvbak` header (`key_slots: [passphrase_slot, recovery_key_slot?]`).
+- **Device A Automatic Backup vs. Device B Restore:** Device A caches a local wrapping copy of the active backup vault key in OS Secure Storage so unattended best-effort background backups can encrypt `.rvbak` files—while **always** embedding the portable recovery-credential `key_slots` in the `.rvbak` header so Device B decrypts cleanly without Device A.
+- **Credential Change & Key Rotation:** Changing the recovery passphrase generates a new vault `DEK_new` and `KEK_new` for future backups; older `.rvbak` files remain self-contained with their prior `key_slots` (prompting for the prior passphrase if restoring an older archive).
+- **Unrecoverable Loss Warning:** Setup UI explicitly warns that **losing both the device and portable recovery credentials renders encrypted Drive backups permanently unrecoverable**.
 
 ---
 
-## 4. Upload, Versioning, Retention & Automatic Scheduling
+## 5. Pre-Restore Safety Backup & Interrupted Restore Crash Recovery (`OD-008`, `ARCH-FIX-001` §G)
 
-- **Upload Process:** Uses Google Drive REST v3 **resumable upload** (`uploadType=resumable`) for reliability over mobile networks on archives containing attachments.
-- **Versioning & Naming:** Every backup uploads as a distinct timestamped snapshot (`ruvilo_20261202T133000Z_v1.rvbak`) with Drive `appProperties` metadata (`schema_version`, `created_at_utc`, `last_local_mutation_utc`, `sha256_hex`) so `ListBackups` does not have to download full encrypted files just to show timestamps/sizes!
-- **Proposed Retention Policy (`PROPOSED`):** Keep the latest **10** snapshots (or latest **7 daily + 4 weekly** snapshots) on Google Drive; prune oldest snapshots only *after* a newer snapshot has uploaded and verified successfully.
-- **Automatic Backup Scheduling (Best-Effort):**
-  - Android: `WorkManager` periodic task (`NetworkType.CONNECTED` or `UNMETERED` when Wi-Fi-only enabled, battery-not-low).
-  - iOS: `BGProcessingTask` / `BGAppRefreshTask` (subject to iOS discretionary execution and ~30s execution budget).
-  - Both skip upload cleanly when `last_local_mutation_utc <= last_successful_backup_mutation_utc`, and record accurate `SUCCEEDED` / `FAILED` rows in `backup_history`.
-- **Retry Handling:** Transient network/5xx errors use exponential backoff on manual retry or next OS schedule window; `401/403` revoked OAuth marks Drive connection `NEEDS_REAUTH` without deleting local data.
+1. **Verified Local Safety Backup (`OD-008` Option B):** Before replacing existing local data (especially when restoring an older snapshot over newer `last_local_mutation_utc`), RUVILO creates a full local safety copy (`ruvilo_restore_safety/`) of the current SQLite DB + attachments and **verifies its integrity checksum** before beginning the swap.
+2. **Persistent Restore-in-Progress Marker (`ARCH-FIX-001` §G):**
+   - **Creation:** Written atomically (`app_private/restore_state.json` containing `{ state: "IN_PROGRESS", safety_dir, started_at_utc, target_archive }`) immediately **before** closing active DB connections and modifying live DB/attachment paths.
+   - **Removal:** Deleted **only after** the restored SQLite DB and attachments are in place, `MigrationRunner` forward migrations complete cleanly, `PRAGMA foreign_key_check` passes, and a test read query succeeds—followed by cleanup of `ruvilo_restore_safety/`.
+   - **Crash Detection & Recovery (`AppBootstrap`):** On every app launch, before opening repositories, `AppBootstrap` inspects `restore_state.json`. If present (`IN_PROGRESS` or `ROLLBACK_PENDING`), `AppBootstrap` treats the live DB as potentially half-swapped, **automatically restores the verified `ruvilo_restore_safety/` copy** back into live paths, verifies DB open, and deletes the marker only once recovery succeeds.
+   - **Recovery Failure Safety:** If automatic rollback encounters an I/O error (e.g., full storage), RUVILO **never** deletes `ruvilo_restore_safety/`; it keeps the safety copy intact, surfaces a dedicated Recovery Diagnostic screen explaining the error, and offers retry or Drive restore after freeing space.
 
 ---
 
-## 5. Sequence Diagrams
+## 6. Sequence Diagrams
 
-### 5.1 Manual Backup Sequence
+### 6.1 Manual Backup Sequence
 
 ```mermaid
 sequenceDiagram
     actor Owner
     participant UI as "Backup Screen"
     participant UC as "RunManualBackupUseCase"
-    participant DB as "SQLite (VACUUM INTO)"
-    participant Crypto as "Zip + AES-GCM + SHA-256"
-    participant OAuth as "SecureStore / OAuth"
-    participant Drive as "Google Drive API v3"
+    participant DB as "SQLite (WAL / VACUUM INTO)"
+    participant Crypto as "Zip + AES-256-GCM + SHA-256"
+    participant OAuth as "SecureStore / PKCE OAuth"
+    participant Drive as "Google Drive appDataFolder"
 
     Owner->>UI: Tap "Back Up Now"
     UI->>UC: execute()
     UC->>UC: Log backup_history (IN_PROGRESS)
-    UC->>DB: Create consistent snapshot in staging
+    UC->>DB: Export consistent WAL snapshot to staging
     DB-->>UC: ruvilo_snapshot.db
-    UC->>Crypto: Collect attachments + manifest + SHA-256 + ZIP
-    Crypto->>Crypto: Encrypt with DEK wrapped by Recovery Credential
-    UC->>OAuth: Get / refresh access token
+    UC->>Crypto: Bundle attachments + manifest SHA-256 + ZIP + verify
+    Crypto->>Crypto: AES-256-GCM encrypt (DEK wrapped by PBKDF2 600k + key_slots)
+    UC->>OAuth: Get / refresh drive.appdata access token
     OAuth-->>UC: Valid Access Token
-    UC->>Drive: Resumable upload (.rvbak + appProperties)
+    UC->>Drive: Resumable upload (.rvbak + appProperties to appDataFolder)
     Drive-->>UC: 200 OK (drive_file_id)
-    UC->>UC: Update backup_history (SUCCEEDED) & prune staging
+    UC->>UC: Update backup_history (SUCCEEDED) & wipe staging
     UC-->>UI: Display Backup Succeeded + Timestamp
 ```
 
-### 5.2 Best-Effort Automatic Backup Sequence
+### 6.2 Best-Effort Automatic Backup Sequence
 
 ```mermaid
 sequenceDiagram
@@ -127,63 +103,65 @@ sequenceDiagram
     participant Worker as "BackgroundBackupWorker"
     participant Settings as "application_settings"
     participant UC as "RunBackupPipeline"
-    participant Drive as "Google Drive API v3"
+    participant Drive as "Google Drive appDataFolder"
 
     OS->>Worker: Wake up (best-effort OS window)
     Worker->>Settings: Check auto_backup_enabled & dirty timestamp
-    alt No changes since last backup OR Wi-Fi required & absent
+    alt No changes since last backup OR Wi-Fi constraint unmet
         Worker-->>OS: Finish (No-op / Reschedule)
     else Changes pending & constraints met
-        Worker->>UC: Execute snapshot + compress + encrypt + upload
+        Worker->>UC: Snapshot + ZIP + AES-256-GCM (cached local wrap + portable key_slots) + Upload
         alt Upload succeeds within OS budget
-            UC->>Drive: Upload snapshot
+            UC->>Drive: Upload snapshot to appDataFolder
             Drive-->>UC: 200 OK
             UC-->>Worker: Log SUCCEEDED in backup_history
             Worker-->>OS: TaskResult.Success
         else Network drop / OS timeout / Token revoked
-            UC-->>Worker: Cleanup staging; preserve local SQLite; log FAILED
+            UC-->>Worker: Wipe staging; preserve live SQLite; log FAILED
             Worker-->>OS: TaskResult.Retry / Failed
         end
     end
 ```
 
-### 5.3 Restore to a New (Replacement) Device Sequence
+### 6.3 Restore to a New (Replacement) Device Sequence
 
 ```mermaid
 sequenceDiagram
     actor Owner
     participant UI as "Restore Screen (Device B)"
-    participant Auth as "Google OAuth + Keychain/Keystore"
-    participant Drive as "Google Drive API v3"
+    participant Auth as "PKCE OAuth + Keychain/Keystore"
+    participant Drive as "Google Drive appDataFolder"
     participant Restore as "ExecuteAtomicRestoreUseCase"
-    participant FS as "Local SQLite & Attachments"
+    participant FS as "Local SQLite, Attachments & Marker"
 
     Owner->>UI: Connect Google Account on Device B
-    UI->>Auth: OAuth PKCE Consent (Drive scope)
+    UI->>Auth: OAuth PKCE Consent (drive.appdata)
     Auth-->>UI: Tokens stored in Device B Secure Storage
-    UI->>Drive: List RUVILO snapshots (metadata)
+    UI->>Drive: List appDataFolder snapshots (metadata)
     Drive-->>UI: Sorted snapshot list
-    Owner->>UI: Select snapshot & enter Recovery Credential (OD-013)
+    Owner->>UI: Select snapshot & enter Passphrase / Recovery Key (OD-013)
     UI->>Restore: downloadAndVerify(fileId, credential)
     Restore->>Drive: Download .rvbak to staging
-    Restore->>Restore: Derive KEK -> Unwrap DEK -> AES-GCM Decrypt -> Unzip
-    Restore->>Restore: Verify SHA-256 manifest & schema compatibility
-    alt Local DB exists and is newer (OD-008)
-        Restore-->>UI: Request explicit confirmation (newer local data warning)
-        Owner->>UI: Confirm overwrite
+    Restore->>Restore: PBKDF2 (600k) -> Unwrap DEK -> AES-256-GCM Decrypt -> Verify SHA-256 manifest
+    alt Local DB exists
+        Restore->>FS: Create & verify local safety backup (OD-008)
+        alt Local data is newer than backup
+            Restore-->>UI: Warn newer local data + confirm (safety copy verified)
+            Owner->>UI: Confirm restore
+        end
     end
-    Restore->>FS: Move current DB/attachments to temp safety copy
-    Restore->>FS: Place restored SQLite + attachments & run forward migrations
-    alt Migration & DB open succeed
-        Restore->>FS: Delete temp safety copy; log RESTORE SUCCEEDED
-        Restore-->>UI: Reload SessionStore & launch unlocked app
-    else Any swap/migration error
-        Restore->>FS: Rollback from temp safety copy
-        Restore-->>UI: Abort cleanly with error (original local data intact)
+    Restore->>FS: Write persistent restore_state.json marker (IN_PROGRESS)
+    Restore->>FS: Swap DB (re-key to Device B SQLCipher key if PoC active) & attachments + forward migrations
+    alt Migration & validation query succeed
+        Restore->>FS: Remove restore_state.json marker & safety copy; log SUCCEEDED
+        Restore-->>UI: Reload SessionStore & launch app
+    else Any swap/migration error or restart crash
+        Restore->>FS: Recover verified safety copy (never delete safety copy on error)
+        Restore-->>UI: Abort cleanly with diagnostic message
     end
 ```
 
-### 5.4 Failed Backup Recovery Sequence
+### 6.4 Failed Backup Recovery Sequence
 
 ```mermaid
 sequenceDiagram
@@ -196,7 +174,7 @@ sequenceDiagram
 
     UC->>FS: Stage snapshot & encrypted archive
     UC-xDrive: Upload fails (Offline / 401 Revoked / 403 Quota / Timeout)
-    UC->>FS: Delete incomplete staging files
+    UC->>FS: Wipe incomplete staging files
     UC->>Hist: Record FAILED + sanitized error_code & user message
     Note over DB: Live SQLite & attachments remain 100% untouched
     UC-->>UI: Show failure reason & actionable action (Retry / Reconnect Drive)

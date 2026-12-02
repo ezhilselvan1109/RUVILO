@@ -1,6 +1,6 @@
 # System Architecture — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
+**Document Status:** `APPROVED` (`2026-12-02` — Subject to `ADR-003` SQLCipher PoC)  
 **Architecture Style:** Offline-First, Feature-Modular, 5-Layer Clean Architecture  
 **Target Platforms:** Android & iOS (React Native + TypeScript)
 
@@ -111,9 +111,10 @@ Each domain feature under `src/features/` owns its own `domain/`, `use-cases/`, 
 ## 5. Key System Flows
 
 ### 5.1 Application Startup Flow
-1. App initializes `DatabaseConnection` and executes pending forward SQLite migrations (`MigrationRunner`) inside transactions.
-2. `SecurityGate` checks `AppLockPolicy` (`OD-009`) via Secure Storage:
-   - If lock is enabled/mandatory, app renders `LockScreen` (PIN / OS Biometric) before mounting any business data.
+1. App initializes `DatabaseConnection` (passing SQLCipher key from Secure Storage per `ADR-003`) and checks for any leftover **restore-in-progress crash-recovery marker** (`ARCH-FIX-001` §G); if interrupted mid-restore, `AppBootstrap` automatically recovers the verified pre-restore safety copy before continuing.
+2. `MigrationRunner` executes pending forward SQLite migrations inside transactions (`ADR-012`).
+3. `SecurityGate` checks `AppLockPolicy` (`OD-009` Option A — optional lock) via Secure Storage:
+   - If lock is enabled, app renders `LockScreen` (PIN / OS Biometric) before mounting any business data.
 3. Once unlocked, `SessionBootstrap` checks `owners` table:
    - Zero owners → Onboarding flow (`Create First Owner` → `Create First Business`, or `Restore from Google Drive` on a replacement device).
    - Existing owners → Restores last active `ownerId` (if unlocked/valid) and last active `businessId` into Zustand `SessionStore`, then mounts Dashboard.
@@ -167,8 +168,8 @@ flowchart LR
         R1["1. List & Download Selected Snapshot from Google Drive"] --> R2["2. Prompt User Recovery Credential & Decrypt Archive"]
         R2 --> R3["3. Verify SHA-256 Manifest & Schema Compatibility"]
         R3 --> R4{"Local DB Newer Than Backup? (OD-008)"}
-        R4 -->|"Yes"| R5["Explicit Overwrite Warning & Confirmation / Safety Copy"]
-        R4 -->|"No / Confirmed"| R6["Atomic Swap: Backup Current Local State -> Replace DB & Attachments -> Run Forward Migrations -> Cleanup"]
+        R4 -->|"Yes"| R5["Verify Local Safety Backup + Warn Confirmation (OD-008)"]
+        R4 -->|"No / Confirmed"| R6["Write Restore Marker -> Atomic Swap -> Forward Migrations -> Remove Marker & Safety Copy"]
     end
 ```
 

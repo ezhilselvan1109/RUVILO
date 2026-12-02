@@ -29,5 +29,5 @@ SQLite serves as the primary local data source so all core operations work offli
 
 ## Current Project Status
 
-- **Phase:** Workspace Initialization
-- **Status:** Initial directory structure and root documentation initialized; awaiting approval before requirements, architecture documentation, and React Native project setup.
+- **Phase:** Requirements & Architecture Approved (Documentation Complete; Technical PoC Gate Pending)
+- **Status:** Project overview, requirements (`OD-001`–`OD-014`, 7 NFR targets, `FIN-REC-001`), and system/database architecture (`ADR-001`–`ADR-012`, `ARCH-FIX-001`) are approved as of `2026-12-02`. Implementation remains gated on the mandatory `ADR-003` SQLCipher Proof-of-Concept, Expo SDK / RN OS compatibility check, and UI/UX & planning (`TASK-003`).

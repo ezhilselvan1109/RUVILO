@@ -1,12 +1,12 @@
 # Folder Structure Architecture — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
+**Document Status:** `APPROVED` (`2026-12-02`)  
 **Scope:** Scalable React Native + TypeScript feature-based directory design under `src/`, `assets/`, and `tests/`.  
 *(No actual `src/` folders or code files are created in this documentation phase.)*
 
 ---
 
-## 1. Proposed Directory Layout
+## 1. Approved Directory Layout
 
 ```text
 RUVILO/
@@ -112,9 +112,9 @@ RUVILO/
 │       │   ├── use-cases/
 │       │   └── screens/
 │       ├── attendance/
-│       │   ├── domain/                   # AttendanceStatus, AttendanceLockPolicy (OD-002)
+│       │   ├── domain/                   # AttendanceStatus, AttendanceCorrectionAudit (OD-002 Option C)
 │       │   ├── repositories/
-│       │   ├── use-cases/                # MarkDaily, MarkBulk, Correct, MonthlySummary
+│       │   ├── use-cases/                # MarkDaily, MarkBulk, CorrectWithAdjustment, MonthlySummary
 │       │   └── screens/
 │       ├── salary/
 │       │   ├── domain/                   # SalaryStructure, Proration & OT rules (OD-003, OD-011)
@@ -142,12 +142,12 @@ RUVILO/
 │       │   ├── use-cases/
 │       │   └── screens/
 │       ├── cash/
-│       │   ├── domain/                   # CashSummaryCalculator (Cash Balance vs Surplus vs Profit)
+│       │   ├── domain/                   # CashSummaryCalculator (Cash Balance, Operating Surplus, Cash-Basis Net Profit, Payable Salaries)
 │       │   ├── repositories/
 │       │   ├── use-cases/
 │       │   └── screens/
 │       ├── reports/
-│       │   ├── domain/                   # Report models (Business & Owner Consolidated)
+│       │   ├── domain/                   # Report models (Business, Owner Consolidated grouped by currency, Month Close OD-007)
 │       │   ├── repositories/
 │       │   ├── use-cases/
 │       │   └── screens/

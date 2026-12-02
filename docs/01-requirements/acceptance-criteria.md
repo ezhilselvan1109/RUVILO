@@ -44,7 +44,7 @@
 ### `AC-BUSINESS-004` — Business Archival / Deletion Protection (`OD-001`)
 - **Given** Business 1 has historical employees, payrolls, and financial transactions,
 - **When** Owner A attempts to delete or archive Business 1,
-- **Then** the system enforces the approved `OD-001` policy, preventing silent loss of historical records and updating active business selection safely.
+- **Then** the system enforces `OD-001` Option A by disallowing hard deletion while history exists, offering **Archive Business** instead (hard deletion permitted only when zero historical records exist), and updating active business selection safely.
 
 ---
 
@@ -83,10 +83,10 @@
 - **When** an attempt is made (via single entry or bulk attendance) to insert a second attendance record for "Kiran" on `2026-12-02`,
 - **Then** the system prevents creating a duplicate row and routes any allowed change through the update/correction path.
 
-### `AC-ATTENDANCE-003` — Bulk Attendance Atomic Save & Correction Rules (`OD-002`)
+### `AC-ATTENDANCE-003` — Bulk Attendance Atomic Save & Post-Payroll Correction (`OD-002` Option C)
 - **Given** Business 1 has 15 active employees and `2026-12-02` is selected in Bulk Attendance,
-- **When** Owner A marks all 15 statuses and saves,
-- **Then** all 15 records save atomically in SQLite; subsequent edits to dates covered by finalized payroll strictly enforce `OD-002`.
+- **When** Owner A marks all 15 statuses and saves, and later edits a date covered by a finalized payroll,
+- **Then** all 15 records save atomically in SQLite; the finalized payroll snapshot remains 100% immutable while the attendance correction logs audit history and creates a controlled payroll adjustment for the next cycle (`OD-002` Option C).
 
 ### `AC-ATTENDANCE-004` — Accurate Monthly Attendance Summary
 - **Given** employee "Kiran" has 20 `Present`, 2 `Absent`, 1 `Half-day`, 1 `Leave`, 1 `Holiday`, and 4 overtime hours in December 2026,
@@ -131,7 +131,7 @@
 ## 8. Payroll
 
 ### `AC-PAYROLL-001` — Accurate Payroll Preview Calculation
-- **Given** an employee has configured salary structure, recorded attendance (including any unpaid absences/overtime per approved `OD-003`/`OD-011`/`OD-012`), standard deductions, and open advance balance,
+- **Given** an employee has configured salary structure (`Monthly` prorated by calendar days, or `Fixed` unprorated by default per `OD-003` Hybrid), recorded attendance (`Holiday` paid, `Leave` explicitly Paid/Unpaid per `OD-012`, configurable half-day & OT per `OD-011`), standard deductions, any controlled adjustments (`OD-002`), and open advance balance,
 - **When** Owner A generates the period payroll preview,
 - **Then** Gross Salary, Total Deductions, Advance Deduction, and Net Payable are calculated accurately and displayed item-by-item before finalization.
 
@@ -143,7 +143,7 @@
 ### `AC-PAYROLL-003` — Salary Payout & Expense/Cash Integration
 - **Given** a finalized payroll with `Net Payable = 13,750`,
 - **When** Owner A records a `13,750` salary payment via `Bank`,
-- **Then** the payroll status updates to `Paid`, exactly one `Salary payments` expense entry of `13,750` under `Bank` is recorded atomically, and overpayment above `13,750` is blocked (installment handling per `OD-005`).
+- **Then** the payroll status updates to `Paid` (or `Partially Paid` if an installment is recorded per `OD-005` Option A), exactly one `Salary payments` expense entry per payout installment under `Bank` is recorded atomically, and cumulative payments above `13,750` are blocked.
 
 ### `AC-PAYROLL-004` — Salary Slip Generation From Snapshot
 - **Given** a finalized and paid payroll record,
@@ -159,10 +159,10 @@
 - **When** Owner A records `3,500` under `Daily sales` via `UPI` with today's date and a receipt image attachment,
 - **Then** the transaction persists in SQLite, the image is stored in app-private storage, and UPI inflows increase by `3,500` without changing Physical Cash Balance.
 
-### `AC-INCOME-002` — Edit and Delete Income Subject to Lock Rules (`OD-007`)
-- **Given** an editable income record of `1,000` (`Cash`),
-- **When** Owner A edits it to `1,250` (or deletes it with confirmation),
-- **Then** Cash Balance updates accurately (`+250` or `-1,000`), and any deleted entry's orphaned local attachment file is cleaned up cleanly (while adhering to `OD-007`).
+### `AC-INCOME-002` — Edit and Delete Income Subject to Controlled Month Closing (`OD-007` Option B)
+- **Given** an income record of `1,000` (`Cash`) in an open month vs. a month explicitly closed by the owner (viewing/exporting reports never closes a month automatically),
+- **When** Owner A edits the open-month entry to `1,250` (or attempts to edit a `CLOSED`-month entry),
+- **Then** the open-month edit updates Cash Balance (`+250`) immediately, whereas the `CLOSED`-month entry blocks direct in-place edit/delete and routes through the controlled reversal/unlock workflow (`OD-007` Option B).
 
 ---
 
@@ -187,12 +187,15 @@
 - **When** Owner A views Cash Management,
 - **Then** Cash Received = `5,000`, Cash Paid = `1,500`, Cash Balance = `3,500` (assuming `0` opening cash), UPI Total = `3,000`, Bank Total = `2,000`, and Card Total = `1,000`.
 
-### `AC-CASH-002` — Distinct Cash Balance, Operating Surplus, and Net Profit
-- **Given** Business 1 has `Opening Cash = 1,000`, `Cash Sale = 5,000`, `UPI Sale = 3,000`, `Cash Purchase Expense = 1,500`, `Cash Salary Advance = 2,000`, and `Finalized/Paid Bank Salary Expense = 4,000`,
+### `AC-CASH-002` — Distinct Cash Balance, Operating Surplus, Cash-Basis Net Profit & Payable Salaries (`FIN-REC-001` Option A)
+- **Given** Business 1 has `Opening Cash = 1,000`, `Cash Sale = 5,000`, `UPI Sale = 6,000`, `Cash Purchase Expense = 1,500`, `Cash Salary Advance = 2,000`, `Finalized & Paid Bank Salary = 4,000`, and `Finalized Unpaid Payroll = 3,000`,
 - **When** Owner A opens the Daily Cash Summary,
 - **Then** the screen explicitly displays and differentiates:
   - **Cash Balance** = `1,000 + 5,000 − 1,500 − 2,000 = 2,500`
-  - **Operating Surplus** and **Net Profit** reflecting total recognized income (`8,000`) minus operating/payroll expenses (`1,500 + 4,000 = 5,500`) = `2,500` (excluding the `2,000` advance receivable and `1,000` opening cash), with distinct labels and explanations so the three metrics are never conflated. *(Note: Cash Balance happens to equal 2,500 numerically here only because UPI +3,000 and Bank -4,000 + Opening +1,000 - Advance -2,000 offset; test cases with non-offsetting amounts e.g. UPI Sale = 6,000 must show Cash Balance = 2,500 vs Net Profit = 5,500!)*
+  - **Operating Surplus** = `(5,000 + 6,000) − (1,500 + 4,000) = 5,500`
+  - **Cash-Basis Net Profit** (labeled as cash-basis management metric) = `11,000 − 1,500 − 4,000 = 5,500`
+  - **Payable Salaries** (reported separately) = `3,000`
+  with distinct labels and explanations so none of the metrics are conflated and advances/opening cash are never counted in P&L.
 
 ---
 
@@ -251,10 +254,10 @@
 - **When** the user supplies an incorrect recovery credential OR the archive fails SHA-256 checksum validation,
 - **Then** the restore aborts before modifying the local database, displays a clear error, and leaves existing local data completely intact.
 
-### `AC-RESTORE-003` — Older-Backup Overwrite Warning & Atomic Rollback (`OD-008`)
+### `AC-RESTORE-003` — Local Safety Backup, Older-Backup Warning & Crash Recovery (`OD-008` Option B)
 - **Given** the device has local data modified at `18:00` and the user selects a Google Drive backup from `10:00`,
 - **When** the user initiates Restore,
-- **Then** the system detects newer local data, displays an explicit overwrite warning (`OD-008`), cancels cleanly if the user aborts, or executes an atomic replacement (including attachments) with full rollback if an error occurs mid-swap.
+- **Then** the system creates and verifies a local safety backup prior to swap, warns that local data is newer, cancels cleanly if aborted, recovers automatically on next launch if interrupted mid-swap, and completes atomic replacement (including attachments) upon confirmation.
 
 ---
 

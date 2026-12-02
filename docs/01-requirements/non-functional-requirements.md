@@ -1,7 +1,7 @@
 # Non-Functional Requirements — RUVILO
 
-**Document Status:** Draft for Review  
-> **Note:** Numeric performance, scalability, and OS version targets not yet confirmed by the stakeholder are explicitly marked `[PROPOSED — PENDING APPROVAL]` rather than treated as final commitments.
+**Document Status:** `APPROVED` (`2026-12-02`)  
+> **Note:** Numeric performance, scalability, accessibility, and OS targets below are **owner-approved acceptance targets** (`[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`). None have been measured or verified on running code yet.
 
 ---
 
@@ -16,13 +16,13 @@
 
 ## 2. Performance
 
-### `NFR-PERF-001` — Screen Navigation & Local CRUD Latency `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** Standard local database writes (marking attendance, adding income/expense, issuing an advance) and screen transitions should complete in **≤ 300 ms** at the 95th percentile on mid-range devices.
+### `NFR-PERF-001` — Screen Navigation & Local CRUD Latency `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Standard single-record local database writes (attendance, income/expense, advance) and screen transitions shall complete in **≤ 300 ms** at the 95th percentile on mid-range devices; bulk attendance for up to 200 employees shall complete in **≤ 600 ms**.
 - **Measurement:** Automated UI/service timing benchmarks under simulated dataset (`NFR-SCALABILITY-001`).
 - **Priority:** P1
 
-### `NFR-PERF-002` — Report & Payroll Calculation Latency `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** Monthly payroll calculation for up to 100 employees and monthly/consolidated report aggregation should complete in **≤ 1.5 seconds** on mid-range devices.
+### `NFR-PERF-002` — Report & Payroll Calculation Latency `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Monthly payroll calculation for up to 100 employees and monthly/consolidated monthly report aggregation shall complete in **≤ 1.5 seconds** on mid-range devices; five-year consolidated reports shall complete in **≤ 3.0 seconds**.
 - **Measurement:** Integration benchmark testing payroll generation and report queries on seeded SQLite database.
 - **Priority:** P1
 
@@ -30,8 +30,8 @@
 
 ## 3. Application Startup
 
-### `NFR-STARTUP-001` — Cold & Warm Launch Time `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** Cold application launch to the lock screen or active dashboard should complete in **≤ 2.5 seconds** on mid-range Android and iOS devices; warm resume should complete in **≤ 500 ms**.
+### `NFR-STARTUP-001` — Cold & Warm Launch Time `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Cold application launch to the lock screen or active dashboard shall complete in **≤ 2.5 seconds** on mid-range Android and iOS devices; warm resume shall complete in **≤ 500 ms**.
 - **Measurement:** Startup profiling on release builds on reference Android and iOS test devices.
 - **Priority:** P1
 
@@ -127,8 +127,8 @@
 
 ## 11. Accessibility
 
-### `NFR-ACCESSIBILITY-001` — Mobile Accessibility Baseline `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** All interactive controls should provide accessibility labels/roles for TalkBack (Android) and VoiceOver (iOS), minimum touch targets of **44×44 pt / 48×48 dp**, and WCAG AA text contrast (**≥ 4.5:1** for body text).
+### `NFR-ACCESSIBILITY-001` — Mobile Accessibility Baseline `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Interactive controls on core flows shall provide accessibility labels/roles for TalkBack (Android) and VoiceOver (iOS), minimum touch targets of **44×44 pt (iOS) / 48×48 dp (Android)**, and WCAG AA text contrast (**≥ 4.5:1** for body text).
 - **Measurement:** Accessibility linter checks and manual TalkBack/VoiceOver navigation pass on core flows.
 - **Priority:** P2
 
@@ -148,8 +148,8 @@
 
 ## 13. Scalability of Local Data
 
-### `NFR-SCALABILITY-001` — Local Dataset Volume Target `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** The local SQLite database and UI lists should remain responsive and stable up to at least **5 owner profiles**, **20 businesses per owner**, **200 employees per business**, **5 years of daily attendance records**, and **100,000 income/expense transactions** per device.
+### `NFR-SCALABILITY-001` — Local Dataset Volume Target `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** The local SQLite database and UI lists shall remain responsive and stable up to **5 owner profiles**, **20 businesses per owner**, **200 employees per business**, **5 years of daily attendance records**, and **100,000 income/expense transactions** per device.
 - **Measurement:** Seeded volume test verifying pagination/indexing performance and backup archive creation at target scale.
 - **Priority:** P1
 
@@ -157,8 +157,8 @@
 
 ## 14. Android Compatibility
 
-### `NFR-COMPAT-001` — Android Platform Support `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** Application should support **Android 8.0 (API 26)** and newer, covering standard phone form factors and modern scoped storage / WorkManager / Keystore APIs.
+### `NFR-COMPAT-001` — Android Platform Support `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Application shall support **Android 8.0 (API 26)** and newer, covering standard phone form factors and modern scoped storage / WorkManager / Keystore APIs.
 - **Measurement:** Build and smoke/regression test execution on minimum and latest supported Android API levels.
 - **Priority:** P0
 
@@ -166,7 +166,7 @@
 
 ## 15. iOS Compatibility
 
-### `NFR-COMPAT-002` — iOS Platform Support `[PROPOSED — PENDING APPROVAL]`
-- **Requirement:** Application should support **iOS 14.0** and newer across supported iPhone devices, using Keychain Services and Apple background task scheduling APIs appropriately.
+### `NFR-COMPAT-002` — iOS Platform Support `[APPROVED TARGET — UNVERIFIED UNTIL TESTED]`
+- **Requirement:** Application shall support **iOS 15.1** and newer across supported iPhone devices, using Keychain Services and Apple background task scheduling APIs appropriately.
 - **Measurement:** Build and smoke/regression test execution on minimum and latest supported iOS versions.
 - **Priority:** P0

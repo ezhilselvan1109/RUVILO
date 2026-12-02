@@ -1,8 +1,8 @@
 # Architecture Review Findings — RUVILO
 
-**Document Status:** `AWAITING_OWNER_APPROVAL`  
-**Scope:** Independent architectural and technical consistency review of all 11 architecture documents and 12 `PROPOSED` ADRs under `docs/02-architecture/`.  
-**Governance Note:** Per Step 4 instructions, existing architecture documents were **not** silently modified. All identified defects, ambiguities, and proposed corrections are documented here for explicit owner approval.
+**Document Status:** `APPROVED & APPLIED` (`2026-12-02` — Corrections Ratified via `ARCH-FIX-001`; Runtime Verification Pending Implementation)  
+**Scope:** Independent architectural and technical consistency review of all architecture documents and 12 ratified ADRs under `docs/02-architecture/`.  
+**Resolution Note:** All `35` governance items (`OD-001`–`OD-014`, 7 `NFR-*`, `ADR-001`–`ADR-012`, `FIN-REC-001`, and `ARCH-FIX-001`) were explicitly approved by the Project Owner on `2026-12-02` and applied to the architecture specifications. Runtime validation remains gated on the `ADR-003` SQLCipher Proof-of-Concept and automated testing.
 
 ---
 
@@ -10,18 +10,18 @@
 
 | ADR ID | Title | Current Status | Review Assessment |
 |---|---|---|---|
-| `ADR-001` | React Native Project Configuration | `PROPOSED` | Sound. Strict TS + New Arch 0.76+ + ESLint boundary rules align with `NFR-MAINTAINABILITY-001`. Needs iOS deployment target alignment (`NFR-COMPAT-002`: iOS 15.1+ vs 14.0+). |
-| `ADR-002` | Expo Development Build vs React Native CLI | `PROPOSED` | **Detailed review in §2.1.** Recommended without accepting; Expo Development Builds offer strongest alignment with native needs. |
-| `ADR-003` | SQLite Library Selection | `PROPOSED` | **Detailed review in §2.2.** `expo-sqlite` (Expo Dev Build) or `op-sqlite` (Bare CLI) are valid; SQLCipher trade-off & `VACUUM INTO` behavior require explicit confirmation. |
-| `ADR-004` | Database Access & Repository Pattern | `PROPOSED` | Sound. Explicit parameterized SQL repositories + `TransactionManager` give full control over composite tenant FKs, partial unique indexes, and `VACUUM INTO`. |
-| `ADR-005` | State Management | `PROPOSED` | Sound. Keeping Zustand strictly for transient session/UI state prevents dual-source-of-truth bugs against SQLite. |
-| `ADR-006` | Feature-Based Modular Architecture | `PROPOSED` | Sound. 5-layer isolation keeps domain rules pure and Jest-testable across all 15 MVP modules. |
-| `ADR-007` | Owner & Business Data Isolation | `PROPOSED` | Strong defense-in-depth (`SessionGuard` + composite tenant FKs). Minor composite FK gaps on 3 secondary references identified in §3. |
-| `ADR-008` | Payroll Snapshot Strategy | `PROPOSED` | Sound core pattern. Missing 4 snapshot columns (`half_day_ratio_bps`, `overtime_rate_type`, `overtime_rate_value`, `standard_deductions`) and DB immutability triggers noted in §3. |
-| `ADR-009` | Financial Transaction Architecture | `PROPOSED` | **Detailed review in §2.3.** Hybrid model validated; minor audit-trail & `cash_adjustments` clarity improvements noted in §3. |
-| `ADR-010` | Google Drive Backup Storage Approach | `PROPOSED` | **Detailed review in §2.4.** Both `appDataFolder` and `drive.file` are viable; trade-offs between user visibility and accidental deletion require owner decision. |
-| `ADR-011` | Backup Encryption & Recovery | `PROPOSED` | **Detailed review in §2.5.** Portable envelope encryption design is sound; key rotation, auto-backup KEK caching, and recovery key loss mitigations reviewed below. |
-| `ADR-012` | Database Migration Approach | `PROPOSED` | Sound. Versioned forward-only migrations + `.db.bak` safety copies + post-restore migration path address offline & cross-version upgrades cleanly. |
+| `ADR-001` | React Native Project Configuration | `ACCEPTED` | Sound. Strict TS + New Arch 0.76+ + ESLint boundary rules align with `NFR-MAINTAINABILITY-001`; aligned with `NFR-COMPAT-002` (iOS 15.1+). |
+| `ADR-002` | Expo Development Build vs React Native CLI | `ACCEPTED` | **Detailed review in §2.1.** Expo Development Builds ratified (`2026-12-02`); Expo Go excluded for production. |
+| `ADR-003` | SQLite Library Selection | `ACCEPTED` *(Conditional)* | **Detailed review in §2.2.** `expo-sqlite` + SQLCipher conditionally approved (`2026-12-02`) subject to mandatory 8-point SQLCipher PoC. |
+| `ADR-004` | Database Access & Repository Pattern | `ACCEPTED` | Sound. Explicit parameterized SQL repositories + `TransactionManager` give full control over composite tenant FKs, partial unique indexes, and `VACUUM INTO`. |
+| `ADR-005` | State Management | `ACCEPTED` | Sound. Keeping Zustand strictly for transient session/UI state prevents dual-source-of-truth bugs against SQLite. |
+| `ADR-006` | Feature-Based Modular Architecture | `ACCEPTED` | Sound. 5-layer isolation keeps domain rules pure and Jest-testable across all 15 MVP modules. |
+| `ADR-007` | Owner & Business Data Isolation | `ACCEPTED` | Strong defense-in-depth (`SessionGuard` + composite tenant FKs). Secondary composite FK fixes (`ARCH-FIX-001` §A) applied. |
+| `ADR-008` | Payroll Snapshot Strategy | `ACCEPTED` | Sound core pattern. 4 missing snapshot columns & `BEFORE UPDATE` immutability triggers (`ARCH-FIX-001` §B–C) applied. |
+| `ADR-009` | Financial Transaction Architecture | `ACCEPTED` | **Detailed review in §2.3.** Hybrid model validated; active partial unique index, reversal audit columns, and `CASH` constraint (`ARCH-FIX-001` §D–F) applied. |
+| `ADR-010` | Google Drive Backup Storage Approach | `ACCEPTED` | **Detailed review in §2.4.** `appDataFolder` (`drive.appdata`) ratified (`2026-12-02`). |
+| `ADR-011` | Backup Encryption & Recovery | `ACCEPTED` | **Detailed review in §2.5.** AES-256-GCM + PBKDF2-HMAC-SHA256 (`600k`) + portable recovery credential (`OD-013` Option C) ratified (`2026-12-02`). |
+| `ADR-012` | Database Migration Approach | `ACCEPTED` | Sound. Versioned forward-only migrations + `.db.bak` safety copies + post-restore migration path ratified (`2026-12-02`). |
 
 ---
 
@@ -104,7 +104,7 @@
      - **Option A — Cash-Paid Basis (Recommended MVP Default for Small Businesses):** `Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)` *(identical to Operating Surplus over a period when P&L items are cash-basis, while unpaid finalized payrolls are displayed explicitly alongside as **Payable Salaries**)*.
      - **Option B — Accrual Payroll Basis:** `Total Active Income − (Non-Salary Operating Expenses WHERE salary_payment_id IS NULL + Finalized Payroll Gross/Net Cost in period)`, creating a deliberate distinction between Operating Surplus (cash/bank outflow basis) and Net Profit (incurred payroll obligation basis).
   4. **Payable Salaries (Unpaid Liability Snapshot):** $\sum (\text{payroll\_items.net\_payable\_paise} - \text{paid\_paise})$ across `FINALIZED` and `PARTIALLY_PAID` payrolls.
-- **Recommended MVP Policy (`FIN-REC-001`, `AWAITING_OWNER_APPROVAL`):** Adopt **Option A (Cash-Paid Basis for MVP)** paired with a prominent **Payable Salaries** metric—OR explicitly approve **Option B (Accrual Payroll Basis)** if unpaid finalized payrolls must immediately reduce Net Profit before cash leaves the bank.
+- **Approved MVP Policy (`FIN-REC-001`, `APPROVED 2026-12-02`):** **Option A — Cash-Paid Payroll Basis for MVP Net Profit** (`Total Active Income − Non-Salary Operating Expenses − Paid Salary Expenses`), explicitly labeled as a **cash-basis management metric**, paired with a separate **Payable Salaries** metric.
 
 ---
 
@@ -128,14 +128,15 @@
 
 ---
 
-## 4. Architecture Changes Requiring Owner Approval Before Implementation
+## 4. Architecture Changes Approved & Applied (`2026-12-02`)
 
-1. **Approval of `OD-002` Option C & `OD-007` Option B Impact:** If approved, authorize adding `payroll_adjustments` / `attendance_correction_history` (`OD-002`) and `closed_periods` + reversal audit columns (`OD-007`) to `database-design.md` and `payroll-and-advance-design.md`.
-2. **Schema Refinements from Technical Consistency Review (§3):**
+1. **`OD-002` Option C & `OD-007` Option B Schema Extensions:** Added `attendance_correction_history`, `payroll_adjustments` (`OD-002`), `closed_periods`, and `period_unlock_logs` (`OD-007`) to [database-design.md](file:///d:/learning/RUVILO/docs/02-architecture/database-design.md), [payroll-and-advance-design.md](file:///d:/learning/RUVILO/docs/02-architecture/payroll-and-advance-design.md), and [financial-data-design.md](file:///d:/learning/RUVILO/docs/02-architecture/financial-data-design.md).
+2. **`ARCH-FIX-001` Bundle (§3 Corrections A–H Applied to Specs):**
    - Composite FKs on `leave_records.attendance_id`, `salary_structure_history.salary_structure_id`, and `expense_transactions.salary_payment_id`.
-   - 4 additional compensation snapshot columns + `BEFORE UPDATE` immutability trigger on `payroll_items`.
+   - `4` additional compensation snapshot columns + `BEFORE UPDATE` immutability trigger spec on `payroll_items`.
    - `AND status = 'ACTIVE'` on `expense_transactions(salary_payment_id)` partial unique index.
-   - Reversal audit columns (`reversed_at_utc`, `reversal_reason`, `reverses_id`) and explicit `CASH` constraint on `cash_adjustments`.
-   - Startup crash-recovery marker for interrupted restore swaps.
-3. **Financial Recognition Policy (`FIN-REC-001`):** Cash-Paid vs. Accrual payroll recognition for period **Net Profit**.
-4. **All 12 `PROPOSED` ADRs (`ADR-001`–`ADR-012`)** in [owner-approval-register.md](file:///d:/learning/RUVILO/docs/01-requirements/owner-approval-register.md).
+   - Reversal audit columns (`reversed_at_utc`, `reversal_reason`, `reverses_id`) and explicit `CHECK (payment_method = 'CASH')` on `cash_adjustments`.
+   - Persistent restore-in-progress crash-recovery marker documented in [backup-architecture.md](file:///d:/learning/RUVILO/docs/02-architecture/backup-architecture.md) and [system-architecture.md](file:///d:/learning/RUVILO/docs/02-architecture/system-architecture.md).
+   - WAL-compatible SQLite snapshot & mandatory 8-point SQLCipher PoC gate documented in [ADR-003.md](file:///d:/learning/RUVILO/docs/02-architecture/architecture-decision-records/ADR-003.md) and [backup-architecture.md](file:///d:/learning/RUVILO/docs/02-architecture/backup-architecture.md).
+3. **Financial Recognition Policy (`FIN-REC-001`):** Approved Option A (Cash-Paid Payroll Basis for MVP Net Profit + separate Payable Salaries).
+4. **All 12 ADRs (`ADR-001`–`ADR-012`):** Ratified (`ACCEPTED`, with `ADR-003` conditionally approved subject to SQLCipher PoC) in [owner-approval-register.md](file:///d:/learning/RUVILO/docs/01-requirements/owner-approval-register.md).

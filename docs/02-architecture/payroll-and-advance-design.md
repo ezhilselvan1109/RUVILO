@@ -1,8 +1,7 @@
 # Payroll and Salary Advance Architecture — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
-**Related Requirements:** `FR-SALARY-001`–`002`, `FR-ADVANCE-001`–`004`, `FR-PAYROLL-001`–`004`, `DR-002`  
-**Open Decision Dependencies:** `OD-002`, `OD-003`, `OD-004`, `OD-005`, `OD-006`, `OD-011`, `OD-012`
+**Document Status:** `APPROVED` (`2026-12-02` — Aligned with `OD-002`, `OD-003`, `OD-004`, `OD-005`, `OD-006`, `OD-011`, `OD-012`, `ADR-008`, `ARCH-FIX-001`)  
+**Related Requirements:** `FR-SALARY-001`–`002`, `FR-ADVANCE-001`–`004`, `FR-PAYROLL-001`–`004`, `DR-002`
 
 ---
 
@@ -12,51 +11,74 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT : "Create Period / Employee Draft"
+    [*] --> DRAFT : "Manual Period Creation (OD-006)"
     DRAFT --> CALCULATED : "Run PayrollCalculator"
     CALCULATED --> CALCULATED : "Recalculate / Adjust Draft"
-    CALCULATED --> FINALIZED : "Finalize Snapshot & Deduct Advances"
+    CALCULATED --> FINALIZED : "Freeze Snapshot, Apply Adjustments & Deduct Advances"
     DRAFT --> CANCELLED : "Discard Unfinalized Draft"
     CALCULATED --> CANCELLED : "Discard Unfinalized Draft"
-    FINALIZED --> PARTIALLY_PAID : "Record Installment Payout (if OD-005=Yes)"
+    FINALIZED --> PARTIALLY_PAID : "Record Installment Payout (OD-005)"
     FINALIZED --> FULLY_PAID : "Record Full Payout"
     PARTIALLY_PAID --> PARTIALLY_PAID : "Record Next Installment (paid < net)"
     PARTIALLY_PAID --> FULLY_PAID : "Final Installment (paid == net)"
-    FINALIZED --> REVERSED : "Explicit Reversal (only if unpaid & permitted)"
-    PARTIALLY_PAID --> REVERSED : "Explicit Reversal (reverses payouts & advance links)"
+    FINALIZED --> REVERSED : "Controlled Administrative Reversal"
+    PARTIALLY_PAID --> REVERSED : "Controlled Reversal (reverses payouts & advance links)"
 ```
 
 ### 1.2 Valid State Transitions & Guards
 
 | From | To | Trigger | Invariants & Atomic Side Effects |
 |---|---|---|---|
-| `[*]` | `DRAFT` | Owner initiates period (`OD-006`) | Verifies no non-cancelled `payroll_items` exist for `(business_id, employee_id, overlapping_period)`. |
-| `DRAFT` / `CALCULATED` | `CALCULATED` | `PayrollCalculator.calculate(...)` | Reads attendance summary, effective `salary_structure_history` for the period, overtime minutes, and open advances; writes preview totals without mutating `salary_advances`. |
-| `CALCULATED` | `FINALIZED` | `FinalizePayrollUseCase` | **Single `BEGIN IMMEDIATE` transaction:** freezes all `*_snapshot*` fields on `payroll_items`; sets `finalized_at_utc`; creates `advance_repayments` rows (`PAYROLL_DEDUCTION`) and decrements `salary_advances.outstanding_paise`. |
+| `[*]` | `DRAFT` | Owner initiates period (`OD-006` Option A) | Verifies no non-cancelled `payroll_items` exist for `(business_id, employee_id, overlapping_period)`. |
+| `DRAFT` / `CALCULATED` | `CALCULATED` | `PayrollCalculator.calculate(...)` | Reads attendance summary, effective `salary_structure_history`, pending `payroll_adjustments` (`OD-002`), and open advances (`OD-004`); writes preview totals without mutating `salary_advances`. |
+| `CALCULATED` | `FINALIZED` | `FinalizePayrollUseCase` | **Single `BEGIN IMMEDIATE` transaction:** freezes all `*_snapshot*` fields on `payroll_items`; sets `finalized_at_utc`; marks included `payroll_adjustments` as `APPLIED`; creates `advance_repayments` rows (`PAYROLL_DEDUCTION`) and decrements `salary_advances.outstanding_paise`. |
 | `DRAFT` / `CALCULATED` | `CANCELLED` | Owner discards draft | Zero financial or advance mutations occurred yet. |
-| `FINALIZED` | `PARTIALLY_PAID` | `PaySalaryUseCase` (`0 < paid_paise < net_payable_paise`) | Permitted only if `OD-005` approves installments. Inserts `salary_payments`, creates linked `expense_transactions` (`SALARY_PAYMENTS`), posts `payment_records` outflow. |
+| `FINALIZED` | `PARTIALLY_PAID` | `PaySalaryUseCase` (`0 < paid_paise < net_payable_paise`) | Permitted per `OD-005` Option A. Inserts `salary_payments`, creates linked `expense_transactions` (`SALARY_PAYMENTS`), posts `payment_records` outflow. |
 | `FINALIZED` / `PARTIALLY_PAID` | `FULLY_PAID` | `PaySalaryUseCase` (`total_paid == net_payable_paise`) | Same atomic payout + expense + cash posting; marks `FULLY_PAID`. |
-| `FINALIZED` / `PARTIALLY_PAID` | `REVERSED` | Explicit owner reversal action *(if enabled)* | Never mutates/deletes original numbers silently: marks `REVERSED`, reverses linked `advance_repayments` (restoring `outstanding_paise`), and reverses linked `salary_payments`/`expense_transactions`/`payment_records`. |
+| `FINALIZED` / `PARTIALLY_PAID` | `REVERSED` | Explicit owner reversal action | Never mutates/deletes original calculated figures: marks `REVERSED` with `reversed_at_utc`/`reversal_reason`, reverses linked `advance_repayments` (restoring `outstanding_paise`), and reverses linked `salary_payments`/`expense_transactions`/`payment_records`. |
 
 ---
 
-## 2. How Payroll Snapshots Preserve Historical Values
+## 2. Payroll Snapshot Completeness & Database Immutability (`ARCH-FIX-001` §B–C)
 
-Per `FR-PAYROLL-002` and `DR-002`, finalized payroll records must never change when an employee's name, role, or salary structure is edited later:
+Per `FR-PAYROLL-002`, `DR-002`, and `ADR-008`, finalized payroll records never change when an employee's profile or salary configuration changes later:
 
-1. **Salary Revision Versioning (`salary_structure_history`):** Updating an employee's salary creates a new version row (`version_number + 1`) with a new `effective_from_date` while retaining prior versions untouched.
-2. **Materialized Snapshot Columns on `payroll_items`:** At `FINALIZED` transition, `payroll_items` persists immutable copies of:
-   - Employee identity at finalization (`employee_name_snapshot`, `employee_code_snapshot`)
-   - Compensation configuration (`salary_type_snapshot`, `base_amount_snapshot_paise`, `allowances_snapshot_paise`, `proration_basis_snapshot`)
-   - Attendance counts (`present_days`, `absent_days`, `half_days`, `paid_leave_days`, `unpaid_leave_days`, `holiday_days`, `overtime_minutes`)
-   - Calculated monetary lines (`basic_earned_paise`, `overtime_pay_paise`, `gross_pay_paise`, `unpaid_deduction_paise`, `standard_deduction_paise`, `manual_adjustment_paise`, `advance_deduction_paise`, `net_payable_paise`)
-3. **Read Path Discipline:** Salary Slips (`FR-PAYROLL-004`) and Salary Reports (`FR-REPORT-002`) read **exclusively** from `payroll_items` snapshot columns—never re-joining `salary_structures` to recompute historical periods.
+1. **Salary Revision Versioning (`salary_structure_history`):** Updating salary creates a new version row (`version_number + 1`) while retaining prior versions untouched.
+2. **Materialized Snapshot Columns on `payroll_items`:** At `FINALIZED` transition, `payroll_items` freezes:
+   - Employee identity: `employee_name_snapshot`, `employee_code_snapshot`
+   - Full salary structure snapshot (`ARCH-FIX-001` §B): `salary_type_snapshot`, `base_amount_snapshot_paise`, `allowances_snapshot_paise`, `standard_deductions_snapshot_paise`, `half_day_ratio_bps_snapshot`, `overtime_rate_type_snapshot`, `overtime_rate_value_snapshot`, `proration_basis_snapshot`
+   - Attendance snapshot: `present_days`, `absent_days`, `half_days`, `paid_leave_days`, `unpaid_leave_days`, `holiday_days`, `overtime_minutes`
+   - Monetary breakdown: `basic_earned_paise`, `overtime_pay_paise`, `gross_pay_paise`, `unpaid_deduction_paise`, `standard_deduction_paise`, `controlled_adjustment_paise`, `manual_adjustment_paise`, `advance_deduction_paise`, `net_payable_paise`
+3. **Database-Level `BEFORE UPDATE` Protection (`ARCH-FIX-001` §C):**
+   - SQLite `BEFORE UPDATE` trigger on `payroll_items` fires whenever `OLD.status IN ('FINALIZED', 'PARTIALLY_PAID', 'FULLY_PAID')`.
+   - It **aborts** (`RAISE(ABORT, ...)`) any update modifying snapshot columns, attendance counts, or calculated earnings/deductions/net payable.
+   - It **explicitly permits** legitimate payment-status & reversal updates (`paid_paise`, `status`, `reversed_at_utc`, `reversal_reason`, `updated_at_utc`).
 
 ---
 
-## 3. Salary Advance Lifecycle Architecture
+## 3. Approved Calculation Rules (`OD-002`, `OD-003`, `OD-011`, `OD-012`)
 
-### 3.1 Advance State Machine
+- **Attendance Classification (`OD-012` Option A):** `PRESENT` (1.0 day), `HOLIDAY` (paid by default, `is_paid = 1`), `LEAVE` (explicitly marked Paid `is_paid = 1` or Unpaid `is_paid = 0`), `HALF_DAY` (`half_day_ratio_bps / 10000`, default `0.50` per `OD-011` Option C), `ABSENT` (unpaid).
+- **Salary Proration (`OD-003` Custom Hybrid):**
+  - **`MONTHLY`:** Uses **actual calendar days in the relevant month** ($D_m \in \{28, 29, 30, 31\}$):
+    - $\text{unpaid\_units} = \text{absent\_days} + \text{unpaid\_leave\_days} + \text{half\_days} \times (1 - \text{half\_day\_ratio})$
+    - $\text{unpaid\_deduction\_paise} = \text{round\_half\_up}\!\left(\frac{\text{base\_amount\_paise} \times \text{unpaid\_units}}{D_m}\right)$, clamped to `[0, base_amount_paise]`
+    - $\text{basic\_earned\_paise} = \text{base\_amount\_paise} - \text{unpaid\_deduction\_paise}$
+    - *Edge Cases:* Mid-month join/exit employees earn proportionally to active calendar days in $D_m$; multi-month custom ranges split per calendar month so February (`28`/`29`) and March (`31`) each use their true $D_m$.
+  - **`FIXED`:** **No automatic absence proration by default** (`proration_basis = 'NONE'`, `unpaid_deduction_paise = 0`, `basic_earned_paise = base_amount_paise`). Any deduction requires either an explicitly configured per-structure policy (`CALENDAR_DAYS`) or an authorized `manual_adjustment_paise` during payroll draft review.
+  - **`DAILY` / `HOURLY`:** Computed directly from paid worked days (including half-days at `half_day_ratio_bps` and paid holidays/leaves where applicable) or logged worked hours × configured rate.
+- **Overtime (`OD-011` Option C):** Computed per structure's `overtime_rate_type` (`NONE`, `FIXED_HOURLY`, `MULTIPLIER`, or `MANUAL` draft input) using integer minor-unit rounding.
+- **Post-Finalization Attendance Corrections (`OD-002` Option C):**
+  - When an owner corrects an attendance entry for a date already covered by a finalized `payroll_items` row:
+    1. The finalized `payroll_items` row stays **100% immutable**.
+    2. Prior and new attendance values, reason, and timestamp are appended to `attendance_correction_history`.
+    3. The computed pay delta is recorded in `payroll_adjustments` (`PENDING`) and automatically surfaced in `controlled_adjustment_paise` on that employee's next open payroll draft (`APPLIED` upon finalization).
+
+---
+
+## 4. Salary Advance Lifecycle Architecture (`OD-004`)
+
+### 4.1 Advance State Machine
 
 ```mermaid
 stateDiagram-v2
@@ -69,35 +91,12 @@ stateDiagram-v2
     PARTIALLY_REPAID --> REVERSED : "Explicit Administrative Reversal"
 ```
 
-### 3.2 Advance Issuance, Repayment & Duplicate Deduction Prevention
+### 4.2 Advance Issuance, Multi-Advance Allocation & Duplicate Prevention
 
-1. **Issuance (`IssueAdvanceUseCase`):**
-   - Checks `OD-004` policy (allow multiple open advances vs single open advance).
-   - Inside one atomic transaction: inserts `salary_advances` (`outstanding_paise = advance_amount_paise`, `status = 'CREATED'`) and inserts `payment_records` (`source_type = 'SALARY_ADVANCE'`, `direction = 'OUTFLOW'`, matching `payment_method`).
-   - **Important:** Issuing an advance is **NOT** posted as an `expense_transactions` row—it is an employee receivable affecting **Cash/Channel Balance**, not P&L Operating Expenses (preventing double-counting when salary is earned/deducted).
-2. **Manual Repayments (`RecordManualRepaymentUseCase`):**
-   - Validates `0 < amount_paise <= advance.outstanding_paise`.
-   - Atomically inserts `advance_repayments` (`repayment_source = 'MANUAL'`, `payroll_item_id = NULL`), updates `repaid_amount_paise` and `outstanding_paise`, transitions status to `PARTIALLY_REPAID` or `FULLY_REPAID`, and posts `payment_records` (`INFLOW`).
-3. **Payroll Deductions & Duplicate Recovery Prevention (`FinalizePayrollUseCase`):**
-   - During `CALCULATED` preview, draft stores requested `advance_deduction_paise` only as a proposed number; `salary_advances` is **not** modified until `FINALIZED`.
-   - At `FINALIZED`, for each allocated advance:
-     - Database enforces partial unique index `UNIQUE (payroll_item_id, salary_advance_id) WHERE payroll_item_id IS NOT NULL AND status = 'APPLIED'`.
-     - Domain re-checks `requested_deduction <= current_outstanding_paise` inside the `BEGIN IMMEDIATE` transaction (preventing race/stale-draft over-deduction if a manual repayment occurred while the draft was open!).
-     - Inserts `advance_repayments` (`PAYROLL_DEDUCTION`) and decrements `outstanding_paise`.
-   - **Result:** Re-opening, retrying, or viewing a finalized payroll can never trigger a second deduction.
-4. **Outstanding Balance Invariant:**
-   - Enforced on every mutation and verified in integration tests:
-     `outstanding_paise === advance_amount_paise - SUM(APPLIED advance_repayments.amount_paise)`.
-
----
-
-## 4. Open-Decision Dependencies in Calculation Engine
-
-| Rule | Pluggable Strategy / Policy Hook | Blocked Until Approved? |
-|---|---|---|
-| `OD-002` (Post-payroll attendance edit) | `AttendanceLockPolicy`: queries `payroll_items` (`FINALIZED`/`PARTIALLY_PAID`/`FULLY_PAID`) overlapping `attendance_date`. | **Yes** |
-| `OD-003` (Monthly/Fixed unpaid absence proration) | `ProrationStrategy`: `CALENDAR_DAYS` vs `FIXED_30` vs `CUSTOM_DAYS` vs `NONE` (Fixed). | **Yes** |
-| `OD-004` (Multiple concurrent advances) | `AdvanceIssuancePolicy`: `ALLOW_MULTIPLE` vs `SINGLE_ACTIVE_ONLY`. | Configurable |
-| `OD-005` (Installment payouts) | `SalaryPaymentPolicy`: `ALLOW_INSTALLMENTS` vs `FULL_PAYMENT_ONLY`. | **Yes** |
-| `OD-011` (Half-day ratio & OT rate) | `CompensationFormulaConfig`: `half_day_ratio_bps` + `overtime_rate_type` (`FIXED_HOURLY`/`MULTIPLIER`/`MANUAL`). | **Yes** |
-| `OD-012` (Leave & Holiday paid status) | `AttendancePayWeightResolver`: uses `attendance.is_paid` + business default for `HOLIDAY` & `LEAVE`. | **Yes** |
+1. **Issuance (`IssueAdvanceUseCase`):** Multiple concurrent open advances per employee are allowed (`OD-004` Option A). Inside one atomic transaction, inserts `salary_advances` (`outstanding_paise = advance_amount_paise`) and `payment_records` (`source_type = 'SALARY_ADVANCE'`, `OUTFLOW`). Not counted as P&L expense (`FIN-REC-001`).
+2. **Manual Repayments (`RecordManualRepaymentUseCase`):** Validates `0 < amount_paise <= outstanding_paise`; atomically inserts `advance_repayments` (`MANUAL`), decrements `outstanding_paise`, and posts `payment_records` (`INFLOW`).
+3. **Payroll Deductions & Duplicate Prevention (`FinalizePayrollUseCase`):**
+   - Multiple open advances allocate deterministically FIFO by `(issue_date ASC, created_at_utc ASC)` unless owner specifies per-advance allocation.
+   - Database enforces `UNIQUE (payroll_item_id, salary_advance_id) WHERE payroll_item_id IS NOT NULL AND status = 'APPLIED'`.
+   - Domain re-checks `requested_deduction <= current_outstanding_paise` inside `BEGIN IMMEDIATE` transaction and asserts `payroll_items.advance_deduction_paise == SUM(APPLIED advance_repayments.amount_paise)`.
+4. **Outstanding Balance Invariant:** `outstanding_paise === advance_amount_paise - SUM(APPLIED advance_repayments.amount_paise)`.

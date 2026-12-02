@@ -1,6 +1,6 @@
 # Technology Stack Evaluation — RUVILO
 
-**Document Status:** Proposed for Architecture Review  
+**Document Status:** `APPROVED` (`2026-12-02` — Subject to `ADR-003` SQLCipher Proof-of-Concept & Expo/RN OS Compatibility Matrix Verification)  
 **Scope:** Evaluates and recommends libraries and build tooling for React Native + TypeScript (Android & iOS) offline-first architecture. No packages are installed in this phase.
 
 ---
@@ -18,7 +18,7 @@
 | **CI/CD & Local Build** | Can build completely locally (`npx expo run:android`, `npx expo run:ios`, Xcode/Gradle) without mandatory EAS cloud dependency. | Standard local Gradle / Xcode builds. |
 | **Maintenance Risk** | Upgrades follow synchronized Expo SDK releases (strong compatibility testing across core native packages). | Must independently align React Native core upgrades with 6–8 separate third-party native modules. |
 
-**Recommendation (`ADR-002`, `PROPOSED`):** **Expo Development Builds (Prebuild / Continuous Native Generation)** targeting React Native 0.76+ New Architecture. It delivers 100% native capability (unlike Expo Go) while eliminating fragile manual native linking across SQLite, SecureStore, FileSystem, Biometrics, and Background Tasks.
+**Ratified Decision (`ADR-002`, `ACCEPTED 2026-12-02`):** **Expo Development Builds (Prebuild / Continuous Native Generation)** targeting React Native 0.76+ New Architecture. **Expo Go is explicitly excluded as a production development environment.** Prior to project initialization, confirm the exact Expo SDK + React Native compatibility matrix against Android `8.0 / API 26+` (`NFR-COMPAT-001`) and iOS `15.1+` (`NFR-COMPAT-002`).
 
 ---
 
@@ -42,7 +42,7 @@
 - **Offline Suitability:** 100% offline.
 
 ### 2.3 Local Database & Database Access
-- **Recommended Library:** **`expo-sqlite`** (if Expo Development Build is approved) OR **`@op-engineering/op-sqlite`** (if Bare RN CLI is approved). Avoid `react-native-sqlite-storage` (legacy old-bridge architecture, largely unmaintained).
+- **Approved Library (`ADR-003`):** **`expo-sqlite` with SQLCipher enabled** *(conditionally approved subject to the mandatory 8-point SQLCipher Proof-of-Concept in [ADR-003.md](file:///d:/learning/RUVILO/docs/02-architecture/architecture-decision-records/ADR-003.md); never silently substitute unencrypted SQLite if PoC fails)*. Avoid `react-native-sqlite-storage` (legacy old-bridge architecture).
 - **Recommended Access Pattern:** **Custom Type-Safe Repository + Query/Transaction Layer** (optionally paired with **Drizzle ORM** for typed schema/queries, or explicit parameterized SQL repositories for complex financial aggregations and SQLite `VACUUM INTO` hot backups).
 - **Comparison:**
   - *`expo-sqlite` (modern JSI):* Full New Architecture support, synchronous & async APIs, first-class SQLCipher support if enabled, built-in `backupDatabaseAsync` / SQLite native integration, actively maintained by Expo.
@@ -107,20 +107,20 @@
 
 ---
 
-## 3. Summary Stack Table (`PROPOSED — PENDING APPROVAL`)
+## 3. Summary Stack Table (`APPROVED 2026-12-02`)
 
-| Layer / Concern | Proposed Choice | Alternative (If Bare RN CLI) |
+| Layer / Concern | Approved Choice | Notes / Conditions |
 |---|---|---|
-| Build Workflow | Expo Development Builds (Prebuild / CNG) | React Native Community CLI |
-| Framework & Language | React Native (0.76+ New Arch) + TypeScript (`strict`) | Same |
-| Navigation | React Navigation (Native Stack + Bottom Tabs) | Same |
-| Local Database | `expo-sqlite` (JSI) | `@op-engineering/op-sqlite` |
-| Data Access | Typed SQLite Repositories + Transaction Runner | Same |
-| App State | Zustand (UI/session context only) | Same |
-| Forms & Validation | React Hook Form + Zod | Same |
-| Secure Storage | `expo-secure-store` + `expo-local-authentication` | `react-native-keychain` + `react-native-biometrics` |
-| Google OAuth & Drive | PKCE OAuth (`expo-auth-session` / `react-native-app-auth`) or Google Sign-In + Drive REST v3 | `react-native-app-auth` + Drive REST v3 |
-| Filesystem & Attachments | `expo-file-system` + `expo-image-picker` / `expo-document-picker` | `react-native-blob-util` + `react-native-image-picker` |
-| Backup Crypto & Zip | Native/JSI AES-256-GCM + SHA-256 + Zip Archive | Same |
-| Background Backup | `expo-background-task` (WorkManager / BGTaskScheduler) | `react-native-background-fetch` |
-| Testing | Jest + React Native Testing Library + Maestro | Same |
+| Build Workflow | Expo Development Builds (`expo prebuild` / CNG) | Expo Go excluded for production (`ADR-002`) |
+| Framework & Language | React Native (0.76+ New Arch) + TypeScript (`strict`) | Android `API 26+` (`NFR-COMPAT-001`), iOS `15.1+` (`NFR-COMPAT-002`) |
+| Navigation | React Navigation (Native Stack + Bottom Tabs) | Typed params (`ADR-001`) |
+| Local Database | `expo-sqlite` with SQLCipher | Conditionally approved pending 8-point SQLCipher PoC (`ADR-003`) |
+| Data Access | Typed SQLite Repositories + `TransactionManager` | Parameterized SQL + composite tenant FKs (`ADR-004`, `ADR-007`) |
+| App State | Zustand (UI/session context only) | SQLite remains single source of truth (`ADR-005`) |
+| Forms & Validation | React Hook Form + Zod | Shared UI/Domain schemas |
+| Secure Storage | `expo-secure-store` + `expo-local-authentication` | Hardware Keychain/Keystore (`OD-009` optional PIN/biometric) |
+| Google OAuth & Drive | PKCE OAuth (`expo-auth-session` / `react-native-app-auth`) + Drive REST v3 | Private `appDataFolder` via `drive.appdata` scope (`ADR-010`) |
+| Filesystem & Attachments | `expo-file-system` + `expo-image-picker` / `expo-document-picker` | App-private storage packaged in `.rvbak` |
+| Backup Crypto & Zip | Native/JSI AES-256-GCM + SHA-256 + PBKDF2 (`600k`) + Zip | Portable recovery passphrase + optional key (`ADR-011`, `OD-013`) |
+| Background Backup | `expo-background-task` (WorkManager / BGTaskScheduler) | Best-effort OS execution |
+| Testing | Jest + React Native Testing Library + Maestro | Unit, integration, component & E2E |

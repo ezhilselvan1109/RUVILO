@@ -125,13 +125,13 @@
 
 ### `FR-BUSINESS-004` — Archive / Deactivate / Delete Business
 - **Feature Name:** Lifecycle Management for Businesses With or Without History
-- **Description:** Allows an owner to deactivate/archive a business or request deletion when permitted by `OD-001`.
+- **Description:** Allows an owner to archive/deactivate a business with historical records, or permanently delete a business only when zero historical employee, payroll, or financial records exist (per approved `OD-001` Option A).
 - **Actor:** Active Owner
 - **Preconditions:** Target business belongs to `active_owner_id`.
 - **Main Workflow:**
   1. Owner selects Archive/Deactivate (or Delete) on a business.
   2. System checks whether historical employees, payroll, or financial transactions exist.
-  3. Per `OD-001`, if history exists, system enforces archival/soft-deactivation (preserving historical audit and consolidated reporting integrity) or explicit multi-step confirmation if deletion is approved.
+  3. Per approved `OD-001` (Option A): if any historical records exist, hard deletion is prohibited and the system enforces archival (`status = 'ARCHIVED'`, `archived_at_utc`) preserving historical audit and owner consolidated reporting; only empty businesses with zero history may be hard-deleted after explicit confirmation.
 - **Alternative Workflow:** Empty business with zero historical records may be deleted cleanly after confirmation.
 - **Validation Rules:** Cannot leave active operations pointing to a deleted/archived business without resetting `active_business_id`; requires explicit user confirmation.
 - **Expected Result:** Archived business is hidden from daily quick-switchers while preserving historical reports; deleted empty business is removed cleanly.
@@ -262,7 +262,7 @@
 
 ### `FR-ATTENDANCE-001` — Record Daily Attendance
 - **Feature Name:** Individual Daily Attendance Entry
-- **Description:** Records an employee's attendance status for a specific date (`Present`, `Absent`, `Half-day`, `Leave`, `Holiday`) with optional overtime hours/notes.
+- **Description:** Records an employee's attendance status for a specific date (`Present`, `Absent`, `Half-day`, `Leave`, `Holiday`) with optional overtime minutes/hours and notes; `Holiday` defaults to paid and `Leave` requires explicit Paid vs. Unpaid classification (per approved `OD-012` Option A).
 - **Actor:** Active Owner
 - **Preconditions:** Employee belongs to `active_business_id` and was active on the target date (date ≥ joining date, unless overridden with confirmation).
 - **Main Workflow:**
@@ -295,18 +295,18 @@
 
 ### `FR-ATTENDANCE-003` — Correct / Update Attendance
 - **Feature Name:** Attendance Correction & Audit Trail
-- **Description:** Allows correcting an existing attendance entry's status or overtime when permitted by payroll-lock rules (`OD-002`).
+- **Description:** Allows correcting an existing attendance entry's status, paid/unpaid flag, or overtime; preserves finalized payroll immutability and handles post-finalization corrections through controlled audit history and payroll adjustments (per approved `OD-002` Option C).
 - **Actor:** Active Owner
 - **Preconditions:** Attendance record exists for `(employee_id, date)` in `active_business_id`.
 - **Main Workflow:**
-  1. Owner selects an existing attendance entry and changes status/overtime/notes.
-  2. System checks whether a finalized payroll covers that employee and date (`OD-002`).
-  3. If permitted, system updates the record and logs correction timestamp/previous status in history.
-- **Alternative Workflow:** If covered by finalized payroll and `OD-002` forbids post-finalization edits, system blocks editing and explains why.
-- **Validation Rules:** Valid status enum; non-negative overtime; `OD-002` lock enforcement.
-- **Expected Result:** Accurate attendance correction with preserved audit visibility.
-- **Error Scenarios:** Locked-period edit rejected with clear message naming the finalized payroll period.
-- **Acceptance Criteria:** Pre-payroll correction updates monthly summary immediately; post-payroll edit adheres strictly to `OD-002`.
+  1. Owner selects an existing attendance entry and updates status, paid/unpaid flag, or overtime/notes.
+  2. System records the prior and new values, reason, and timestamp in `attendance_correction_history`.
+  3. If a finalized payroll covers that employee and date, the finalized payroll snapshot remains **100% immutable** (`DR-002`), and system generates a controlled `payroll_adjustments` entry for the pay difference to be applied in the next open payroll cycle.
+- **Alternative Workflow:** If no finalized payroll covers the date, attendance updates directly (still preserving correction history) and feeds the upcoming payroll calculation.
+- **Validation Rules:** Valid status enum; non-negative overtime; finalized payroll records are never silently rewritten (`OD-002` Option C).
+- **Expected Result:** Accurate attendance correction with full audit trail and controlled financial reconciliation.
+- **Error Scenarios:** Missing adjustment reason/invalid status rejected cleanly.
+- **Acceptance Criteria:** Pre-payroll correction updates monthly summary immediately; post-payroll correction leaves finalized payroll unchanged and creates a controlled adjustment entry for the next cycle.
 - **Priority:** P0
 
 ### `FR-ATTENDANCE-004` — View Attendance History & Monthly Summary
@@ -440,16 +440,16 @@
 - **Actor:** Active Owner
 - **Preconditions:** Active business has employees with salary configurations; pay period (start/end date or month) is selected.
 - **Main Workflow:**
-  1. Owner selects pay period and initiates payroll generation/preview (manual trigger; automatic draft option per `OD-006`).
-  2. For each employee, system reads attendance summary for the period, active salary configuration as of period, overtime logged, and open advance balance.
+  1. Owner selects pay period and initiates payroll generation/preview (manual trigger per approved `OD-006` Option A).
+  2. For each employee, system reads attendance summary for the period, active salary configuration as of period, overtime logged, pending `payroll_adjustments` (`OD-002`), and open advance balance.
   3. System computes:
-     - **Basic Earnings** (according to `Monthly`, `Daily`, `Hourly`, or `Fixed` structure; unpaid absence/leave rules per `OD-003`, `OD-011`, `OD-012`)
+     - **Basic Earnings** (`Monthly` prorated by actual calendar days in the month per `OD-003` Hybrid; `Fixed` unprorated by default unless explicitly configured or manually adjusted per `OD-003` Hybrid; `Daily` and `Hourly` per unit worked; half-day ratio per `OD-011` Option C; paid `Holiday`/Paid `Leave` vs Unpaid `Leave` per `OD-012` Option A)
      - **Allowances**
-     - **Overtime Pay** (per `OD-011`)
+     - **Overtime Pay** (configurable method per `OD-011` Option C)
      - **Gross Salary** = `Basic Earnings + Allowances + Overtime Pay`
-     - **Standard / Manual Deductions** + **Unpaid Absence Deductions** (where applicable by structure)
-     - **Advance Deduction** (selected/confirmed per `FR-ADVANCE-003`)
-     - **Net Payable Salary** = `Gross Salary − Total Deductions − Advance Deduction`
+     - **Standard / Manual Deductions** + **Unpaid Absence Deductions** + **Controlled Payroll Adjustments** (`OD-002`)
+     - **Advance Deduction** (allocated across one or more open advances per `OD-004` & `FR-ADVANCE-003`)
+     - **Net Payable Salary** = `Gross Salary − Total Deductions ± Adjustments − Advance Deduction`
   4. System displays editable draft breakdown before finalization.
 - **Alternative Workflow:** Owner adjusts manual bonus/allowance/deduction or advance deduction amount on draft before finalizing.
 - **Validation Rules:** Prevents duplicate payroll finalization for the same employee and overlapping/identical pay period; `Net Payable >= 0` (or warns if deductions exceed gross).
@@ -475,14 +475,14 @@
 
 ### `FR-PAYROLL-003` — Record Salary Payment & Expense/Cash Integration
 - **Feature Name:** Salary Payout Recording
-- **Description:** Records actual disbursement of finalized payroll to the employee, updating payroll payment status and logging the corresponding salary payment in Expense and Cash Management without double-counting.
+- **Description:** Records actual disbursement (full or installment per approved `OD-005` Option A) of finalized payroll to the employee, updating payroll payment status and logging the corresponding salary payment in Expense and Cash Management without double-counting.
 - **Actor:** Active Owner
 - **Preconditions:** Finalized payroll record exists with remaining payable amount > 0.
 - **Main Workflow:**
   1. Owner selects **Pay Salary** on a finalized payroll.
-  2. Owner enters payment date, payment method (`Cash`, `UPI`, `Bank`, `Card`), payment amount (full, or installment if `OD-005` approves partial payouts), and notes.
-  3. Inside an atomic SQLite transaction, system records the salary payment transaction, updates payroll payment status (`Paid` or `Partially Paid` per `OD-005`), and creates the linked `Salary Payment` expense/cash outflow record.
-- **Alternative Workflow:** If `OD-005` prohibits partial payments, system enforces single full payment of `net_payable`.
+  2. Owner enters payment date, payment method (`Cash`, `UPI`, `Bank`, `Card`), payment amount (full or partial installment per `OD-005` Option A), and notes.
+  3. Inside an atomic SQLite transaction, system records the salary payment transaction, updates payroll payment status (`PARTIALLY_PAID` or `FULLY_PAID`), and creates the linked `Salary Payment` expense/cash outflow record (`UNIQUE (salary_payment_id) WHERE status = 'ACTIVE'`).
+- **Alternative Workflow:** Multiple installments accumulate against `paid_paise` until `paid_paise == net_payable_paise`.
 - **Validation Rules:** Sum of salary payments for a payroll record cannot exceed `net_payable`; linked expense entry must prevent duplicate manual/auto double-entry of the same salary payout.
 - **Expected Result:** Payroll status, Expense ledger, and Cash/Payment channel balances stay synchronized.
 - **Error Scenarios:** Overpayment rejected; transaction error rolls back both payment and expense entry.
@@ -526,14 +526,14 @@
 
 ### `FR-INCOME-002` — Edit / Delete Income Transaction
 - **Feature Name:** Modify or Remove Income Record
-- **Description:** Allows editing or deleting an income record subject to reporting/period-lock policies (`OD-007`).
+- **Description:** Allows editing or deleting an income record in open periods, while enforcing controlled month-closing locks (`OD-007` Option B) where closed periods require explicit unlock or auditable reversal/replacement entries. Viewing or exporting reports never closes a month automatically.
 - **Actor:** Active Owner
 - **Preconditions:** Income record exists in `active_business_id`.
 - **Main Workflow:**
   1. Owner selects an income entry and chooses **Edit** or **Delete**.
-  2. System checks period-lock rules (`OD-007`).
-  3. If allowed, owner updates fields or confirms deletion; system updates SQLite and recalculates Cash/Report aggregates.
-- **Alternative Workflow:** If locked per `OD-007`, editing/deletion is blocked or requires explicit unlock/adjustment entry.
+  2. System checks whether `transaction_date` falls in a `CLOSED` month (`closed_periods` per `OD-007`).
+  3. If period is open, owner updates fields or confirms soft-deletion/reversal; SQLite updates atomically and recalculates Cash/Report aggregates.
+- **Alternative Workflow:** If the month is `CLOSED`, direct in-place edit/deletion is blocked and system offers the controlled reversal/adjustment or logged period-reopen workflow.
 - **Validation Rules:** Same field validations as `FR-INCOME-001`; delete requires explicit confirmation.
 - **Expected Result:** Accurate updated ledger and cash totals with no orphaned attachment files.
 - **Error Scenarios:** Locked record modification blocked with explanatory notice.
@@ -577,14 +577,14 @@
 
 ### `FR-EXPENSE-002` — Edit / Delete Expense Transaction
 - **Feature Name:** Modify or Remove Expense Record
-- **Description:** Allows editing or deleting an expense transaction, protecting payroll-linked entries and respecting monthly-report lock rules (`OD-007`).
+- **Description:** Allows editing or deleting an expense transaction in open periods, protecting payroll-linked entries and enforcing explicit month-close rules (`OD-007` Option B) where viewing/exporting reports never closes a month automatically.
 - **Actor:** Active Owner
 - **Preconditions:** Expense record exists in `active_business_id`.
 - **Main Workflow:**
   1. Owner selects an expense entry and taps **Edit** or **Delete**.
-  2. System checks whether the entry is system-linked to a finalized Payroll payout (`FR-PAYROLL-003`) and checks `OD-007` lock rules.
-  3. If permitted, owner updates fields or confirms deletion; SQLite updates atomically.
-- **Alternative Workflow:** Payroll-linked salary payment expenses cannot be arbitrarily edited/deleted out of sync with Payroll; owner must manage via Payroll reversal/correction rules if permitted.
+  2. System checks whether the entry is system-linked to a finalized Payroll payout (`FR-PAYROLL-003`) and checks `closed_periods` (`OD-007` Option B).
+  3. If open and non-payroll-linked, owner updates fields or confirms deletion/reversal; SQLite updates atomically.
+- **Alternative Workflow:** Payroll-linked salary payment expenses cannot be edited/deleted directly from Expense Management; closed-month entries require controlled reversal or logged period reopen.
 - **Validation Rules:** Payroll-link integrity preserved; `OD-007` enforced; deletion requires confirmation.
 - **Expected Result:** Expense ledger, Cash Management, and Payroll stay 100% consistent.
 - **Error Scenarios:** Attempting to delete a payroll-linked expense directly is blocked with reference to the linked payroll record.
@@ -628,15 +628,16 @@
 
 ### `FR-CASH-002` — Daily Cash Summary & Financial Metric Separation
 - **Feature Name:** Daily Cash Summary with Distinct Cash Balance, Operating Surplus & Net Profit
-- **Description:** Generates the Daily Cash Summary and explicitly separates **Cash Balance**, **Operating Surplus**, and **Net Profit** so owners never treat them as interchangeable.
+- **Description:** Generates the Daily Cash Summary and explicitly separates **Cash Balance**, **Operating Surplus**, **Cash-Basis Net Profit**, and **Payable Salaries** (per approved `FIN-REC-001` Option A and `OD-014` Option A) so owners never treat them as interchangeable.
 - **Actor:** Active Owner
 - **Preconditions:** Active business is selected.
 - **Main Workflow:**
   1. Owner opens **Daily Cash Summary** for a selected date (default: today) or date range.
-  2. System computes and displays three clearly labeled, distinct metrics:
-     - **Cash Balance:** Physical cash on hand (`Opening Cash + Cash Received − Cash Paid`, including cash advances/repayments and approved cash adjustments per `OD-014`).
-     - **Operating Surplus (Period Cash/Payment Operating Flow):** `Total Operating Income (all payment methods) − Total Operating Expenses (all payment methods, excluding owner capital transfers/advances treated as receivables)`.
-     - **Net Profit (Period Performance):** `Total Recognized Income − Total Recognized Expenses (including finalized/paid payroll expenses and operational costs over the period)` — accounting accurately for salary costs vs advance receivables.
+  2. System computes and displays four clearly labeled, distinct metrics:
+     - **Cash Balance:** Physical cash on hand (`Opening Cash + Cash Adjustments + Cash Received − Cash Paid`, including cash advances/repayments).
+     - **Operating Surplus:** `Total Active Income (all payment methods) − Total Paid Operating & Salary Expenses (all payment methods)`, excluding opening cash, non-P&L cash adjustments, and employee advances/repayments.
+     - **Cash-Basis Net Profit (Management Metric):** `Total Active Income − Non-Salary Operating Expenses − Paid Salary Expenses` (explicitly labeled as a cash-basis management metric, not accrual accounting or tax statement).
+     - **Payable Salaries:** Unpaid finalized payroll liability (`SUM(net_payable_paise − paid_paise)` across `FINALIZED` and `PARTIALLY_PAID` payrolls).
   3. System also displays daily Cash Received, Cash Paid, and UPI / Bank / Card breakdowns.
 - **Alternative Workflow:** Owner expands explanatory info tooltips clarifying why Cash Balance differs from Operating Surplus and Net Profit (e.g., UPI/Bank revenue increases Operating Surplus/Net Profit without increasing Cash Balance; issuing a Cash Salary Advance lowers Cash Balance without immediately counting as Net Profit loss until earned/deducted in payroll).
 - **Validation Rules:** Labels and formulas must never conflate physical Cash Balance with Operating Surplus or Net Profit; advance issuance is tracked as an employee receivable rather than double-counted as an operating expense alongside payroll.
@@ -703,7 +704,7 @@
 - **Main Workflow:**
   1. Owner navigates to **Consolidated Reports** and selects a date range/month and target businesses (all owned businesses by default).
   2. System queries SQLite filtering strictly by `owner_id = active_owner_id`, displays combined totals and per-business comparison rows.
-- **Alternative Workflow:** If businesses use different currencies (`OD-010`), system groups totals per currency rather than blindly summing incompatible currencies.
+- **Alternative Workflow:** If businesses use different currencies (`OD-010`), system **must** group totals separately per `currency_code` and must never combine unlike currencies.
 - **Validation Rules:** Strict isolation `business.owner_id == active_owner_id`; never crosses owner boundary.
 - **Expected Result:** Owner gets unified portfolio visibility across their businesses without compromising cross-owner privacy.
 - **Error Scenarios:** Attempting to include a business not owned by `active_owner_id` is impossible/blocked.
@@ -821,9 +822,9 @@
 - **Preconditions:** Backup passed `FR-RESTORE-002` verification.
 - **Main Workflow:**
   1. System checks if local SQLite already contains data and compares latest local modification timestamp vs backup timestamp.
-  2. If local data is newer than the selected backup (or contains unbacked-up changes), system displays an explicit high-severity warning detailing what will be overwritten (`OD-008`) and requires explicit confirmation.
-  3. Upon confirmation, system creates a temporary safety copy of current local DB/attachments, closes active DB connections safely, swaps in the restored SQLite DB (applying any forward schema migration if older version) and attachments, verifies DB opens cleanly, and deletes the temporary safety copy.
-- **Alternative Workflow:** User cancels at warning prompt -> local data remains untouched.
+  2. System creates and verifies a local safety backup of the current database and attachments before swapping (`OD-008` Option B), compares latest local modification timestamp vs backup timestamp, and if local data is newer displays an explicit warning detailing what will be overwritten.
+  3. Upon confirmation, system writes a persistent restore-in-progress marker, swaps in the restored SQLite DB (applying any forward schema migration) and attachments while keeping the recoverable safety copy until swap + validation succeed, then removes the marker and safety copy.
+- **Alternative Workflow:** User cancels at warning prompt -> local data remains untouched. If interrupted mid-swap (OS kill/crash), `AppBootstrap` detects the persistent marker on next launch and recovers the preserved safety copy automatically.
 - **Validation Rules:** All-or-nothing swap; if any step fails, automatic rollback restores the pre-restore local DB/attachments safety copy.
 - **Expected Result:** Complete, working local dataset (owners, businesses, employees, attendance, payroll, advances, transactions, attachments) active offline immediately after restore.
 - **Error Scenarios:** Disk full or migration failure triggers automatic rollback and preserves pre-restore data.

@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Recorded Owner Approval & Architecture Ratification (Step 6, `2026-12-02`):
+  - Updated `docs/01-requirements/owner-approval-register.md`, `open-decisions.md`, `business-decision-review.md`, `nfr-benchmark-review.md`, `non-functional-requirements.md`, `functional-requirements.md`, `acceptance-criteria.md`, `requirements-traceability.md`, and `SRS.md` with all `35` owner-approved decisions (`OD-001`–`OD-014`, `7` NFR target benchmarks, `ADR-001`–`ADR-012`, `FIN-REC-001` Option A, and `ARCH-FIX-001`).
+  - Ratified `ADR-001`–`ADR-012` (`ADR-003` conditionally approved subject to mandatory 8-point SQLCipher Proof-of-Concept) and updated `docs/02-architecture/` specs (`database-design.md` expanded to `25` tables with `ARCH-FIX-001` + `OD-002`/`OD-007` audit/period-close tables, `database-migration-strategy.md`, `payroll-and-advance-design.md`, `financial-data-design.md`, `backup-architecture.md`, `security-architecture.md`, `system-architecture.md`, `technology-stack.md`, `folder-structure.md`, `open-decisions-impact.md`, `decision-dependency-matrix.md`, `architecture-review-findings.md`, `architecture-validation.md`).
+  - Added `docs/02-architecture/approval-validation-report.md` documenting 15-point approval and consistency validation checks, outstanding issues, and unverified technical conditions.
+  - Updated `README.md` project status and `TASKS.md` (`TASK-001` → `COMPLETED`; `TASK-002` retained in `REVIEW` pending `ADR-003` SQLCipher PoC and OS compatibility check; `TASK-003` `NOT_STARTED`).
 - Created Business Decision & Architecture Sign-Off Review documentation (Step 4):
   - `docs/01-requirements/business-decision-review.md` (preliminary recommendations and impact review for `OD-001`–`OD-014`, awaiting owner approval).
   - `docs/01-requirements/nfr-benchmark-review.md` (review of 7 proposed NFR benchmarks with measurement methods and environments, awaiting owner approval).
