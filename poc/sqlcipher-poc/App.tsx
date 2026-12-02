@@ -1,118 +1,96 @@
 import React, { useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
-import * as SQLite from 'expo-sqlite';
-import * as SecureStore from 'expo-secure-store';
-import { File, Paths } from 'expo-file-system';
+import {
+  PoCStatus,
+  runAllSqlcipherPoCStages,
+  runStage2InitializationTests,
+  runStage3WrongKeyTest,
+  runStage4MigrationTest,
+  runStage5WalAndSnapshotTest,
+  runStage6CrossDeviceRestoreTest,
+  StageResult,
+} from './src/pocSqliteRunner';
 
-const SECURE_KEY_ALIAS = 'ruvilo_poc_sqlcipher_db_key_v1';
-const DB_NAME = 'ruvilo_poc_encrypted.db';
-
-function generateRandomHexKey(bytesLength = 32): string {
-  const bytes = new Uint8Array(bytesLength);
-  if (typeof globalThis.crypto?.getRandomValues === 'function') {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    throw new Error('CSPRNG unavailable for PoC key generation');
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function getOrCreateDeviceDbKey(): Promise<string> {
-  let key = await SecureStore.getItemAsync(SECURE_KEY_ALIAS);
-  if (!key) {
-    key = generateRandomHexKey(32);
-    await SecureStore.setItemAsync(SECURE_KEY_ALIAS, key, {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-    });
-  }
-  return key;
-}
+const INITIAL_RESULTS: StageResult[] = [
+  { stage: 'Stage 2', title: 'SQLCipher Init & Key Lifecycle', status: 'NOT TESTED', details: [] },
+  { stage: 'Stage 3', title: 'Wrong-Key Negative & Non-Corruption', status: 'NOT TESTED', details: [] },
+  { stage: 'Stage 4', title: 'Persisted Encryption Migration & Rollback', status: 'NOT TESTED', details: [] },
+  { stage: 'Stage 5', title: 'WAL Mode, VACUUM INTO & backupDatabaseAsync', status: 'NOT TESTED', details: [] },
+  { stage: 'Stage 6', title: 'Portable Backup & Device B Restore', status: 'NOT TESTED', details: [] },
+];
 
 export default function App() {
-  const [logs, setLogs] = useState<string[]>(['Ready to run SQLCipher PoC tests.']);
+  const [results, setResults] = useState<StageResult[]>(INITIAL_RESULTS);
+  const [running, setRunning] = useState(false);
 
-  const append = (msg: string) => setLogs((prev) => [...prev, msg]);
+  const updateSingleResult = (res: StageResult) => {
+    setResults((prev) => prev.map((item) => (item.stage === res.stage ? res : item)));
+  };
 
-  const runPoC = async () => {
-    setLogs(['Starting isolated SQLCipher PoC...']);
+  const handleRunAll = async () => {
+    setRunning(true);
     try {
-      // PoC-003: Secure Key Storage
-      const key = await getOrCreateDeviceDbKey();
-      append(`PoC-003 PASS: Key loaded from Keystore/Keychain (len=${key.length} hex chars)`);
+      const all = await runAllSqlcipherPoCStages();
+      setResults(all);
+    } finally {
+      setRunning(false);
+    }
+  };
 
-      // PoC-001 & PoC-002: Encrypted DB creation & reopen
-      const db = await SQLite.openDatabaseAsync(DB_NAME);
-      await db.execAsync(`PRAGMA key = "x'${key}'";`);
-      const cipherVer = await db.getFirstAsync<{ cipher_version: string }>(
-        'PRAGMA cipher_version;'
-      );
-      if (!cipherVer?.cipher_version) {
-        throw new Error('PRAGMA cipher_version returned empty — SQLCipher is NOT active');
-      }
-      append(`PoC-001 PASS: SQLCipher version = ${cipherVer.cipher_version}`);
+  const handleRunStage = async (fn: () => Promise<StageResult>) => {
+    setRunning(true);
+    try {
+      updateSingleResult(await fn());
+    } finally {
+      setRunning(false);
+    }
+  };
 
-      // PoC-004: WAL Mode + sample insert
-      await db.execAsync('PRAGMA journal_mode = WAL;');
-      const journal = await db.getFirstAsync<{ journal_mode: string }>('PRAGMA journal_mode;');
-      await db.execAsync(`
-        CREATE TABLE IF NOT EXISTS poc_records (
-          id TEXT PRIMARY KEY,
-          label TEXT NOT NULL,
-          amount_paise INTEGER NOT NULL
-        );
-        INSERT OR REPLACE INTO poc_records (id, label, amount_paise)
-        VALUES ('rec-1', 'PoC Sample', 15000);
-      `);
-      append(`PoC-004 WAL active: ${journal?.journal_mode}`);
-      await db.closeAsync();
-
-      // Reopen with wrong key (negative test)
-      const badDb = await SQLite.openDatabaseAsync(DB_NAME);
-      await badDb.execAsync(`PRAGMA key = "x'0000000000000000000000000000000000000000000000000000000000000000'";`);
-      let wrongKeyRejected = false;
-      try {
-        await badDb.getAllAsync('SELECT * FROM poc_records;');
-      } catch {
-        wrongKeyRejected = true;
-      }
-      await badDb.closeAsync();
-      if (!wrongKeyRejected) {
-        throw new Error('PoC-002 FAIL: Wrong key opened encrypted database!');
-      }
-      append('PoC-002 PASS: Correct key persists records; wrong key rejected.');
-
-      // PoC-005: Encrypted DB migration v1 -> v2
-      const db2 = await SQLite.openDatabaseAsync(DB_NAME);
-      await db2.execAsync(`PRAGMA key = "x'${key}'";`);
-      await db2.execAsync('PRAGMA user_version = 1;');
-      await db2.withTransactionAsync(async () => {
-        await db2.execAsync('ALTER TABLE poc_records ADD COLUMN migrated_note TEXT;');
-        await db2.execAsync("UPDATE poc_records SET migrated_note = 'v2-ok' WHERE id = 'rec-1';");
-        await db2.execAsync('PRAGMA user_version = 2;');
-      });
-      const ver = await db2.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
-      append(`PoC-005 PASS: Encrypted migration complete, user_version=${ver?.user_version}`);
-
-      // PoC-006: Snapshot export
-      const snapFile = new File(Paths.cache, 'poc_snapshot.db');
-      const snapFsPath = snapFile.uri.replace(/^file:\/\//, '');
-      await db2.execAsync(`VACUUM INTO '${snapFsPath}';`);
-      append(`PoC-006 INFO: VACUUM INTO completed at ${snapFsPath}`);
-      await db2.closeAsync();
-    } catch (err) {
-      append(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+  const badgeColor = (status: PoCStatus) => {
+    switch (status) {
+      case 'PASS':
+        return '#1b7a3d';
+      case 'FAIL':
+        return '#b42318';
+      case 'BLOCKED':
+        return '#b54708';
+      default:
+        return '#475467';
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>RUVILO SQLCipher PoC</Text>
-      <Button title="Run SQLCipher PoC" onPress={runPoC} />
+      <Text style={styles.title}>RUVILO SQLCipher PoC (Step 7.1)</Text>
+      <View style={styles.buttonRow}>
+        <Button title={running ? 'Running...' : 'Run All Stages (2-6)'} onPress={handleRunAll} disabled={running} />
+      </View>
+      <View style={styles.subButtons}>
+        <Button title="S2 Init" onPress={() => handleRunStage(runStage2InitializationTests)} disabled={running} />
+        <Button title="S3 Key" onPress={() => handleRunStage(runStage3WrongKeyTest)} disabled={running} />
+        <Button title="S4 Mig" onPress={() => handleRunStage(runStage4MigrationTest)} disabled={running} />
+        <Button title="S5 WAL" onPress={() => handleRunStage(runStage5WalAndSnapshotTest)} disabled={running} />
+        <Button title="S6 Restore" onPress={() => handleRunStage(runStage6CrossDeviceRestoreTest)} disabled={running} />
+      </View>
       <ScrollView style={styles.logBox}>
-        {logs.map((line, i) => (
-          <Text key={i} style={styles.logText}>
-            {line}
-          </Text>
+        {results.map((r) => (
+          <View key={r.stage} style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>
+                {r.stage}: {r.title}
+              </Text>
+              <Text style={[styles.badge, { color: badgeColor(r.status) }]}>{r.status}</Text>
+            </View>
+            {r.details.length === 0 ? (
+              <Text style={styles.detailText}>Awaiting on-device execution.</Text>
+            ) : (
+              r.details.map((line, idx) => (
+                <Text key={idx} style={styles.detailText}>
+                  • {line}
+                </Text>
+              ))
+            )}
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -120,8 +98,14 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, paddingTop: 56, backgroundColor: '#fff' },
-  title: { fontSize: 20, fontWeight: '700', marginBottom: 16 },
-  logBox: { marginTop: 16, flex: 1, backgroundColor: '#f5f5f5', padding: 12 },
-  logText: { fontSize: 13, marginBottom: 6, fontFamily: 'monospace' },
+  container: { flex: 1, padding: 20, paddingTop: 52, backgroundColor: '#ffffff' },
+  title: { fontSize: 19, fontWeight: '700', marginBottom: 12 },
+  buttonRow: { marginBottom: 8 },
+  subButtons: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+  logBox: { flex: 1 },
+  card: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, marginBottom: 10, borderWidth: 1, borderColor: '#e2e8f0' },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  cardTitle: { fontSize: 14, fontWeight: '600', flex: 1, paddingRight: 8 },
+  badge: { fontSize: 13, fontWeight: '700' },
+  detailText: { fontSize: 12, fontFamily: 'monospace', marginBottom: 3, color: '#334155' },
 });

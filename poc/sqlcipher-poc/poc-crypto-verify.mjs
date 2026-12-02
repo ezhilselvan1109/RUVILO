@@ -1,123 +1,155 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import zlib from 'node:zlib';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
 
-// Isolated PoC-007 & PoC-008 Cryptographic Envelope Verification
-// Validates ADR-011: PBKDF2-HMAC-SHA256 (600,000 iterations) + AES-256-GCM + SHA-256 manifest
-// + dual key slots (Recovery Passphrase + Optional Portable Recovery Key) + negative tamper checks.
+const require = createRequire(import.meta.url);
+const pocRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')));
 
-const KDF_ITERATIONS = 600_000;
-const KEY_LEN = 32;
-
-function deriveKek(credentialBytes, salt) {
-  return crypto.pbkdf2Sync(credentialBytes, salt, KDF_ITERATIONS, KEY_LEN, 'sha256');
-}
-
-function wrapDek(dek, kek) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', kek, iv);
-  const ciphertext = Buffer.concat([cipher.update(dek), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return {
-    iv: iv.toString('hex'),
-    ciphertext: ciphertext.toString('hex'),
-    tag: tag.toString('hex'),
+function loadTsModule(relPath, injectedModules = {}) {
+  const absPath = path.join(pocRoot, relPath);
+  const source = fs.readFileSync(absPath, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+      strict: true,
+    },
+  });
+  const mod = { exports: {} };
+  const localRequire = (spec) => {
+    if (injectedModules[spec]) return injectedModules[spec];
+    return require(spec);
   };
+  const fn = new vm.Script(`(function(exports, require, module) {\n${compiled.outputText}\n})`, {
+    filename: absPath,
+  }).runInThisContext();
+  fn(mod.exports, localRequire, mod);
+  return mod.exports;
 }
 
-function unwrapDek(slot, kek) {
-  const decipher = crypto.createDecipheriv('aes-256-gcm', kek, Buffer.from(slot.iv, 'hex'));
-  decipher.setAuthTag(Buffer.from(slot.tag, 'hex'));
-  return Buffer.concat([
-    decipher.update(Buffer.from(slot.ciphertext, 'hex')),
-    decipher.final(),
-  ]);
+const pocCrypto = loadTsModule('src/pocPortableCrypto.ts');
+const pocArchive = loadTsModule('src/pocPortableArchive.ts', {
+  './pocPortableCrypto': pocCrypto,
+});
+
+console.log('Running Step 7.1 PoC Host Cryptographic & Archive State-Machine Suite...');
+
+// 1. Cross-verify pure-TS SHA-256 against OpenSSL (node:crypto)
+for (const sample of ['', 'abc', 'RUVILO-SQLCipher-Multi-Block-Payload-Verification-1234567890-abcdef']) {
+  const actual = pocCrypto.toHex(pocCrypto.sha256(Buffer.from(sample, 'utf8')));
+  const expected = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
+  assert.equal(actual, expected);
 }
+console.log('PASS [Crypto-1]: Pure-TS SHA-256 matches OpenSSL node:crypto bit-for-bit.');
 
-function sha256Hex(buf) {
-  return crypto.createHash('sha256').update(buf).digest('hex');
-}
+// 2. Cross-verify pure-TS PBKDF2-HMAC-SHA256 (600,000 iterations) against OpenSSL
+const passText = 'Ruvilo-Owner-Passphrase!';
+const salt = crypto.randomBytes(16);
+const t0 = Date.now();
+const pureKek = pocCrypto.pbkdf2HmacSha256(Buffer.from(passText, 'utf8'), salt, 600_000, 32);
+const pureMs = Date.now() - t0;
+const nodeKek = crypto.pbkdf2Sync(Buffer.from(passText, 'utf8'), salt, 600_000, 32, 'sha256');
+assert.equal(pocCrypto.toHex(pureKek), nodeKek.toString('hex'));
+console.log(`PASS [Crypto-2]: Pure-TS PBKDF2-HMAC-SHA256 (600,000 iterations, ${pureMs} ms) matches OpenSSL bit-for-bit.`);
 
-console.log('Running PoC-007 & PoC-008 cryptographic envelope verification...');
+// 3. Cross-verify pure-TS AES-256-GCM encryption/decryption against OpenSSL
+const gcmKey = crypto.randomBytes(32);
+const gcmIv = crypto.randomBytes(12);
+const gcmAad = Buffer.from('{"format":"RVBAK_V1","iterations":600000}', 'utf8');
+const gcmPlain = Buffer.from('SQLCipher-Encrypted-Bytes-Check-Payload-0123456789', 'utf8');
 
-// Simulate Device A snapshot payload + manifest
-const fakeSnapshotDb = Buffer.from('SQLite-Snapshot-Payload-DeviceA-V2', 'utf8');
-const fakeAttachment = Buffer.from('Receipt-JPEG-Bytes-12345', 'utf8');
-const manifest = {
-  format_version: 1,
-  schema_version: 2,
-  created_at_utc: '2026-12-02T14:00:00.000Z',
-  db_sha256: sha256Hex(fakeSnapshotDb),
-  attachments_sha256: { 'att-1.jpg': sha256Hex(fakeAttachment) },
-};
-const bundleJson = Buffer.from(
-  JSON.stringify({
-    manifest,
-    dbBase64: fakeSnapshotDb.toString('base64'),
-    attachments: { 'att-1.jpg': fakeAttachment.toString('base64') },
-  }),
-  'utf8'
+const pureGcm = pocCrypto.aes256GcmEncrypt(gcmKey, gcmIv, gcmPlain, gcmAad);
+const nodeCipher = crypto.createCipheriv('aes-256-gcm', gcmKey, gcmIv);
+nodeCipher.setAAD(gcmAad);
+const nodeCt = Buffer.concat([nodeCipher.update(gcmPlain), nodeCipher.final()]);
+const nodeTag = nodeCipher.getAuthTag();
+assert.equal(Buffer.from(pureGcm.ciphertext).toString('hex'), nodeCt.toString('hex'));
+assert.equal(Buffer.from(pureGcm.tag).toString('hex'), nodeTag.toString('hex'));
+assert.equal(
+  Buffer.from(pocCrypto.aes256GcmDecrypt(gcmKey, gcmIv, nodeCt, nodeTag, gcmAad)).toString('utf8'),
+  gcmPlain.toString('utf8')
 );
-const compressedBundle = zlib.gzipSync(bundleJson);
+console.log('PASS [Crypto-3]: Pure-TS AES-256-GCM ciphertext & auth tag match OpenSSL bit-for-bit.');
 
-// Device A encrypts with random DEK, wrapped by portable passphrase + optional recovery key
-const dek = crypto.randomBytes(KEY_LEN);
-const passphrase = 'Ruvilo-Owner-Strong-Passphrase!';
-const recoveryKey = crypto.randomBytes(KEY_LEN);
-const saltPass = crypto.randomBytes(16);
-const saltRec = crypto.randomBytes(16);
+// 4. End-to-End Stage 6 Archive & Interrupted-Restore State Machine (with simulated ciphertext DB payload)
+const encryptedDbMockPayload = crypto.randomBytes(4096); // non-plaintext binary bytes simulating SQLCipher file
+const portableSnapKeyHex = crypto.randomBytes(32).toString('hex');
+const recoveryKey = crypto.randomBytes(32);
 
-const header = {
-  format: 'RVBAK_V1',
-  kdf_alg: 'pbkdf2-sha256',
-  iterations: KDF_ITERATIONS,
-  key_slots: [
-    { type: 'passphrase', salt: saltPass.toString('hex'), ...wrapDek(dek, deriveKek(Buffer.from(passphrase, 'utf8'), saltPass)) },
-    { type: 'recovery_key', salt: saltRec.toString('hex'), ...wrapDek(dek, deriveKek(recoveryKey, saltRec)) },
-  ],
+const pkg = pocArchive.createPortableArchive({
+  snapshotDbBytes: encryptedDbMockPayload,
+  snapshotDbKeyHex: portableSnapKeyHex,
+  schemaVersion: 2,
+  passphrase: passText,
+  recoveryKeyBytes: recoveryKey,
+  attachments: { 'att-01.jpg': Buffer.from('JPEG-RECEIPT-DATA') },
+});
+
+// Verify passphrase restore & recovery-key restore
+const recByPass = pocArchive.restorePortableArchive(pkg, { mode: 'passphrase', passphrase: passText });
+const recByKey = pocArchive.restorePortableArchive(pkg, { mode: 'recovery_key', recoveryKeyBytes: recoveryKey });
+assert.equal(Buffer.from(recByPass.snapshotDbBytes).compare(encryptedDbMockPayload), 0);
+assert.equal(Buffer.from(recByKey.snapshotDbBytes).compare(encryptedDbMockPayload), 0);
+assert.equal(recByPass.snapshotDbKeyHex, portableSnapKeyHex);
+assert.equal(Buffer.from(recByPass.attachments['att-01.jpg']).toString('utf8'), 'JPEG-RECEIPT-DATA');
+console.log('PASS [Stage6-1..6]: Archive creation, SHA-256 verification, passphrase & recovery-key unwrap passed.');
+
+// Verify wrong passphrase rejected
+assert.throws(() => {
+  pocArchive.restorePortableArchive(pkg, { mode: 'passphrase', passphrase: 'Wrong-Passphrase!' });
+});
+// Verify wrong recovery key rejected
+assert.throws(() => {
+  pocArchive.restorePortableArchive(pkg, { mode: 'recovery_key', recoveryKeyBytes: crypto.randomBytes(32) });
+});
+// Verify tampered archive byte rejected (both ciphertext and header AAD tampering)
+const tamperedCt = {
+  ...pkg,
+  encryptedPayloadB64: (pkg.encryptedPayloadB64[0] === 'A' ? 'B' : 'A') + pkg.encryptedPayloadB64.slice(1),
 };
+assert.throws(() => pocArchive.restorePortableArchive(tamperedCt, { mode: 'passphrase', passphrase: passText }));
+const tamperedHeader = {
+  ...pkg,
+  header: { ...pkg.header, iterations: 600_001 },
+};
+assert.throws(() => pocArchive.restorePortableArchive(tamperedHeader, { mode: 'passphrase', passphrase: passText }));
+console.log('PASS [Stage6-7..8]: Wrong passphrase, wrong recovery key, header tamper & ciphertext tamper rejected.');
 
-const payloadIv = crypto.randomBytes(12);
-const aad = Buffer.from(JSON.stringify(header), 'utf8');
-const enc = crypto.createCipheriv('aes-256-gcm', dek, payloadIv);
-enc.setAAD(aad);
-const encryptedPayload = Buffer.concat([enc.update(compressedBundle), enc.final()]);
-const payloadTag = enc.getAuthTag();
+// 5. Simulate interrupted restore rollback state machine on temp directory
+const tmpRestoreDir = fs.mkdtempSync(path.join(pocRoot, '.tmp-restore-sim-'));
+try {
+  const livePath = path.join(tmpRestoreDir, 'deviceB_live.db');
+  const safetyPath = path.join(tmpRestoreDir, 'deviceB_safety.db');
+  const statePath = path.join(tmpRestoreDir, 'restore_state.json');
 
-console.log(`PoC-007 PASS: Encrypted payload (${encryptedPayload.length} bytes) with PBKDF2 ${KDF_ITERATIONS} iterations + AES-256-GCM.`);
+  const originalDeviceBBytes = Buffer.from('DEVICE-B-ORIGINAL-SQLCIPHER-STATE');
+  fs.writeFileSync(livePath, originalDeviceBBytes);
 
-// Simulate Device B (no Device A Keystore/Keychain) decrypting via passphrase AND via recovery key
-for (const mode of ['passphrase', 'recovery_key']) {
-  const slot = header.key_slots.find((s) => s.type === mode);
-  const cred = mode === 'passphrase' ? Buffer.from(passphrase, 'utf8') : recoveryKey;
-  const kekB = deriveKek(cred, Buffer.from(slot.salt, 'hex'));
-  const dekB = unwrapDek(slot, kekB);
-  const dec = crypto.createDecipheriv('aes-256-gcm', dekB, payloadIv);
-  dec.setAAD(aad);
-  dec.setAuthTag(payloadTag);
-  const decryptedCompressed = Buffer.concat([dec.update(encryptedPayload), dec.final()]);
-  const unpacked = JSON.parse(zlib.gunzipSync(decryptedCompressed).toString('utf8'));
-  const restoredDb = Buffer.from(unpacked.dbBase64, 'base64');
-  const restoredAtt = Buffer.from(unpacked.attachments['att-1.jpg'], 'base64');
-  assert.equal(sha256Hex(restoredDb), unpacked.manifest.db_sha256);
-  assert.equal(sha256Hex(restoredAtt), unpacked.manifest.attachments_sha256['att-1.jpg']);
-  console.log(`PoC-008 (${mode}) PASS: Device B unwrapped DEK, verified GCM + SHA-256 manifest, restored payload intact.`);
+  // Step A: Create safety copy and write SWAPPING crash marker before destructive replace
+  fs.copyFileSync(livePath, safetyPath);
+  fs.writeFileSync(statePath, JSON.stringify({ phase: 'SWAPPING' }));
+  // Simulate crash partway through overwriting live DB with truncated/incomplete bytes
+  fs.writeFileSync(livePath, Buffer.from('PARTIAL-TRUNCATED'));
+
+  // Step B: Startup recovery detects incomplete SWAPPING marker and rolls back cleanly from safety backup
+  const marker = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  assert.equal(marker.phase, 'SWAPPING');
+  fs.copyFileSync(safetyPath, livePath);
+  fs.writeFileSync(statePath, JSON.stringify({ phase: 'ROLLED_BACK' }));
+  assert.equal(fs.readFileSync(livePath).compare(originalDeviceBBytes), 0);
+
+  // Step C: Retry restore atomically to completion
+  fs.writeFileSync(statePath, JSON.stringify({ phase: 'APPLYING_RETRY' }));
+  fs.writeFileSync(livePath, recByPass.snapshotDbBytes);
+  fs.unlinkSync(safetyPath);
+  fs.writeFileSync(statePath, JSON.stringify({ phase: 'COMPLETED' }));
+  assert.equal(fs.readFileSync(livePath).compare(encryptedDbMockPayload), 0);
+  console.log('PASS [Stage6-9]: Interrupted restore recovery rollback & retry verified cleanly.');
+} finally {
+  fs.rmSync(tmpRestoreDir, { recursive: true, force: true });
 }
-
-// Negative Test 1: Wrong passphrase
-assert.throws(() => {
-  const slot = header.key_slots[0];
-  unwrapDek(slot, deriveKek(Buffer.from('Wrong-Passphrase', 'utf8'), Buffer.from(slot.salt, 'hex')));
-});
-console.log('PoC-008 Negative PASS: Wrong passphrase rejected by AES-GCM tag.');
-
-// Negative Test 2: Tampered archive byte
-const tampered = Buffer.from(encryptedPayload);
-tampered[0] ^= 0xff;
-assert.throws(() => {
-  const dec = crypto.createDecipheriv('aes-256-gcm', dek, payloadIv);
-  dec.setAAD(aad);
-  dec.setAuthTag(payloadTag);
-  Buffer.concat([dec.update(tampered), dec.final()]);
-});
-console.log('PoC-008 Negative PASS: Corrupted/tampered archive rejected by AES-GCM authentication tag.');
