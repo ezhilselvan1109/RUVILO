@@ -8,4 +8,9 @@ export type RootStackParamList = {
   AttendanceBoard: { initialDate?: string } | undefined;
   AttendanceHistory: { employeeId?: string; periodMonth?: string } | undefined;
   SalaryStructure: { employeeId: string };
+  SalaryManagement: undefined;
+  SalaryTemplateList: undefined;
+  SalaryTemplateForm: { mode: 'create' | 'edit'; templateId?: string };
+  SalaryTemplateDetails: { templateId: string };
+  AssignSalaryTemplate: { templateId: string; mode: 'assign' | 'apply_update' };
 };

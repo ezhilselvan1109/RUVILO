@@ -555,6 +555,20 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
                     label="Absence Policy (OD-003)"
                     value={getProrationBasisLabel(current.prorationBasis)}
                   />
+                  <SummaryMetric
+                    label="Template Provenance"
+                    value={
+                      current.sourceTemplateName
+                        ? `${current.sourceTemplateName} (v${current.sourceTemplateVersion ?? 1})`
+                        : 'Custom Salary Configuration'
+                    }
+                  />
+                  {current.appliedAtUtc ? (
+                    <SummaryMetric
+                      label="Template Applied"
+                      value={formatDisplayIsoDate(current.appliedAtUtc.slice(0, 10))}
+                    />
+                  ) : null}
                 </View>
               ) : (
                 <EmptyState
@@ -861,6 +875,15 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
                         {rev.effectiveToDate
                           ? formatDisplayIsoDate(rev.effectiveToDate)
                           : 'Present'}
+                      </Text>
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                        {rev.sourceTemplateName
+                          ? `Template Source: ${rev.sourceTemplateName} (v${rev.sourceTemplateVersion ?? 1})${
+                              rev.appliedAtUtc
+                                ? ` · Applied ${formatDisplayIsoDate(rev.appliedAtUtc.slice(0, 10))}`
+                                : ''
+                            }`
+                          : 'Custom Salary Revision'}
                       </Text>
                     </View>
                   );

@@ -31,6 +31,10 @@ export interface SalaryStructureRecord {
   prorationBasis: ProrationBasis;
   effectiveFromDate: BusinessDate;
   currentVersion: number;
+  sourceTemplateId: string | null;
+  sourceTemplateVersion: number | null;
+  sourceTemplateName: string | null;
+  appliedAtUtc: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
 }
@@ -51,6 +55,10 @@ export interface SalaryStructureHistoryRecord {
   prorationBasis: ProrationBasis;
   effectiveFromDate: BusinessDate;
   effectiveToDate: BusinessDate | null;
+  sourceTemplateId: string | null;
+  sourceTemplateVersion: number | null;
+  sourceTemplateName: string | null;
+  appliedAtUtc: string | null;
   recordedAtUtc: string;
 }
 
@@ -72,8 +80,18 @@ export interface EmployeeSalaryOverview {
   latestFinalizedPeriodEndDate: BusinessDate | null;
 }
 
-export interface SalaryStructureInput {
-  employeeId: string;
+export interface EmployeeSalaryDirectoryEntry {
+  employee: SalaryEmployeeSummary;
+  currentStructure: SalaryStructureRecord | null;
+  revisionCount: number;
+}
+
+export interface EmployeeSalaryDirectoryResult {
+  isArchivedBusiness: boolean;
+  items: EmployeeSalaryDirectoryEntry[];
+}
+
+export interface CompensationConfigInput {
   salaryType: SalaryType;
   baseAmountPaise: number;
   allowancesPaise?: number;
@@ -82,11 +100,9 @@ export interface SalaryStructureInput {
   overtimeRateType?: OvertimeRateType;
   overtimeRateValue?: number;
   prorationBasis?: ProrationBasis;
-  effectiveFromDate: string;
 }
 
-export interface NormalizedSalaryStructureInput {
-  employeeId: string;
+export interface NormalizedCompensationConfig {
   salaryType: SalaryType;
   baseAmountPaise: MoneyPaise;
   allowancesPaise: MoneyPaise;
@@ -95,7 +111,24 @@ export interface NormalizedSalaryStructureInput {
   overtimeRateType: OvertimeRateType;
   overtimeRateValue: number;
   prorationBasis: ProrationBasis;
+}
+
+export interface SalaryStructureInput extends CompensationConfigInput {
+  employeeId: string;
+  effectiveFromDate: string;
+  sourceTemplateId?: string | null;
+  sourceTemplateVersion?: number | null;
+  sourceTemplateName?: string | null;
+  appliedAtUtc?: string | null;
+}
+
+export interface NormalizedSalaryStructureInput extends NormalizedCompensationConfig {
+  employeeId: string;
   effectiveFromDate: BusinessDate;
+  sourceTemplateId: string | null;
+  sourceTemplateVersion: number | null;
+  sourceTemplateName: string | null;
+  appliedAtUtc: string | null;
 }
 
 export function isValidSalaryType(raw: string): raw is SalaryType {
@@ -209,14 +242,9 @@ export function validateOvertimeConfig(
   }
 }
 
-export function validateSalaryStructureInput(
-  input: SalaryStructureInput
-): NormalizedSalaryStructureInput {
-  const employeeId = input.employeeId.trim();
-  if (!employeeId) {
-    throw new ValidationError('Employee ID is required for salary configuration.');
-  }
-
+export function validateCompensationFields(
+  input: CompensationConfigInput
+): NormalizedCompensationConfig {
   const salaryType = parseSalaryType(input.salaryType);
 
   if (!Number.isInteger(input.baseAmountPaise) || input.baseAmountPaise <= 0) {
@@ -242,10 +270,8 @@ export function validateSalaryStructureInput(
     input.overtimeRateValue
   );
   const prorationBasis = resolveAndValidateProrationBasis(salaryType, input.prorationBasis);
-  const effectiveFromDate = parseBusinessDate(input.effectiveFromDate.trim());
 
   return {
-    employeeId,
     salaryType,
     baseAmountPaise,
     allowancesPaise,
@@ -254,7 +280,28 @@ export function validateSalaryStructureInput(
     overtimeRateType,
     overtimeRateValue,
     prorationBasis,
+  };
+}
+
+export function validateSalaryStructureInput(
+  input: SalaryStructureInput
+): NormalizedSalaryStructureInput {
+  const employeeId = input.employeeId.trim();
+  if (!employeeId) {
+    throw new ValidationError('Employee ID is required for salary configuration.');
+  }
+
+  const compensation = validateCompensationFields(input);
+  const effectiveFromDate = parseBusinessDate(input.effectiveFromDate.trim());
+
+  return {
+    employeeId,
+    ...compensation,
     effectiveFromDate,
+    sourceTemplateId: input.sourceTemplateId ?? null,
+    sourceTemplateVersion: input.sourceTemplateVersion ?? null,
+    sourceTemplateName: input.sourceTemplateName ?? null,
+    appliedAtUtc: input.appliedAtUtc ?? null,
   };
 }
 

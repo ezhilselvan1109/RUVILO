@@ -118,6 +118,7 @@ function mapBusinessRow(row: BusinessDbRow): BusinessRecord {
 
 const HISTORICAL_CHILD_TABLES = [
   'employees',
+  'salary_templates',
   'payroll_periods',
   'income_transactions',
   'expense_transactions',

@@ -348,6 +348,13 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                           )})`
                         : 'Not configured yet'}
                     </Text>
+                    {currentSalary ? (
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                        {currentSalary.sourceTemplateName
+                          ? `Source Template: ${currentSalary.sourceTemplateName} (v${currentSalary.sourceTemplateVersion ?? 1})`
+                          : 'Source: Custom Salary Configuration'}
+                      </Text>
+                    ) : null}
                   </View>
                   <AppButton
                     title={currentSalary ? 'Revise & View Salary History' : 'Configure Salary Structure'}

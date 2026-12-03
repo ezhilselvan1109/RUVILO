@@ -8,7 +8,12 @@ import { BusinessFormScreen } from '@features/business/screens/BusinessFormScree
 import { AttendanceBoardScreen } from '@features/attendance/screens/AttendanceBoardScreen';
 import { AttendanceHistoryScreen } from '@features/attendance/screens/AttendanceHistoryScreen';
 import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfileScreen';
+import { AssignSalaryTemplateScreen } from '@features/salary/screens/AssignSalaryTemplateScreen';
+import { SalaryManagementScreen } from '@features/salary/screens/SalaryManagementScreen';
 import { SalaryStructureScreen } from '@features/salary/screens/SalaryStructureScreen';
+import { SalaryTemplateDetailsScreen } from '@features/salary/screens/SalaryTemplateDetailsScreen';
+import { SalaryTemplateFormScreen } from '@features/salary/screens/SalaryTemplateFormScreen';
+import { SalaryTemplateListScreen } from '@features/salary/screens/SalaryTemplateListScreen';
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
@@ -71,6 +76,11 @@ export function RootNavigator() {
               <Stack.Screen name="AttendanceBoard" component={AttendanceBoardScreen} />
               <Stack.Screen name="AttendanceHistory" component={AttendanceHistoryScreen} />
               <Stack.Screen name="SalaryStructure" component={SalaryStructureScreen} />
+              <Stack.Screen name="SalaryManagement" component={SalaryManagementScreen} />
+              <Stack.Screen name="SalaryTemplateList" component={SalaryTemplateListScreen} />
+              <Stack.Screen name="SalaryTemplateForm" component={SalaryTemplateFormScreen} />
+              <Stack.Screen name="SalaryTemplateDetails" component={SalaryTemplateDetailsScreen} />
+              <Stack.Screen name="AssignSalaryTemplate" component={AssignSalaryTemplateScreen} />
             </Stack.Navigator>
           </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />

@@ -9,7 +9,8 @@ import {
 } from '@database/KeyManager';
 import { MigrationRunner } from '@database/MigrationRunner';
 import { TransactionManager } from '@database/TransactionManager';
-import { APP_MIGRATIONS, type DatabaseMigration } from '@database/migrations';
+import { APP_MIGRATIONS, LATEST_SCHEMA_VERSION, type DatabaseMigration } from '@database/migrations';
+import { MIGRATION_0001_INITIAL_MVP_SCHEMA } from '@database/migrations/0001_initial_mvp_schema';
 import { SQLiteBusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository } from '@database/repositories/OwnerRepository';
 import type { SafetyBackupHandler, SecureKeyStorePort } from '@database/types';
@@ -47,18 +48,18 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
     expect(entropyKey).toHaveLength(64);
   });
 
-  test('creates all 25 approved tables + schema_migrations + immutability trigger on v1', async () => {
+  test('creates all 25 approved MVP tables on v1 and upgrades cleanly to v2 with salary_templates + provenance', async () => {
     const conn = new NodeSQLiteConnection(':memory:');
     const tx = new TransactionManager(conn);
-    const runner = new MigrationRunner(conn, tx, APP_MIGRATIONS);
+    const v1Runner = new MigrationRunner(conn, tx, [MIGRATION_0001_INITIAL_MVP_SCHEMA]);
 
-    const version = await runner.runPendingMigrations();
-    expect(version).toBe(1);
+    const v1Version = await v1Runner.runPendingMigrations();
+    expect(v1Version).toBe(1);
 
-    const tables = await conn.getAllAsync<{ name: string }>(
+    const v1Tables = await conn.getAllAsync<{ name: string }>(
       `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;`
     );
-    const tableNames = tables.map((t) => t.name);
+    const v1TableNames = v1Tables.map((t) => t.name);
     const expected25Tables = [
       'advance_repayments',
       'application_settings',
@@ -81,22 +82,33 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
       'payroll_items',
       'payroll_periods',
       'period_unlock_logs',
-      'period_unlock_logs', // deduped below check
       'salary_advances',
       'salary_payments',
       'salary_structure_history',
       'salary_structures',
     ];
     for (const expected of new Set(expected25Tables)) {
-      expect(tableNames).toContain(expected);
+      expect(v1TableNames).toContain(expected);
     }
-    expect(tableNames).toContain('schema_migrations');
-    expect(tableNames).toHaveLength(26); // 25 MVP tables + schema_migrations
+    expect(v1TableNames).toContain('schema_migrations');
+    expect(v1TableNames).toHaveLength(26); // 25 MVP tables + schema_migrations
+
+    // Upgrade incrementally v1 -> v2 via APP_MIGRATIONS
+    const v2Runner = new MigrationRunner(conn, tx, APP_MIGRATIONS);
+    const v2Version = await v2Runner.runPendingMigrations();
+    expect(v2Version).toBe(LATEST_SCHEMA_VERSION);
+    expect(v2Version).toBe(2);
+
+    const v2Tables = await conn.getAllAsync<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;`
+    );
+    expect(v2Tables.map((t) => t.name)).toContain('salary_templates');
+    expect(v2Tables).toHaveLength(27);
 
     await conn.closeAsync();
   });
 
-  test('executes forward migration with safety backup, rolls back failed migration, and preserves v1 data', async () => {
+  test('executes forward migration with safety backup, rolls back failed migration, and preserves existing data', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruvilo-mig-test-'));
     const dbPath = path.join(tmpDir, 'test.db');
     const conn = new NodeSQLiteConnection(dbPath);
@@ -118,15 +130,15 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
       },
     };
 
-    // 1. Apply v1 and insert owner row
+    // 1. Apply current APP_MIGRATIONS (v2) and insert owner + business + pre-upgrade seed
     await new MigrationRunner(conn, tx, APP_MIGRATIONS, safetyHandler).runPendingMigrations();
     await ownerRepo.createOwner({ id: 'owner-1', displayName: 'Owner One' });
 
-    // 2. Inject failing v2 migration and verify rollback preserves v1 & owner row
-    const failingV2: DatabaseMigration = {
-      version: 2,
-      name: '0002_failing_upgrade',
-      checksumSha256: 'fail-v2',
+    // 2. Inject failing v3 migration and verify rollback preserves v2 & owner row
+    const failingNext: DatabaseMigration = {
+      version: LATEST_SCHEMA_VERSION + 1,
+      name: '0003_failing_upgrade',
+      checksumSha256: 'fail-v3',
       async up(c) {
         await c.execAsync(`ALTER TABLE owners ADD COLUMN temp_tag TEXT NULL;`);
         await c.execAsync(`INSERT INTO non_existent_table VALUES ('boom');`);
@@ -135,28 +147,28 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
     const failingRunner = new MigrationRunner(
       conn,
       tx,
-      [...APP_MIGRATIONS, failingV2],
+      [...APP_MIGRATIONS, failingNext],
       safetyHandler
     );
     await expect(failingRunner.runPendingMigrations()).rejects.toThrow();
     expect(safetyBackupCreatedPath).not.toBeNull();
     expect(safetyCleanedUp).toBe(false);
-    expect(await failingRunner.getCurrentVersion()).toBe(1);
+    expect(await failingRunner.getCurrentVersion()).toBe(LATEST_SCHEMA_VERSION);
     const ownersAfterFail = await ownerRepo.listActiveOwners();
     expect(ownersAfterFail).toHaveLength(1);
     expect(ownersAfterFail[0].displayName).toBe('Owner One');
 
-    // 3. Apply valid v2 migration and confirm upgrade + safety cleanup
-    const validV2: DatabaseMigration = {
-      version: 2,
-      name: '0002_add_owner_note',
-      checksumSha256: 'ok-v2',
+    // 3. Apply valid v3 migration and confirm upgrade + safety cleanup
+    const validNext: DatabaseMigration = {
+      version: LATEST_SCHEMA_VERSION + 1,
+      name: '0003_add_owner_note',
+      checksumSha256: 'ok-v3',
       async up(c) {
         await c.execAsync(`ALTER TABLE owners ADD COLUMN internal_note TEXT NULL;`);
       },
     };
-    const okRunner = new MigrationRunner(conn, tx, [...APP_MIGRATIONS, validV2], safetyHandler);
-    expect(await okRunner.runPendingMigrations()).toBe(2);
+    const okRunner = new MigrationRunner(conn, tx, [...APP_MIGRATIONS, validNext], safetyHandler);
+    expect(await okRunner.runPendingMigrations()).toBe(LATEST_SCHEMA_VERSION + 1);
     expect(safetyCleanedUp).toBe(true);
 
     // 4. Reject downgrade / newer schema version

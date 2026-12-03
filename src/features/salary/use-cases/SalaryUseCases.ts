@@ -3,11 +3,12 @@ import { SessionGuard } from '@core/session/SessionGuard';
 import { generateUuidV4 } from '@shared/utils/uuid';
 import {
   validateSalaryStructureInput,
+  type EmployeeSalaryDirectoryResult,
+  type EmployeeSalaryOverview,
   type SalaryStructureHistoryRecord,
   type SalaryStructureInput,
 } from '../domain/salaryPolicy';
 import type {
-  EmployeeSalaryOverview,
   SalaryStructureRepository,
   UpsertSalaryStructureResult,
 } from '../repositories/SalaryStructureRepository';
@@ -28,6 +29,11 @@ export class SalaryUseCases {
   async getEmployeeSalaryOverview(employeeId: string): Promise<EmployeeSalaryOverview> {
     const scope = SessionGuard.requireTenantScope();
     return this.salaryRepo.getEmployeeSalaryOverview(scope, employeeId);
+  }
+
+  async listEmployeeSalaryDirectory(): Promise<EmployeeSalaryDirectoryResult> {
+    const scope = SessionGuard.requireTenantScope();
+    return this.salaryRepo.listEmployeeSalaryDirectory(scope);
   }
 
   async getSalaryRevisionHistory(employeeId: string): Promise<SalaryStructureHistoryRecord[]> {

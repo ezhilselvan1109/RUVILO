@@ -186,6 +186,7 @@ export function WorkspaceShellScreen({
             }
             onOpenDailyAttendance={() => navigation.navigate('AttendanceBoard', {})}
             onOpenAttendanceHistory={() => navigation.navigate('AttendanceHistory', {})}
+            onOpenSalaryManagement={() => navigation.navigate('SalaryManagement')}
             onManageBusinesses={handleOpenBusinessSwitcher}
           />
         ) : (

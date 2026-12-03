@@ -342,6 +342,7 @@ export class SecurityAndSettingsUseCases {
       await conn.runAsync('DELETE FROM payroll_periods;');
       await conn.runAsync('DELETE FROM salary_structure_history;');
       await conn.runAsync('DELETE FROM salary_structures;');
+      await conn.runAsync('DELETE FROM salary_templates;');
       await conn.runAsync('DELETE FROM attendance_correction_history;');
       await conn.runAsync('DELETE FROM leave_records;');
       await conn.runAsync('DELETE FROM attendance;');
