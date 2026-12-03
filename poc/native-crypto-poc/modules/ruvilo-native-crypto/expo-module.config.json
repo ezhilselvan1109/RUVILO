@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["RuviloNativeCryptoModule"]
+  },
+  "android": {
+    "modules": ["com.ruvilo.nativecrypto.RuviloNativeCryptoModule"]
+  }
+}
