@@ -177,6 +177,8 @@ describe('Feature 5 Extension — Salary Template Domain Policy', () => {
       latestFinalizedPeriodEndDate: parseBusinessDate('2026-02-28'),
       usesThisTemplate: true,
       isOutdatedTemplateVersion: true,
+      hasHistoricalTemplateUsage: true,
+      lastUsedTemplateVersion: 1,
     };
 
     expect(

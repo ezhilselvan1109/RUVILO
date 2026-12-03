@@ -40,8 +40,12 @@ export interface SalaryTemplateRecord {
 
 export interface SalaryTemplateListItem {
   template: SalaryTemplateRecord;
+  /** Employees whose current active salary structure points to this template. */
   assignedEmployeeCount: number;
+  /** Subset of currently assigned employees on an older sourceTemplateVersion than template.currentVersion. */
   outdatedAssignmentCount: number;
+  /** Distinct employees with historical revisions from this template whose active salary is now custom or from another template. */
+  historicalCustomizedCount: number;
 }
 
 export interface TemplateAssignmentCandidate {
@@ -50,6 +54,8 @@ export interface TemplateAssignmentCandidate {
   latestFinalizedPeriodEndDate: BusinessDate | null;
   usesThisTemplate: boolean;
   isOutdatedTemplateVersion: boolean;
+  hasHistoricalTemplateUsage: boolean;
+  lastUsedTemplateVersion: number | null;
 }
 
 export interface SalaryTemplateDetails {
@@ -57,6 +63,7 @@ export interface SalaryTemplateDetails {
   isArchivedBusiness: boolean;
   assignedEmployeeCount: number;
   outdatedAssignmentCount: number;
+  historicalCustomizedCount: number;
   candidates: TemplateAssignmentCandidate[];
 }
 

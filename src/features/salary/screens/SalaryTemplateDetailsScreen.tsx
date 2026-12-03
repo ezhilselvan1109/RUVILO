@@ -89,6 +89,8 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
   const isArchivedTemplate = tpl?.status === 'ARCHIVED';
   const isReadOnly = Boolean(details?.isArchivedBusiness || isArchivedTemplate);
   const assignedEmployees = details?.candidates.filter((c) => c.usesThisTemplate) ?? [];
+  const historicalCustomizedEmployees =
+    details?.candidates.filter((c) => !c.usesThisTemplate && c.hasHistoricalTemplateUsage) ?? [];
 
   return (
     <SafeAreaView
@@ -243,8 +245,12 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
                 />
                 <SpecCell label="Proration Policy" value={getProrationBasisLabel(tpl.prorationMethod)} />
                 <SpecCell
-                  label="Assigned Staff"
-                  value={`${details.assignedEmployeeCount} active link${details.assignedEmployeeCount === 1 ? '' : 's'}`}
+                  label="Currently Assigned"
+                  value={`${details.assignedEmployeeCount} employee${details.assignedEmployeeCount === 1 ? '' : 's'}${details.outdatedAssignmentCount > 0 ? ` (${details.outdatedAssignmentCount} older version)` : ''}`}
+                />
+                <SpecCell
+                  label="Historical · Customized"
+                  value={`${details.historicalCustomizedCount} employee${details.historicalCustomizedCount === 1 ? '' : 's'}`}
                 />
               </View>
 
@@ -280,7 +286,7 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
                 <AppButton
                   title={
                     details.outdatedAssignmentCount > 0
-                      ? `Apply Updated Template (${details.outdatedAssignmentCount} outdated)`
+                      ? `Apply Updated Template (${details.outdatedAssignmentCount} older version)`
                       : 'Apply Updated Template'
                   }
                   variant="secondary"
@@ -332,15 +338,15 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
           <ListCard padding="md">
             <View style={{ gap: 10 }}>
               <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                Employees Using This Template ({assignedEmployees.length})
+                Currently Assigned Employees ({assignedEmployees.length})
               </Text>
               <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                Employees customized manually switch to "Custom" and keep their own independent revision history.
+                Only employees whose active salary currently uses this template are counted here. Employees later customized are tracked below as historical only.
               </Text>
 
               {assignedEmployees.length === 0 ? (
                 <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
-                  No employees are currently on this template. Tap "Assign to Employees" above to apply it.
+                  No employees are currently assigned to this template. Tap &quot;Assign to Employees&quot; above to apply it.
                 </Text>
               ) : (
                 assignedEmployees.map((cand) => {
@@ -368,8 +374,8 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
                         <StatusPill
                           label={
                             cand.isOutdatedTemplateVersion
-                              ? `v${cur.sourceTemplateVersion} -> v${tpl.currentVersion} ready`
-                              : `Template v${cur.sourceTemplateVersion ?? 1}`
+                              ? `On v${cur.sourceTemplateVersion} · v${tpl.currentVersion} ready`
+                              : `Current v${cur.sourceTemplateVersion ?? 1}`
                           }
                           tone={cand.isOutdatedTemplateVersion ? 'warning' : 'success'}
                         />
@@ -390,6 +396,64 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
               )}
             </View>
           </ListCard>
+
+          {historicalCustomizedEmployees.length > 0 ? (
+            <ListCard padding="md">
+              <View style={{ gap: 10 }}>
+                <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                  Historically Sourced · Customized Later ({historicalCustomizedEmployees.length})
+                </Text>
+                <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+                  These employees previously used this template but now have a custom or different active salary. They are not counted in Currently Assigned.
+                </Text>
+                {historicalCustomizedEmployees.map((cand) => {
+                  const cur = cand.currentStructure;
+                  const activeSourceLabel = cur?.sourceTemplateName
+                    ? `${cur.sourceTemplateName} v${cur.sourceTemplateVersion ?? 1}`
+                    : 'Custom';
+                  return (
+                    <Pressable
+                      key={cand.employee.id}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        navigation.navigate('SalaryStructure', { employeeId: cand.employee.id })
+                      }
+                      style={[
+                        styles.assignedRow,
+                        {
+                          backgroundColor: tokens.colors.surfaceElevated,
+                          borderColor: tokens.colors.border,
+                          borderRadius: tokens.radius.md,
+                        },
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                          {cand.employee.fullName} ({cand.employee.employeeCode})
+                        </Text>
+                        <StatusPill
+                          label={`Historical v${cand.lastUsedTemplateVersion ?? 1} · Now ${activeSourceLabel}`}
+                          tone="neutral"
+                        />
+                      </View>
+                      {cur ? (
+                        <Text
+                          style={{
+                            color: tokens.colors.textSecondary,
+                            fontSize: 13,
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          Active Base {formatMinorUnits(cur.baseAmountPaise, activeCurrencyCode)} · Effective{' '}
+                          {formatDisplayIsoDate(cur.effectiveFromDate)}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ListCard>
+          ) : null}
         </ScrollView>
       )}
 

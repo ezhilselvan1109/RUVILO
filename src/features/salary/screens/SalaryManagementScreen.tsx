@@ -35,6 +35,7 @@ export function SalaryManagementScreen({ navigation }: Props) {
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [employees, setEmployees] = useState<EmployeeSalaryDirectoryEntry[]>([]);
   const [templateCount, setTemplateCount] = useState(0);
+  const [currentAssignedTotal, setCurrentAssignedTotal] = useState(0);
   const [outdatedCount, setOutdatedCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,6 +48,7 @@ export function SalaryManagementScreen({ navigation }: Props) {
     if (!activeOwnerId || !activeBusinessId) {
       setEmployees([]);
       setTemplateCount(0);
+      setCurrentAssignedTotal(0);
       setOutdatedCount(0);
       setLoading(false);
       return;
@@ -63,6 +65,9 @@ export function SalaryManagementScreen({ navigation }: Props) {
       setIsArchivedBusiness(directoryRes.isArchivedBusiness);
       setEmployees(directoryRes.items);
       setTemplateCount(tplRes.items.length);
+      setCurrentAssignedTotal(
+        tplRes.items.reduce((sum, item) => sum + item.assignedEmployeeCount, 0)
+      );
       setOutdatedCount(
         tplRes.items.reduce((sum, item) => sum + item.outdatedAssignmentCount, 0)
       );
@@ -174,11 +179,11 @@ export function SalaryManagementScreen({ navigation }: Props) {
                     Salary Templates
                   </Text>
                   <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                    Reusable starting packages ({templateCount} active) that never overwrite custom salaries automatically.
+                    {templateCount} active · {currentAssignedTotal} currently on templates (never overwrites custom pay).
                   </Text>
                 </View>
                 {outdatedCount > 0 ? (
-                  <StatusPill label={`${outdatedCount} update ready`} tone="info" />
+                  <StatusPill label={`${outdatedCount} older version`} tone="warning" />
                 ) : (
                   <StatusPill label={`${templateCount} Active`} tone="success" />
                 )}

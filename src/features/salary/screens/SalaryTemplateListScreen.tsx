@@ -276,13 +276,19 @@ export function SalaryTemplateListScreen({ navigation }: Props) {
                       </Text>
                       <View style={styles.badgeRow}>
                         <StatusPill
-                          label={`${item.assignedEmployeeCount} assigned`}
+                          label={`${item.assignedEmployeeCount} current`}
                           tone={item.assignedEmployeeCount > 0 ? 'info' : 'neutral'}
                         />
                         {item.outdatedAssignmentCount > 0 ? (
                           <StatusPill
-                            label={`${item.outdatedAssignmentCount} update ready`}
+                            label={`${item.outdatedAssignmentCount} older version`}
                             tone="warning"
+                          />
+                        ) : null}
+                        {item.historicalCustomizedCount > 0 ? (
+                          <StatusPill
+                            label={`${item.historicalCustomizedCount} historical`}
+                            tone="neutral"
                           />
                         ) : null}
                       </View>

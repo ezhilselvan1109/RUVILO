@@ -167,16 +167,38 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
     }
 
     const rows = await this.db.getAllAsync<
-      SalaryTemplateDbRow & { assigned_count: number; outdated_count: number }
+      SalaryTemplateDbRow & {
+        assigned_count: number;
+        outdated_count: number;
+        historical_customized_count: number;
+      }
     >(
       `SELECT st.*,
-              COUNT(ss.id) AS assigned_count,
-              SUM(CASE WHEN ss.id IS NOT NULL AND COALESCE(ss.source_template_version, 0) < st.current_version THEN 1 ELSE 0 END) AS outdated_count
+              (
+                SELECT COUNT(*)
+                FROM salary_structures ss
+                WHERE ss.business_id = st.business_id
+                  AND ss.source_template_id = st.id
+              ) AS assigned_count,
+              (
+                SELECT COUNT(*)
+                FROM salary_structures ss
+                WHERE ss.business_id = st.business_id
+                  AND ss.source_template_id = st.id
+                  AND COALESCE(ss.source_template_version, 0) < st.current_version
+              ) AS outdated_count,
+              (
+                SELECT COUNT(DISTINCT ssh.employee_id)
+                FROM salary_structure_history ssh
+                LEFT JOIN salary_structures ss_cur
+                  ON ss_cur.business_id = ssh.business_id
+                 AND ss_cur.employee_id = ssh.employee_id
+                WHERE ssh.business_id = st.business_id
+                  AND ssh.source_template_id = st.id
+                  AND (ss_cur.id IS NULL OR COALESCE(ss_cur.source_template_id, '') != st.id)
+              ) AS historical_customized_count
        FROM salary_templates st
-       LEFT JOIN salary_structures ss
-         ON ss.business_id = st.business_id AND ss.source_template_id = st.id
        WHERE ${whereClauses.join(' AND ')}
-       GROUP BY st.id
        ORDER BY CASE st.status WHEN 'ACTIVE' THEN 0 ELSE 1 END, LOWER(st.template_name) ASC;`,
       params
     );
@@ -187,6 +209,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
         template: mapTemplateRow(row),
         assignedEmployeeCount: Number(row.assigned_count ?? 0),
         outdatedAssignmentCount: Number(row.outdated_count ?? 0),
+        historicalCustomizedCount: Number(row.historical_customized_count ?? 0),
       })),
     };
   }
@@ -200,7 +223,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
     const tplRow = await this.loadTemplateInScope(this.db, scope, templateId);
     const template = mapTemplateRow(tplRow);
 
-    const [empRows, structRows, finalizedRows] = await Promise.all([
+    const [empRows, structRows, finalizedRows, histUsageRows] = await Promise.all([
       this.db.getAllAsync<{
         id: string;
         employee_code: string;
@@ -232,27 +255,44 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
          GROUP BY pi.employee_id;`,
         [scope.businessId, scope.ownerId]
       ),
+      this.db.getAllAsync<{ employee_id: string; last_version: number | null }>(
+        `SELECT employee_id, MAX(source_template_version) AS last_version
+         FROM salary_structure_history
+         WHERE business_id = ? AND source_template_id = ?
+         GROUP BY employee_id;`,
+        [scope.businessId, template.id]
+      ),
     ]);
 
     const structByEmp = new Map(structRows.map((row) => [row.employee_id, mapSalaryStructureRow(row)]));
     const finalizedByEmp = new Map(
       finalizedRows.map((row) => [row.employee_id, (row.max_end_date ?? null) as BusinessDate | null])
     );
+    const histUsageByEmp = new Map(
+      histUsageRows.map((row) => [row.employee_id, row.last_version ?? null])
+    );
 
     let assignedEmployeeCount = 0;
     let outdatedAssignmentCount = 0;
+    let historicalCustomizedCount = 0;
 
     const candidates: TemplateAssignmentCandidate[] = empRows.map((emp) => {
       const currentStructure = structByEmp.get(emp.id) ?? null;
       const usesThisTemplate = currentStructure?.sourceTemplateId === template.id;
       const isOutdatedTemplateVersion =
         usesThisTemplate && (currentStructure?.sourceTemplateVersion ?? 0) < template.currentVersion;
+      const hasHistoricalTemplateUsage = histUsageByEmp.has(emp.id);
+      const lastUsedTemplateVersion = histUsageByEmp.get(emp.id) ?? null;
+
       if (usesThisTemplate) {
         assignedEmployeeCount += 1;
         if (isOutdatedTemplateVersion) {
           outdatedAssignmentCount += 1;
         }
+      } else if (hasHistoricalTemplateUsage) {
+        historicalCustomizedCount += 1;
       }
+
       return {
         employee: {
           id: emp.id,
@@ -267,6 +307,8 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
         latestFinalizedPeriodEndDate: finalizedByEmp.get(emp.id) ?? null,
         usesThisTemplate,
         isOutdatedTemplateVersion,
+        hasHistoricalTemplateUsage,
+        lastUsedTemplateVersion,
       };
     });
 
@@ -275,6 +317,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
       isArchivedBusiness: isArchived,
       assignedEmployeeCount,
       outdatedAssignmentCount,
+      historicalCustomizedCount,
       candidates,
     };
   }

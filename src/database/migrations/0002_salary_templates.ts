@@ -71,6 +71,16 @@ const SCHEMA_V2_STATEMENTS: readonly string[] = [
     BEGIN
       SELECT RAISE(ABORT, 'Cross-business salary template reference rejected.');
     END;`,
+  `CREATE TRIGGER IF NOT EXISTS trg_sal_hist_tpl_tenant_upd
+    BEFORE UPDATE OF source_template_id, business_id ON salary_structure_history
+    WHEN NEW.source_template_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM salary_templates st
+        WHERE st.id = NEW.source_template_id AND st.business_id = NEW.business_id
+      )
+    BEGIN
+      SELECT RAISE(ABORT, 'Cross-business salary template reference rejected.');
+    END;`,
 ];
 
 export const MIGRATION_0002_SALARY_TEMPLATES: DatabaseMigration = {

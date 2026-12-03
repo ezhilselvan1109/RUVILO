@@ -274,6 +274,17 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
       const detailsBeforeApply = await templateUseCases.getTemplateDetails(cashierV1.id);
       expect(detailsBeforeApply.assignedEmployeeCount).toBe(2); // Kumar & Suresh
       expect(detailsBeforeApply.outdatedAssignmentCount).toBe(2);
+      expect(detailsBeforeApply.historicalCustomizedCount).toBe(1); // Ravi (historical only)
+
+      const raviCandidate = detailsBeforeApply.candidates.find((c) => c.employee.id === ravi.id);
+      expect(raviCandidate?.usesThisTemplate).toBe(false);
+      expect(raviCandidate?.hasHistoricalTemplateUsage).toBe(true);
+      expect(raviCandidate?.lastUsedTemplateVersion).toBe(1);
+
+      const listBeforeApply = await templateUseCases.listTemplates();
+      expect(listBeforeApply.items[0].assignedEmployeeCount).toBe(2);
+      expect(listBeforeApply.items[0].outdatedAssignmentCount).toBe(2);
+      expect(listBeforeApply.items[0].historicalCustomizedCount).toBe(1);
 
       // 5. Finalize February 2026 payroll ONLY for Kumar (with frozen 18,000 snapshot)
       const ts = '2026-03-01T09:00:00.000Z';
@@ -316,17 +327,48 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
       // Applying Cashier v2 effective 2026-03-01 to [Kumar, Suresh] succeeds; Ravi stays Rs 20,000!
       const applyRes = await templateUseCases.applyUpdatedSalaryTemplate({
         templateId: cashierV1.id,
-        employeeIds: [kumar.id, suresh.id],
+        employeeIds: [kumar.id],
         effectiveFromDate: '2026-03-01',
       });
-      expect(applyRes.appliedCount).toBe(2);
+      expect(applyRes.appliedCount).toBe(1);
+
+      // Partial rollout check: Kumar on v2, Suresh still on v1 (1 outdated remaining), Ravi historical only
+      const midList = await templateUseCases.listTemplates();
+      expect(midList.items[0].assignedEmployeeCount).toBe(2);
+      expect(midList.items[0].outdatedAssignmentCount).toBe(1);
+      expect(midList.items[0].historicalCustomizedCount).toBe(1);
+
+      const applySureshRes = await templateUseCases.applyUpdatedSalaryTemplate({
+        templateId: cashierV1.id,
+        employeeIds: [suresh.id],
+        effectiveFromDate: '2026-03-01',
+      });
+      expect(applySureshRes.appliedCount).toBe(1);
+
+      const postRolloutList = await templateUseCases.listTemplates();
+      expect(postRolloutList.items[0].assignedEmployeeCount).toBe(2);
+      expect(postRolloutList.items[0].outdatedAssignmentCount).toBe(0);
+      expect(postRolloutList.items[0].historicalCustomizedCount).toBe(1);
 
       const kumarPostApply = await salaryUseCases.getEmployeeSalaryOverview(kumar.id);
       expect(kumarPostApply.currentStructure?.baseAmountPaise).toBe(toMoneyPaise(1900000));
       expect(kumarPostApply.currentStructure?.sourceTemplateVersion).toBe(2);
       expect(kumarPostApply.history).toHaveLength(2);
-      expect(kumarPostApply.history[1].effectiveToDate).toBe('2026-02-28');
-      expect(kumarPostApply.history[1].baseAmountPaise).toBe(toMoneyPaise(1800000));
+      // Historical v1 snapshot fully reconstructs applied v1 parameters without template-history table
+      expect(kumarPostApply.history[1]).toMatchObject({
+        salaryType: 'MONTHLY',
+        baseAmountPaise: toMoneyPaise(1800000),
+        halfDayRatioBps: 5000,
+        overtimeRateType: 'FIXED_HOURLY',
+        overtimeRateValue: 10000,
+        prorationBasis: 'CALENDAR_DAYS',
+        effectiveFromDate: '2026-01-01',
+        effectiveToDate: '2026-02-28',
+        sourceTemplateId: cashierV1.id,
+        sourceTemplateVersion: 1,
+        sourceTemplateName: 'Cashier',
+      });
+      expect(kumarPostApply.history[1].appliedAtUtc).not.toBeNull();
 
       // Verify February 2026 finalized payroll item snapshot remained 100% immutable!
       const finalizedSnapshot = await conn.getFirstAsync<{ base_amount_snapshot_paise: number }>(
@@ -468,7 +510,7 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
         })
       ).rejects.toThrow(DomainRuleError);
 
-      // DB trigger blocks cross-business provenance even on raw SQL
+      // DB triggers block cross-business provenance on salary_structures AND salary_structure_history (INSERT & UPDATE)
       await expect(
         conn.runAsync(
           `INSERT INTO salary_structures (
@@ -478,6 +520,94 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
           [bizA1.id, empActive.id, tplA2.id, ts, ts]
         )
       ).rejects.toThrow(/Cross-business salary template reference rejected/);
+
+      // Assign same-business tplA1 cleanly to empActive in Biz A1 to get a real salary_structure_history row
+      await businessUseCases.switchActiveBusiness(bizA1.id);
+      const tplA1Second = await templateUseCases.createSalaryTemplate({
+        templateName: 'Senior Waiter',
+        salaryType: 'MONTHLY',
+        baseAmountPaise: 1700000,
+      });
+      const assignedA1 = await templateUseCases.assignSalaryTemplate({
+        templateId: tplA1.id,
+        employeeIds: [empActive.id],
+        effectiveFromDate: '2026-03-01',
+      });
+      const ssA1Id = assignedA1.updatedStructures[0].id;
+      const histA1Row = await conn.getFirstAsync<{ id: string }>(
+        `SELECT id FROM salary_structure_history WHERE salary_structure_id = ? LIMIT 1;`,
+        [ssA1Id]
+      );
+      expect(histA1Row).not.toBeNull();
+
+      // Cross-business INSERT on salary_structure_history must fail (trg_sal_hist_tpl_tenant_ins)
+      await expect(
+        conn.runAsync(
+          `INSERT INTO salary_structure_history (
+            id, business_id, employee_id, salary_structure_id, version_number,
+            salary_type, base_amount_paise, allowances_paise, standard_deductions_paise,
+            half_day_ratio_bps, overtime_rate_type, overtime_rate_value, proration_basis,
+            effective_from_date, effective_to_date, source_template_id, recorded_at_utc
+          ) VALUES ('sh-cross-ins', ?, ?, ?, 99, 'MONTHLY', 1500000, 0, 0, 5000, 'NONE', 0, 'CALENDAR_DAYS', '2026-04-01', NULL, ?, ?);`,
+          [bizA1.id, empActive.id, ssA1Id, tplA2.id, ts]
+        )
+      ).rejects.toThrow(/Cross-business salary template reference rejected/);
+
+      // Cross-business UPDATE on salary_structure_history.source_template_id must fail (trg_sal_hist_tpl_tenant_upd)
+      await expect(
+        conn.runAsync(
+          `UPDATE salary_structure_history SET source_template_id = ? WHERE id = ?;`,
+          [tplA2.id, histA1Row!.id]
+        )
+      ).rejects.toThrow(/Cross-business salary template reference rejected/);
+
+      // Cross-business UPDATE on salary_structure_history.business_id must also fail (trg_sal_hist_tpl_tenant_upd)
+      await expect(
+        conn.runAsync(
+          `UPDATE salary_structure_history SET business_id = ? WHERE id = ?;`,
+          [bizA2.id, histA1Row!.id]
+        )
+      ).rejects.toThrow(/Cross-business salary template reference rejected/);
+
+      // Valid same-business UPDATE on salary_structure_history (where permitted) succeeds cleanly
+      await conn.runAsync(
+        `UPDATE salary_structure_history SET source_template_id = ? WHERE id = ? AND business_id = ?;`,
+        [tplA1Second.id, histA1Row!.id, bizA1.id]
+      );
+      const validUpdatedHist = await conn.getFirstAsync<{ source_template_id: string | null }>(
+        `SELECT source_template_id FROM salary_structure_history WHERE id = ?;`,
+        [histA1Row!.id]
+      );
+      expect(validUpdatedHist?.source_template_id).toBe(tplA1Second.id);
+
+      // Existing finalized payroll_items immutability protection remains intact
+      await conn.runAsync(
+        `INSERT INTO payroll_periods (
+          id, business_id, owner_id, period_label, period_start_date, period_end_date,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pp-a1-mar', ?, ?, 'Mar 2026', '2026-03-01', '2026-03-31', 'FINALIZED', ?, ?, ?);`,
+        [bizA1.id, ownerA.id, ts, ts, ts]
+      );
+      await conn.runAsync(
+        `INSERT INTO payroll_items (
+          id, business_id, payroll_period_id, employee_id, employee_name_snapshot, employee_code_snapshot,
+          salary_type_snapshot, base_amount_snapshot_paise, allowances_snapshot_paise, standard_deductions_snapshot_paise,
+          half_day_ratio_bps_snapshot, overtime_rate_type_snapshot, overtime_rate_value_snapshot, proration_basis_snapshot,
+          present_days, absent_days, half_days, paid_leave_days, unpaid_leave_days, holiday_days, overtime_minutes,
+          basic_earned_paise, overtime_pay_paise, gross_pay_paise, unpaid_deduction_paise, standard_deduction_paise,
+          controlled_adjustment_paise, manual_adjustment_paise, advance_deduction_paise, net_payable_paise, paid_paise,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pi-a1-mar', ?, 'pp-a1-mar', ?, 'Active Worker', 'A-01', 'MONTHLY', 1500000, 0, 0,
+          5000, 'NONE', 0, 'CALENDAR_DAYS',
+          31, 0, 0, 0, 0, 0, 0, 1500000, 0, 1500000, 0, 0, 0, 0, 0, 1500000, 0, 'FINALIZED', ?, ?, ?);`,
+        [bizA1.id, empActive.id, ts, ts, ts]
+      );
+      await expect(
+        conn.runAsync(`UPDATE payroll_items SET base_amount_snapshot_paise = 2000000 WHERE id = 'pi-a1-mar';`)
+      ).rejects.toThrow();
+
+      // Switch to Biz A2 so Danger Zone reset can proceed cleanly below
+      await businessUseCases.switchActiveBusiness(bizA2.id);
 
       // Switch to Owner B -> complete isolation
       await ownerUseCases.createOwner({ displayName: 'Owner B' });
