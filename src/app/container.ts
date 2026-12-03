@@ -12,19 +12,21 @@ import { TransactionManager } from '@database/TransactionManager';
 import { APP_MIGRATIONS } from '@database/migrations';
 import { SQLiteBusinessRepository, type BusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository, type OwnerRepository } from '@database/repositories/OwnerRepository';
-import { hexToBytes } from '@infra/crypto/ChunkedArchiveFormat';
 import type { NativeCryptoProvider } from '@infra/crypto/CryptoService';
 import { QuickCryptoProvider } from '@infra/crypto/QuickCryptoProvider';
 import { ExpoSecureStorageService } from '@infra/security/SecureStorageService';
 import { ExpoFileSystemAdapter } from '@infra/storage/ExpoFileSystemAdapter';
 import { RestoreStateStore } from '@infra/storage/RestoreStateStore';
-import {
-  SQLiteBackupHistoryRepository,
-  type BackupHistoryRepository,
-} from '@features/backup/repositories/BackupHistoryRepository';
+import { SQLiteBackupHistoryRepository, type BackupHistoryRepository } from '@features/backup/repositories/BackupHistoryRepository';
 import { BackupCoordinator } from '@features/backup/use-cases/BackupCoordinator';
+import { SQLiteCategoryRepository, type CategoryRepository } from '@features/business/repositories/CategoryRepository';
+import { BusinessUseCases } from '@features/business/use-cases/BusinessUseCases';
 import { GetWorkspaceSummaryUseCase } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
+import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
+import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
+import { SecurityAndSettingsUseCases } from '@features/settings/use-cases/SecurityAndSettingsUseCases';
+import { ExpoBiometricAuthService } from '@infra/security/BiometricAuthService';
 
 export interface AppContainer {
   readonly connection: ExpoSQLiteConnection;
@@ -33,8 +35,13 @@ export interface AppContainer {
   readonly txManager: TransactionManager;
   readonly ownerRepo: OwnerRepository;
   readonly businessRepo: BusinessRepository;
+  readonly categoryRepo: CategoryRepository;
+  readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
+  readonly ownerUseCases: OwnerUseCases;
+  readonly businessUseCases: BusinessUseCases;
+  readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
   readonly restoreCoordinator: RestoreCoordinator;
@@ -95,11 +102,36 @@ export async function initializeAppContainer(): Promise<AppContainer> {
 
   const schemaVersion = await migrationRunner.runPendingMigrations();
 
-  const ownerRepo = new SQLiteOwnerRepository(connection, txManager);
-  const businessRepo = new SQLiteBusinessRepository(connection, txManager);
-  const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
   const cryptoProvider = QuickCryptoProvider.createDefault();
   Logger.info('AppBootstrap', `Crypto provider ready: ${cryptoProvider.providerName}`);
+
+  const random16 = () => cryptoProvider.randomBytes(16);
+
+  const ownerRepo = new SQLiteOwnerRepository(connection, txManager);
+  const businessRepo = new SQLiteBusinessRepository(connection, txManager, random16);
+  const categoryRepo = new SQLiteCategoryRepository(connection, txManager);
+  const settingsRepo = new ApplicationSettingsRepository(connection, txManager);
+  const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
+  const biometricService = new ExpoBiometricAuthService();
+
+  const securityUseCases = new SecurityAndSettingsUseCases(
+    keyStore,
+    cryptoProvider,
+    biometricService,
+    settingsRepo,
+    categoryRepo,
+    connection,
+    txManager
+  );
+
+  const ownerUseCases = new OwnerUseCases(
+    ownerRepo,
+    businessRepo,
+    { isAppLockActive: () => securityUseCases.isAppLockEnabled() },
+    random16
+  );
+
+  const businessUseCases = new BusinessUseCases(businessRepo, random16);
 
   activeContainer = {
     connection,
@@ -108,12 +140,14 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     txManager,
     ownerRepo,
     businessRepo,
+    categoryRepo,
+    settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
-    getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, async () => {
-      const hex = await generateOpenSslRandomHex32Async();
-      return hexToBytes(hex.slice(0, 32));
-    }),
+    ownerUseCases,
+    businessUseCases,
+    securityUseCases,
+    getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
     restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),
     async dispose() {

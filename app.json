@@ -18,6 +18,7 @@
         }
       ],
       "expo-secure-store",
+      "expo-local-authentication",
       "react-native-quick-crypto",
       "./plugins/withSqlCipherOpenSsl"
     ]

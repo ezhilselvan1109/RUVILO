@@ -13,16 +13,20 @@ export interface SessionState {
   dbSchemaVersion: number | null;
   sqlCipherVersion: string | null;
   lastError: string | null;
+  lastBackgroundAtMs: number | null;
   setDatabaseReady: (schemaVersion: number, sqlCipherVersion: string | null) => void;
   setDatabaseInitializing: () => void;
   setDatabaseError: (errorMessage: string) => void;
   setActiveOwner: (ownerId: string | null, ownerName: string | null) => void;
+  updateActiveOwnerName: (ownerName: string) => void;
   setActiveBusiness: (
     businessId: string | null,
     businessName: string | null,
     currencyCode?: string
   ) => void;
+  updateActiveBusinessDisplay: (businessName: string, currencyCode: string) => void;
   setLocked: (locked: boolean) => void;
+  setLastBackgroundAtMs: (timestampMs: number | null) => void;
   resetSessionState: () => void;
 }
 
@@ -37,6 +41,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   dbSchemaVersion: null,
   sqlCipherVersion: null,
   lastError: null,
+  lastBackgroundAtMs: null,
 
   setDatabaseInitializing: () =>
     set({
@@ -67,6 +72,9 @@ export const useSessionStore = create<SessionState>((set) => ({
       activeCurrencyCode: 'INR',
     }),
 
+  updateActiveOwnerName: (ownerName) =>
+    set((state) => (state.activeOwnerId ? { activeOwnerName: ownerName } : {})),
+
   setActiveBusiness: (businessId, businessName, currencyCode = 'INR') =>
     set({
       activeBusinessId: businessId,
@@ -74,7 +82,16 @@ export const useSessionStore = create<SessionState>((set) => ({
       activeCurrencyCode: currencyCode,
     }),
 
+  updateActiveBusinessDisplay: (businessName, currencyCode) =>
+    set((state) =>
+      state.activeBusinessId
+        ? { activeBusinessName: businessName, activeCurrencyCode: currencyCode }
+        : {}
+    ),
+
   setLocked: (locked) => set({ isLocked: locked }),
+
+  setLastBackgroundAtMs: (timestampMs) => set({ lastBackgroundAtMs: timestampMs }),
 
   resetSessionState: () =>
     set({
@@ -84,5 +101,6 @@ export const useSessionStore = create<SessionState>((set) => ({
       activeBusinessName: null,
       activeCurrencyCode: 'INR',
       isLocked: false,
+      lastBackgroundAtMs: null,
     }),
 }));

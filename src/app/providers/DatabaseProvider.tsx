@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Logger } from '@core/logging/Logger';
 import { useSessionStore } from '@core/session/SessionStore';
 import { LoadingScreen } from '@shared/components/LoadingScreen';
-import { AppTheme } from '@theme/theme';
-import { initializeAppContainer } from '../container';
+import { AppTheme, useAppTheme } from '@theme/theme';
+import { getAppContainer, initializeAppContainer } from '../container';
 
 export function DatabaseProvider({ children }: { children: React.ReactNode }) {
+  const { setThemeMode } = useAppTheme();
   const dbStatus = useSessionStore((s) => s.dbStatus);
   const lastError = useSessionStore((s) => s.lastError);
   const setDatabaseInitializing = useSessionStore((s) => s.setDatabaseInitializing);
@@ -14,7 +15,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const setDatabaseError = useSessionStore((s) => s.setDatabaseError);
   const setActiveOwner = useSessionStore((s) => s.setActiveOwner);
   const setActiveBusiness = useSessionStore((s) => s.setActiveBusiness);
+  const setLocked = useSessionStore((s) => s.setLocked);
+  const setLastBackgroundAtMs = useSessionStore((s) => s.setLastBackgroundAtMs);
   const [attempt, setAttempt] = useState(0);
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
     let cancelled = false;
@@ -22,6 +26,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       setDatabaseInitializing();
       try {
         const container = await initializeAppContainer();
+        const prefs = await container.securityUseCases.loadPreferences();
+        if (!cancelled) {
+          setThemeMode(prefs.themeMode);
+        }
+
+        const pinEnabled = await container.securityUseCases.isAppLockEnabled();
+        if (pinEnabled && !cancelled) {
+          setLocked(true);
+        }
+
         const owners = await container.ownerRepo.listActiveOwners();
         if (owners.length > 0) {
           const primaryOwner = owners[0];
@@ -50,7 +64,33 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [attempt, setActiveBusiness, setActiveOwner, setDatabaseError, setDatabaseInitializing, setDatabaseReady]);
+  }, [
+    attempt,
+    setActiveBusiness,
+    setActiveOwner,
+    setDatabaseError,
+    setDatabaseInitializing,
+    setDatabaseReady,
+    setLocked,
+    setThemeMode,
+  ]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextState;
+      if (useSessionStore.getState().dbStatus !== 'READY') return;
+
+      if (nextState === 'background' || nextState === 'inactive') {
+        setLastBackgroundAtMs(Date.now());
+      } else if (nextState === 'active' && prev !== 'active') {
+        getAppContainer()
+          .securityUseCases.handleForegroundResume()
+          .catch((err) => Logger.error('DatabaseProvider', 'Foreground relock check failed', err));
+      }
+    });
+    return () => subscription.remove();
+  }, [setLastBackgroundAtMs]);
 
   if (dbStatus === 'UNINITIALIZED' || dbStatus === 'INITIALIZING') {
     return <LoadingScreen message="Unlocking encrypted SQLCipher database..." />;

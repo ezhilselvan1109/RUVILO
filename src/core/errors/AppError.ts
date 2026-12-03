@@ -3,6 +3,7 @@ export type AppErrorCode =
   | 'DOMAIN_RULE_ERROR'
   | 'DATABASE_ERROR'
   | 'ENCRYPTION_KEY_ERROR'
+  | 'SECURITY_ERROR'
   | 'MIGRATION_ERROR'
   | 'TENANT_ISOLATION_ERROR'
   | 'STORAGE_ERROR'
@@ -79,5 +80,11 @@ export class BackupError extends AppError {
 export class RestoreError extends AppError {
   constructor(message: string, causeDetail?: string) {
     super('RESTORE_ERROR', message, causeDetail);
+  }
+}
+
+export class SecurityError extends AppError {
+  constructor(message: string, causeDetail?: string) {
+    super('SECURITY_ERROR', message, causeDetail);
   }
 }

@@ -1,14 +1,37 @@
+import { useCallback, useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'react-native';
-import { DashboardScreen } from '@features/dashboard/screens/DashboardScreen';
-import { useAppTheme } from '@theme/theme';
+import { getAppContainer } from '@app/container';
+import { useSessionStore } from '@core/session/SessionStore';
+import { BusinessFormScreen } from '@features/business/screens/BusinessFormScreen';
+import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
+import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
+import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
+import { AppTheme, useAppTheme } from '@theme/theme';
 import type { RootStackParamList } from './types';
+import { WorkspaceShellScreen } from './WorkspaceShellScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   const { mode, tokens } = useAppTheme();
+  const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
+  const isLocked = useSessionStore((s) => s.isLocked);
+  const [hasOwners, setHasOwners] = useState<boolean | null>(null);
+
+  const checkOwners = useCallback(async () => {
+    const owners = await getAppContainer().ownerUseCases.listOwnersWithCounts();
+    setHasOwners(owners.length > 0);
+  }, []);
+
+  useEffect(() => {
+    checkOwners().catch(() => setHasOwners(false));
+  }, [checkOwners, activeOwnerId]);
+
+  if (hasOwners === null) {
+    return null;
+  }
 
   return (
     <NavigationContainer>
@@ -16,14 +39,30 @@ export function RootNavigator() {
         barStyle={mode === 'light' ? 'dark-content' : 'light-content'}
         backgroundColor={tokens.colors.surface}
       />
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: tokens.colors.background },
-        }}
-      >
-        <Stack.Screen name="Dashboard" component={DashboardScreen} />
-      </Stack.Navigator>
+      {!hasOwners ? (
+        <OnboardingScreen onCompleted={() => setHasOwners(true)} />
+      ) : (
+        <>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: tokens.colors.background ?? AppTheme.colors.background },
+            }}
+          >
+            <Stack.Screen name="WorkspaceShell">
+              {(props) => (
+                <WorkspaceShellScreen
+                  {...props}
+                  onWorkspaceReset={() => setHasOwners(false)}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="OwnerForm" component={OwnerFormScreen} />
+            <Stack.Screen name="BusinessForm" component={BusinessFormScreen} />
+          </Stack.Navigator>
+          <AppLockScreen visible={isLocked} />
+        </>
+      )}
     </NavigationContainer>
   );
 }

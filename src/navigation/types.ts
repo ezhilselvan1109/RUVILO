@@ -1,3 +1,7 @@
+export type MainTabKey = 'Home' | 'Money' | 'Team' | 'Reports' | 'More';
+
 export type RootStackParamList = {
-  Dashboard: undefined;
+  WorkspaceShell: { initialTab?: MainTabKey } | undefined;
+  OwnerForm: { mode: 'create' | 'edit' };
+  BusinessForm: { mode: 'create' | 'edit'; businessId?: string };
 };
