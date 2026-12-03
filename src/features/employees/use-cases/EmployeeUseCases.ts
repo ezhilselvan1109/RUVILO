@@ -1,4 +1,3 @@
-import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { DomainRuleError } from '@core/errors/AppError';
 import { SessionGuard } from '@core/session/SessionGuard';
 import { generateUuidV4 } from '@shared/utils/uuid';
@@ -87,14 +86,11 @@ export class EmployeeUseCases {
     if (!current) {
       throw new DomainRuleError('Employee not found in the active business workspace.');
     }
+    if (current.status === 'INACTIVE') {
+      throw new DomainRuleError('Employee is already inactive.');
+    }
 
-    const effectiveExitInput =
-      exitDateRaw !== undefined
-        ? exitDateRaw
-        : todayLocalBusinessDate() >= current.joiningDate
-          ? todayLocalBusinessDate()
-          : current.joiningDate;
-    const validatedExit = validateExitDateAgainstJoining(current.joiningDate, effectiveExitInput);
+    const validatedExit = validateExitDateAgainstJoining(current.joiningDate, exitDateRaw ?? null);
 
     return this.employeeRepo.setEmployeeStatus(scope, {
       employeeId,

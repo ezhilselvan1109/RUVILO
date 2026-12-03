@@ -306,4 +306,142 @@ describe('Feature 3 — Employee Management Integration (SQLite & Tenant Isolati
       await conn.closeAsync();
     }
   });
+
+  test('allocates unique auto employee codes under concurrent creation and protects explicit code collisions', async () => {
+    const { conn, ownerUseCases, businessUseCases, employeeUseCases } = await setupHarness();
+    try {
+      await ownerUseCases.createOwner({ displayName: 'Owner Concurrent' });
+      const biz1 = await businessUseCases.createBusiness({
+        name: 'Warehouse A',
+        businessType: 'Wholesale & Trading',
+      });
+      const biz2 = await businessUseCases.createBusiness({
+        name: 'Warehouse B',
+        businessType: 'Wholesale & Trading',
+        activateImmediately: false,
+      });
+
+      // Fire 10 simultaneous creates without explicit employeeCode inside biz1.
+      const created = await Promise.all(
+        Array.from({ length: 10 }, (_, idx) =>
+          employeeUseCases.createEmployee({
+            fullName: `Concurrent Staff ${idx + 1}`,
+            joiningDate: '2026-11-01',
+          })
+        )
+      );
+
+      expect(created).toHaveLength(10);
+      const codes = created.map((e) => e.employeeCode).sort();
+      expect(codes).toEqual([
+        'EMP-001',
+        'EMP-002',
+        'EMP-003',
+        'EMP-004',
+        'EMP-005',
+        'EMP-006',
+        'EMP-007',
+        'EMP-008',
+        'EMP-009',
+        'EMP-010',
+      ]);
+      expect((await employeeUseCases.getRosterCounts()).total).toBe(10);
+
+      // Simultaneous duplicate explicit code requests: 1 succeeds, 1 rejects cleanly without corrupting DB.
+      const dupResults = await Promise.allSettled([
+        employeeUseCases.createEmployee({
+          fullName: 'Explicit One',
+          employeeCode: 'EXPLICIT-01',
+          joiningDate: '2026-11-01',
+        }),
+        employeeUseCases.createEmployee({
+          fullName: 'Explicit Two',
+          employeeCode: 'EXPLICIT-01',
+          joiningDate: '2026-11-01',
+        }),
+      ]);
+      expect(dupResults.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const rejectedDup = dupResults.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected'
+      );
+      expect(rejectedDup).toHaveLength(1);
+      expect(rejectedDup[0].reason).toBeInstanceOf(DomainRuleError);
+
+      // Separate business maintains independent auto-code numbering from EMP-001.
+      await businessUseCases.switchActiveBusiness(biz2.id);
+      const biz2Created = await Promise.all([
+        employeeUseCases.createEmployee({ fullName: 'B2 A', joiningDate: '2026-11-01' }),
+        employeeUseCases.createEmployee({ fullName: 'B2 B', joiningDate: '2026-11-01' }),
+        employeeUseCases.createEmployee({ fullName: 'B2 C', joiningDate: '2026-11-01' }),
+      ]);
+      expect(biz2Created.map((e) => e.employeeCode).sort()).toEqual([
+        'EMP-001',
+        'EMP-002',
+        'EMP-003',
+      ]);
+      expect(biz1.id).not.toBe(biz2.id);
+    } finally {
+      await conn.closeAsync();
+    }
+  });
+
+  test('enforces lifecycle state validation across activate, deactivate, exitDate omitted/present, and invalid exit dates', async () => {
+    const { conn, ownerUseCases, businessUseCases, employeeUseCases } = await setupHarness();
+    try {
+      await ownerUseCases.createOwner({ displayName: 'Owner Transitions' });
+      await businessUseCases.createBusiness({
+        name: 'Service Hub',
+        businessType: 'Service Business',
+      });
+
+      const emp = await employeeUseCases.createEmployee({
+        fullName: 'Sita Nair',
+        employeeCode: 'SVC-01',
+        joiningDate: '2026-09-01',
+      });
+
+      // Reactivating an already ACTIVE employee is rejected.
+      await expect(employeeUseCases.reactivateEmployee(emp.id)).rejects.toThrow(DomainRuleError);
+
+      // Malformed / non-existent / pre-joining exit dates are rejected cleanly.
+      await expect(employeeUseCases.deactivateEmployee(emp.id, 'bad-date')).rejects.toThrow(
+        ValidationError
+      );
+      await expect(employeeUseCases.deactivateEmployee(emp.id, '2026-02-30')).rejects.toThrow(
+        ValidationError
+      );
+      await expect(employeeUseCases.deactivateEmployee(emp.id, '2026-08-31')).rejects.toThrow(
+        ValidationError
+      );
+
+      // Deactivating WITHOUT an exit date preserves status INACTIVE and exitDate null.
+      const deactivatedNoDate = await employeeUseCases.deactivateEmployee(emp.id);
+      expect(deactivatedNoDate.status).toBe('INACTIVE');
+      expect(deactivatedNoDate.exitDate).toBeNull();
+
+      // Deactivating an already INACTIVE employee is rejected and does not alter exitDate.
+      await expect(employeeUseCases.deactivateEmployee(emp.id, '2026-12-01')).rejects.toThrow(
+        DomainRuleError
+      );
+      expect((await employeeUseCases.getEmployeeDetail(emp.id)).employee.exitDate).toBeNull();
+
+      // Reactivate restores ACTIVE cleanly.
+      const reactivated = await employeeUseCases.reactivateEmployee(emp.id);
+      expect(reactivated.status).toBe('ACTIVE');
+      expect(reactivated.exitDate).toBeNull();
+
+      // Deactivating WITH a valid exit date persists that exit date and still blocks duplicate deactivation.
+      const deactivatedWithDate = await employeeUseCases.deactivateEmployee(emp.id, '2026-11-30');
+      expect(deactivatedWithDate.status).toBe('INACTIVE');
+      expect(deactivatedWithDate.exitDate).toBe('2026-11-30');
+      await expect(employeeUseCases.deactivateEmployee(emp.id, '2026-12-02')).rejects.toThrow(
+        DomainRuleError
+      );
+      expect((await employeeUseCases.getEmployeeDetail(emp.id)).employee.exitDate).toBe(
+        '2026-11-30'
+      );
+    } finally {
+      await conn.closeAsync();
+    }
+  });
 });

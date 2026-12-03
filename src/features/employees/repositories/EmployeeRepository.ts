@@ -127,56 +127,74 @@ export class SQLiteEmployeeRepository {
     const scope = assertValidTenantScope(rawScope);
     const now = this.utcNow();
 
-    await this.txManager.runInTransaction(async (conn) => {
+    return this.txManager.runInTransaction(async (conn) => {
       await this.assertBusinessWritable(conn, scope);
 
-      const code = params.employeeCode ?? (await this.resolveAutoEmployeeCode(conn, scope));
-      const dup = await conn.getFirstAsync<{ id: string }>(
-        `SELECT id FROM employees WHERE business_id = ? AND employee_code = ?;`,
-        [scope.businessId, code]
-      );
-      if (dup) {
-        throw new DomainRuleError(
-          `Employee code "${code}" is already assigned within this business.`
-        );
-      }
+      const maxAttempts = params.employeeCode ? 1 : 3;
+      let lastError: unknown;
 
-      try {
-        await conn.runAsync(
-          `INSERT INTO employees (
-            id, business_id, owner_id, employee_code, full_name, phone, role_title,
-            joining_date, exit_date, status, notes, created_at_utc, updated_at_utc
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', ?, ?, ?);`,
-          [
-            params.id,
-            scope.businessId,
-            scope.ownerId,
-            code,
-            params.fullName,
-            params.phone,
-            params.roleTitle,
-            params.joiningDate,
-            params.notes,
-            now,
-            now,
-          ]
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const code = params.employeeCode ?? (await this.resolveAutoEmployeeCode(conn, scope));
+        const dup = await conn.getFirstAsync<{ id: string }>(
+          `SELECT id FROM employees WHERE business_id = ? AND employee_code = ?;`,
+          [scope.businessId, code]
         );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.toUpperCase().includes('UNIQUE')) {
-          throw new DomainRuleError(
-            `Employee code "${code}" is already assigned within this business.`
-          );
+        if (dup) {
+          if (params.employeeCode) {
+            throw new DomainRuleError(
+              `Employee code "${code}" is already assigned within this business.`
+            );
+          }
+          continue;
         }
-        throw err;
-      }
-    });
 
-    const created = await this.findById(scope, params.id);
-    if (!created) {
-      throw new ValidationError('Newly created employee record could not be loaded.');
-    }
-    return created;
+        try {
+          await conn.runAsync(
+            `INSERT INTO employees (
+              id, business_id, owner_id, employee_code, full_name, phone, role_title,
+              joining_date, exit_date, status, notes, created_at_utc, updated_at_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', ?, ?, ?);`,
+            [
+              params.id,
+              scope.businessId,
+              scope.ownerId,
+              code,
+              params.fullName,
+              params.phone,
+              params.roleTitle,
+              params.joiningDate,
+              params.notes,
+              now,
+              now,
+            ]
+          );
+
+          const created = await conn.getFirstAsync<EmployeeDbRow>(
+            `SELECT * FROM employees WHERE id = ? AND business_id = ? AND owner_id = ?;`,
+            [params.id, scope.businessId, scope.ownerId]
+          );
+          if (!created) {
+            throw new ValidationError('Newly created employee record could not be loaded.');
+          }
+          return mapEmployeeRow(created);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.toUpperCase().includes('UNIQUE') && params.employeeCode) {
+            throw new DomainRuleError(
+              `Employee code "${code}" is already assigned within this business.`
+            );
+          }
+          lastError = err;
+          if (!msg.toUpperCase().includes('UNIQUE')) {
+            throw err;
+          }
+        }
+      }
+
+      throw lastError instanceof Error
+        ? lastError
+        : new DomainRuleError('Unable to allocate a unique employee code cleanly.');
+    });
   }
 
   async updateEmployee(
@@ -277,7 +295,7 @@ export class SQLiteEmployeeRepository {
     const scope = assertValidTenantScope(rawScope);
     const now = this.utcNow();
 
-    await this.txManager.runInTransaction(async (conn) => {
+    return this.txManager.runInTransaction(async (conn) => {
       await this.assertBusinessWritable(conn, scope);
 
       const current = await conn.getFirstAsync<EmployeeDbRow>(
@@ -286,6 +304,13 @@ export class SQLiteEmployeeRepository {
       );
       if (!current) {
         throw new DomainRuleError('Employee not found in the active business workspace.');
+      }
+
+      if (params.status === 'INACTIVE' && current.status === 'INACTIVE') {
+        throw new DomainRuleError('Employee is already inactive.');
+      }
+      if (params.status === 'ACTIVE' && current.status === 'ACTIVE') {
+        throw new DomainRuleError('Employee is already active.');
       }
 
       if (params.status === 'INACTIVE' && params.exitDate && params.exitDate < current.joining_date) {
@@ -309,13 +334,16 @@ export class SQLiteEmployeeRepository {
           scope.ownerId,
         ]
       );
-    });
 
-    const updated = await this.findById(scope, params.employeeId);
-    if (!updated) {
-      throw new ValidationError('Employee record could not be loaded after status update.');
-    }
-    return updated;
+      const updated = await conn.getFirstAsync<EmployeeDbRow>(
+        `SELECT * FROM employees WHERE id = ? AND business_id = ? AND owner_id = ?;`,
+        [params.employeeId, scope.businessId, scope.ownerId]
+      );
+      if (!updated) {
+        throw new ValidationError('Employee record could not be loaded after status update.');
+      }
+      return mapEmployeeRow(updated);
+    });
   }
 
   async findById(rawScope: TenantScope, employeeId: string): Promise<EmployeeRecord | null> {

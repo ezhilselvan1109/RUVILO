@@ -42,7 +42,7 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
   const [roleTitle, setRoleTitle] = useState('');
   const [joiningDate, setJoiningDate] = useState<string>(todayLocalBusinessDate());
   const [notes, setNotes] = useState('');
-  const [exitDate, setExitDate] = useState<string>(todayLocalBusinessDate());
+  const [exitDate, setExitDate] = useState<string>('');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -78,11 +78,7 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
         setRoleTitle(loaded.employee.roleTitle ?? '');
         setJoiningDate(loaded.employee.joiningDate);
         setNotes(loaded.employee.notes ?? '');
-        const today = todayLocalBusinessDate();
-        setExitDate(
-          loaded.employee.exitDate ??
-            (today >= loaded.employee.joiningDate ? today : loaded.employee.joiningDate)
-        );
+        setExitDate(loaded.employee.exitDate ?? '');
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load employee profile.');
@@ -145,7 +141,10 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
     try {
       const container = getAppContainer();
       if (confirmAction === 'deactivate') {
-        await container.employeeUseCases.deactivateEmployee(detail.employee.id, exitDate);
+        await container.employeeUseCases.deactivateEmployee(
+          detail.employee.id,
+          exitDate.trim() || null
+        );
         setSuccessMsg(
           'Employee marked Inactive. All historical attendance, salary, advances, and payroll records remain intact.'
         );
@@ -259,7 +258,9 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       value={
                         detail.employee.exitDate
                           ? formatDisplayIsoDate(detail.employee.exitDate)
-                          : 'Active Roster'
+                          : detail.employee.status === 'INACTIVE'
+                            ? 'Not recorded'
+                            : 'Active Roster'
                       }
                     />
                   </View>
@@ -289,7 +290,7 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                     Historical Records & Linked Modules
                   </Text>
                   <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                    All past attendance, salary revisions, advances, and finalized payroll records remain preserved across deactivation (`FR-EMPLOYEE-003` / `FR-EMPLOYEE-004`).
+                    All past attendance, salary revisions, advances, and finalized payroll records remain permanently preserved across deactivation.
                   </Text>
                   <View style={styles.historyGrid}>
                     <HistoryStat label="Attendance Logs" value={String(detail.history.attendanceCount)} />
@@ -323,6 +324,16 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                         minDate={detail.employee.joiningDate}
                         disabled={isArchivedBusiness || saving}
                       />
+                      {exitDate ? (
+                        <AppButton
+                          title="Clear Exit Date"
+                          variant="ghost"
+                          size="md"
+                          fullWidth={false}
+                          disabled={isArchivedBusiness || saving}
+                          onPress={() => setExitDate('')}
+                        />
+                      ) : null}
                       {detail.history.openAdvanceTotalPaise > 0 ? (
                         <ToastBanner
                           visible
@@ -451,7 +462,11 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                   toMoneyPaise(detail?.history.openAdvanceTotalPaise ?? 0),
                   activeCurrencyCode
                 )} in pending advances. Deactivating removes them from future daily attendance defaults while preserving all historical attendance, advances, and payroll records.`
-              : `${detail?.employee.fullName} will be marked Inactive (exit date ${exitDate}). Historical attendance, salary revisions, advances, and payroll records remain permanently intact.`
+              : `${detail?.employee.fullName} will be marked Inactive${
+                  exitDate.trim()
+                    ? ` (exit date ${formatDisplayIsoDate(exitDate.trim())})`
+                    : ' (no exit date recorded)'
+                }. Historical attendance, salary revisions, advances, and payroll records remain permanently intact.`
             : `${detail?.employee.fullName} will be restored to Active status and included in future attendance and payroll runs.`
         }
         confirmLabel={confirmAction === 'deactivate' ? 'Deactivate' : 'Reactivate'}

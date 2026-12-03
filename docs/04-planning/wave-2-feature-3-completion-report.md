@@ -60,27 +60,30 @@ Feature 3 implements full offline Employee Directory & Employee 360° Profile / 
 
 ## 4. Verification & Evidence
 
-### Automated Checks (Post-Code Edits)
+### Automated Checks (Post-Corrections)
 - **`npm run typecheck`:** `PASS` (`TSC_EXIT=0`)
 - **`npm run lint`:** `PASS` (`LINT_EXIT=0`)
-- **`npm test`:** `PASS` (`10/10` suites, `41/41` tests `PASS`, zero skipped or relaxed assertions), including:
+- **`npm test`:** `PASS` (`10/10` suites, `43/43` tests `PASS`, zero skipped or relaxed assertions), including:
   - [employeePolicy.test.ts](file:///d:/learning/RUVILO/tests/unit/features/employeePolicy.test.ts) (code normalization, auto-code formatting, date/input validation, `exit_date >= joining_date`)
-  - [employeeManagement.test.ts](file:///d:/learning/RUVILO/tests/integration/features/employeeManagement.test.ts) (`AC-EMPLOYEE-001` business-scoped uniqueness, cross-business code reuse, `FR-EMPLOYEE-002` finalized-payroll snapshot non-mutation & joining-date guard, escaped `LIKE` search safety, `AC-EMPLOYEE-002` deactivate/reactivate preserving historical rows + open advances, `SessionGuard` cross-owner isolation, and `OD-001` archived-business read-only enforcement)
+  - [employeeManagement.test.ts](file:///d:/learning/RUVILO/tests/integration/features/employeeManagement.test.ts) (`AC-EMPLOYEE-001` business-scoped uniqueness, cross-business code reuse, `10`-way concurrent auto-code allocation & explicit collision guard, `FR-EMPLOYEE-002` finalized-payroll snapshot non-mutation & joining-date guard, escaped `LIKE` search safety, lifecycle transition validation across `ACTIVE`/`INACTIVE` + omitted vs. valid/invalid exit dates, `AC-EMPLOYEE-002` history preservation + open advances, `SessionGuard` cross-owner isolation, and `OD-001` archived-business read-only enforcement)
 
 ### Android Build & Physical Device Runtime (`OPPO A16 CPH2269`, Android `12` / API `31`)
-- **Clean Prebuild & `arm64-v8a` Release APK:** `PASS` (`GRADLE_EXIT=0`, `BUILD_SEC=718.95`, `RELEASE_APK_BYTES=45,004,749` B)
-- **Live Cold Boot (`adb logcat`):** `TotalTime: 1552 ms`, `SQLCipher active: 4.7.0 community`, `Schema up-to-date at v1.`, `Crypto provider ready: REACT_NATIVE_QUICK_CRYPTO_NITRO`.
+- **Release APK (`arm64-v8a`, following clean prebuild):** `PASS` (`GRADLE_EXIT=0`, `BUILD_SEC=135.25`, `RELEASE_APK_BYTES=45,005,421` B)
+- **Live Cold Boot Regression (`adb logcat`):** `TotalTime: 1551 ms`, `SQLCipher active: 4.7.0 community`, `Schema up-to-date at v1.`, `Crypto provider ready: REACT_NATIVE_QUICK_CRYPTO_NITRO`.
 - **Physically Verified UI Flows (`docs/03-ui-ux/device-verification/`):**
   - `f3_team_empty.png` — `SCR-09` Team Directory empty state & filter bar
   - `f3_employee_create.png` — `SCR-10` Register Employee form with auto-suggested `EMP-001` and calendar date picker
   - `f3_team_directory.png` — `SCR-09` populated row (`Kiran Kumar`, `EMP-001`, `Active`, `Cashier · Joined 03 Dec 2026`)
-  - `f3_employee_profile.png` — `SCR-10` Employee Profile Hub displaying scoped history stats (`0` Attendance / Salary / Advances / Payroll) & Exit Date lifecycle controls
-  - `f3_employee_inactive.png` — `SCR-10` Deactivation confirmation result (`Saved Offline`, `Inactive` pill, `Exit Date: 03 Dec 2026`, `Reactivate Employee` CTA)
+  - `f3_employee_profile.png` — `SCR-10` clean Active Employee Profile (zero Markdown backticks, `Select date` optional exit date, scoped history counters, Reactivate confirmation verified)
+  - `f3_employee_inactive.png` — `SCR-10` Inactive Employee Profile (`Inactive` pill, preserved history counts, clean helper text)
 
 ---
 
-## 5. Open / Minor Observations & Feature 3 Gate
+## 5. Final Review Corrections & Feature 3 Gate
 
-- **Minor UI Polish Observation:** On `EmployeeProfileScreen.tsx` (`f3_employee_profile.png`), the descriptive sentence under "Historical Records & Linked Modules" displays raw Markdown backticks (``(`FR-EMPLOYEE-003` / `FR-EMPLOYEE-004`)``); harmless functionally and queued for minor copy polish if desired before Phase 6 UI sweep.
-- **200+ Employee On-Device Scroll Benchmark (`NFR-SCALABILITY-001`):** `FlatList` windowing is configured (`initialNumToRender={16}`, `maxToRenderPerBatch={20}`), while large-dataset on-device stress benchmarking (`200+` staff / `100k` txns) remains part of Phase 6 performance QA.
-- **Next Gate:** `W2-F3` is **`APPROVAL_PENDING`**. Implementation is stopped cleanly; **Feature 4 (Attendance)** will not start until explicit Owner authorization.
+- **Final Review Corrections Completed (`2026-12-03`):**
+  1. Hardened concurrent auto-code allocation inside `TransactionManager` (`BEGIN IMMEDIATE` mutex + in-tx unique retry protection + atomic in-tx row return) and verified `10`-way concurrent same-business + duplicate explicit-code + multi-business integration cases.
+  2. Enforced consistent lifecycle state rules rejecting `INACTIVE -> INACTIVE` and `ACTIVE -> ACTIVE` transitions while allowing optional omitted/blank `exit_date` (`NULL`) or validated `exit_date >= joining_date`.
+  3. Cleaned raw Markdown backticks from the historical-records helper text and refined `Not recorded` / `Active Roster` exit-date labels in [EmployeeProfileScreen.tsx](file:///d:/learning/RUVILO/src/features/employees/screens/EmployeeProfileScreen.tsx).
+- **Remaining QA Note (`NFR-SCALABILITY-001`):** `FlatList` windowing is configured (`initialNumToRender={16}`, `maxToRenderPerBatch={20}`), while large-dataset on-device scroll profiling (`200+` staff / `100k` txns) remains part of Phase 6 performance QA.
+- **Next Gate:** `W2-F3` remains **`APPROVAL_PENDING`**. Implementation is stopped cleanly without commits/pushes; **Feature 4 (Attendance)** will not start until explicit Owner authorization.
