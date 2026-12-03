@@ -1,7 +1,9 @@
 node_modules/
 .expo/
-android/
-ios/
+/android/
+/ios/
+build/
+.cxx/
 *.jks
 *.keystore
 tmp-poc-artifacts/

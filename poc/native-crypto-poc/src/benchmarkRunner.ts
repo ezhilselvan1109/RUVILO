@@ -94,21 +94,18 @@ function quickCryptoPbkdf2Async(password: Uint8Array, salt: Uint8Array, iteratio
 
 function fillPattern(len: number): Uint8Array {
   const buf = new Uint8Array(len);
-  for (let i = 0; i < len; i += 4096) {
-    buf[i] = (i * 31 + 7) & 0xff;
-    if (i + 17 < len) buf[i + 17] = (i ^ 0xa5) & 0xff;
+  for (let i = 0; i < len; i++) {
+    buf[i] = ((i * 31) ^ (i >>> 8) ^ 0x5a) & 0xff;
   }
-  buf[0] = 0x52;
-  buf[len - 1] = 0x56;
   return buf;
 }
 
 function verifyPattern(buf: Uint8Array, expectedLen: number): boolean {
   if (buf.length !== expectedLen) return false;
-  if (buf[0] !== 0x52 || buf[expectedLen - 1] !== 0x56) return false;
-  for (let i = 0; i < expectedLen; i += 4096) {
-    if (buf[i] !== ((i * 31 + 7) & 0xff)) return false;
-    if (i + 17 < expectedLen && buf[i + 17] !== ((i ^ 0xa5) & 0xff)) return false;
+  for (let i = 0; i < expectedLen; i++) {
+    if (buf[i] !== (((i * 31) ^ (i >>> 8) ^ 0x5a) & 0xff)) {
+      return false;
+    }
   }
   return true;
 }
