@@ -8,6 +8,7 @@ import { BusinessFormScreen } from '@features/business/screens/BusinessFormScree
 import { AttendanceBoardScreen } from '@features/attendance/screens/AttendanceBoardScreen';
 import { AttendanceHistoryScreen } from '@features/attendance/screens/AttendanceHistoryScreen';
 import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfileScreen';
+import { SalaryStructureScreen } from '@features/salary/screens/SalaryStructureScreen';
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
@@ -69,6 +70,7 @@ export function RootNavigator() {
               <Stack.Screen name="EmployeeProfile" component={EmployeeProfileScreen} />
               <Stack.Screen name="AttendanceBoard" component={AttendanceBoardScreen} />
               <Stack.Screen name="AttendanceHistory" component={AttendanceHistoryScreen} />
+              <Stack.Screen name="SalaryStructure" component={SalaryStructureScreen} />
             </Stack.Navigator>
           </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />

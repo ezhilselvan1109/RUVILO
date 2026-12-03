@@ -7,6 +7,7 @@ import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import type { EmployeeProfileDetail } from '@features/employees/domain/employeePolicy';
+import { getSalaryTypeLabel, type SalaryStructureRecord } from '@features/salary/domain/salaryPolicy';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
@@ -34,6 +35,7 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
 
   const [mode, setMode] = useState<'create' | 'view' | 'edit'>(initialMode);
   const [detail, setDetail] = useState<EmployeeProfileDetail | null>(null);
+  const [currentSalary, setCurrentSalary] = useState<SalaryStructureRecord | null>(null);
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
 
   const [fullName, setFullName] = useState('');
@@ -69,9 +71,14 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
         setEmployeeCode(suggested);
         setJoiningDate(todayLocalBusinessDate());
         setDetail(null);
+        setCurrentSalary(null);
       } else {
-        const loaded = await container.employeeUseCases.getEmployeeDetail(employeeId);
+        const [loaded, salaryOverview] = await Promise.all([
+          container.employeeUseCases.getEmployeeDetail(employeeId),
+          container.salaryUseCases.getEmployeeSalaryOverview(employeeId),
+        ]);
         setDetail(loaded);
+        setCurrentSalary(salaryOverview.currentStructure);
         setFullName(loaded.employee.fullName);
         setEmployeeCode(loaded.employee.employeeCode);
         setPhone(loaded.employee.phone ?? '');
@@ -89,7 +96,11 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     loadData().catch(() => undefined);
-  }, [loadData]);
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData().catch(() => undefined);
+    });
+    return unsubscribe;
+  }, [loadData, navigation]);
 
   const handleSave = async () => {
     if (saving || isArchivedBusiness) return;
@@ -307,6 +318,47 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       value={`${detail.history.finalizedPayrollCount} Finalized / ${detail.history.payrollItemCount} Total`}
                     />
                   </View>
+                  <View
+                    style={[
+                      styles.salarySummaryRow,
+                      {
+                        backgroundColor: tokens.colors.surfaceElevated,
+                        borderColor: tokens.colors.border,
+                        borderRadius: tokens.radius.md,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                      Active Salary Structure
+                    </Text>
+                    <Text
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: '600',
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {currentSalary
+                        ? `${getSalaryTypeLabel(currentSalary.salaryType)} · ${formatMinorUnits(
+                            currentSalary.baseAmountPaise,
+                            activeCurrencyCode
+                          )} (v${currentSalary.currentVersion}, eff. ${formatDisplayIsoDate(
+                            currentSalary.effectiveFromDate
+                          )})`
+                        : 'Not configured yet'}
+                    </Text>
+                  </View>
+                  <AppButton
+                    title={currentSalary ? 'Revise & View Salary History' : 'Configure Salary Structure'}
+                    variant="primary"
+                    size="md"
+                    onPress={() =>
+                      navigation.navigate('SalaryStructure', {
+                        employeeId: detail.employee.id,
+                      })
+                    }
+                  />
                   <AppButton
                     title="View Attendance Log & Monthly Summary"
                     variant="secondary"
@@ -535,6 +587,11 @@ const styles = StyleSheet.create({
     width: '48%',
     borderWidth: 1,
     borderRadius: 10,
+    padding: 10,
+    gap: 3,
+  },
+  salarySummaryRow: {
+    borderWidth: 1,
     padding: 10,
     gap: 3,
   },

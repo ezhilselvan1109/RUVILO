@@ -29,6 +29,11 @@ import { AttendanceUseCases } from '@features/attendance/use-cases/AttendanceUse
 import { GetWorkspaceSummaryUseCase } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
 import { SQLiteEmployeeRepository } from '@features/employees/repositories/EmployeeRepository';
 import { EmployeeUseCases } from '@features/employees/use-cases/EmployeeUseCases';
+import {
+  SQLiteSalaryStructureRepository,
+  type SalaryStructureRepository,
+} from '@features/salary/repositories/SalaryStructureRepository';
+import { SalaryUseCases } from '@features/salary/use-cases/SalaryUseCases';
 import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
 import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
@@ -45,6 +50,7 @@ export interface AppContainer {
   readonly categoryRepo: CategoryRepository;
   readonly employeeRepo: SQLiteEmployeeRepository;
   readonly attendanceRepo: AttendanceRepository;
+  readonly salaryRepo: SalaryStructureRepository;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
@@ -52,6 +58,7 @@ export interface AppContainer {
   readonly businessUseCases: BusinessUseCases;
   readonly employeeUseCases: EmployeeUseCases;
   readonly attendanceUseCases: AttendanceUseCases;
+  readonly salaryUseCases: SalaryUseCases;
   readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
@@ -123,6 +130,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const categoryRepo = new SQLiteCategoryRepository(connection, txManager);
   const employeeRepo = new SQLiteEmployeeRepository(connection, txManager);
   const attendanceRepo = new SQLiteAttendanceRepository(connection, txManager);
+  const salaryRepo = new SQLiteSalaryStructureRepository(connection, txManager);
   const settingsRepo = new ApplicationSettingsRepository(connection, txManager);
   const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
   const biometricService = new ExpoBiometricAuthService();
@@ -147,6 +155,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const businessUseCases = new BusinessUseCases(businessRepo, random16);
   const employeeUseCases = new EmployeeUseCases(employeeRepo, random16);
   const attendanceUseCases = new AttendanceUseCases(attendanceRepo, random16);
+  const salaryUseCases = new SalaryUseCases(salaryRepo, random16);
 
   activeContainer = {
     connection,
@@ -158,6 +167,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     categoryRepo,
     employeeRepo,
     attendanceRepo,
+    salaryRepo,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
@@ -165,6 +175,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     businessUseCases,
     employeeUseCases,
     attendanceUseCases,
+    salaryUseCases,
     securityUseCases,
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),

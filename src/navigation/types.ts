@@ -7,4 +7,5 @@ export type RootStackParamList = {
   EmployeeProfile: { mode: 'create' | 'view' | 'edit'; employeeId?: string };
   AttendanceBoard: { initialDate?: string } | undefined;
   AttendanceHistory: { employeeId?: string; periodMonth?: string } | undefined;
+  SalaryStructure: { employeeId: string };
 };

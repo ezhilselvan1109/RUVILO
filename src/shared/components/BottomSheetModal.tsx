@@ -1,6 +1,5 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useId,
@@ -11,18 +10,15 @@ import {
 } from 'react';
 import {
   BackHandler,
-  Dimensions,
-  Keyboard,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type KeyboardEvent,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useKeyboardOverlap } from '@shared/hooks/useKeyboardOverlap';
 import { useAppTheme } from '@theme/theme';
 
 interface PortalEntry {
@@ -164,83 +160,27 @@ export function BottomSheetModal({
   const safeInsets = useContext(SafeAreaInsetsContext);
   const portal = useContext(BottomSheetPortalContext);
   const portalId = useId();
-  const windowHeight = Dimensions.get('window').height;
-
-  const backdropHeightRef = useRef<number>(windowHeight);
-  const preKeyboardHeightRef = useRef<number>(windowHeight);
-  const kbHeightRef = useRef<number>(0);
-  const [backdropHeight, setBackdropHeight] = useState<number>(windowHeight);
-  const [keyboardOverlapPadding, setKeyboardOverlapPadding] = useState<number>(0);
-  const [keyboardOpen, setKeyboardOpen] = useState<boolean>(false);
-
-  const syncKeyboardOverlap = useCallback((nextKbHeight: number, nextBackdropHeight: number) => {
-    kbHeightRef.current = nextKbHeight;
-    if (nextKbHeight <= 0) {
-      setKeyboardOpen(false);
-      setKeyboardOverlapPadding(0);
-      return;
-    }
-    setKeyboardOpen(true);
-    const baseline =
-      preKeyboardHeightRef.current > 0 ? preKeyboardHeightRef.current : windowHeight;
-    const shrankBy = Math.max(0, baseline - nextBackdropHeight);
-    const neededPadding = Math.max(0, Math.round(nextKbHeight - shrankBy));
-    setKeyboardOverlapPadding(neededPadding);
-  }, [windowHeight]);
-
-  const computeOverlapFromKeyboardEvent = useCallback(
-    (event: KeyboardEvent) => {
-      const kbHeight = Math.max(0, Math.round(event.endCoordinates?.height ?? 0));
-      syncKeyboardOverlap(kbHeight, backdropHeightRef.current);
-    },
-    [syncKeyboardOverlap]
-  );
-
-  const handleBackdropLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const nextHeight = Math.round(event.nativeEvent.layout.height);
-      if (nextHeight <= 0) {
-        return;
-      }
-      backdropHeightRef.current = nextHeight;
-      setBackdropHeight(nextHeight);
-      if (kbHeightRef.current <= 0) {
-        preKeyboardHeightRef.current = nextHeight;
-      } else {
-        syncKeyboardOverlap(kbHeightRef.current, nextHeight);
-      }
-    },
-    [syncKeyboardOverlap]
-  );
-
   const isDisabledInPortal = Boolean(portal?.disabled);
+
+  const {
+    containerHeight: backdropHeight,
+    keyboardOpen,
+    keyboardOverlapPadding,
+    onContainerLayout: handleBackdropLayout,
+  } = useKeyboardOverlap(visible && !isDisabledInPortal);
 
   useEffect(() => {
     if (!visible || isDisabledInPortal) {
-      kbHeightRef.current = 0;
-      setKeyboardOverlapPadding(0);
-      setKeyboardOpen(false);
       return;
     }
-    const initialMetrics =
-      typeof Keyboard.metrics === 'function' ? Keyboard.metrics() : undefined;
-    if (initialMetrics && initialMetrics.height > 0) {
-      syncKeyboardOverlap(Math.round(initialMetrics.height), backdropHeightRef.current);
-    }
-    const showSub = Keyboard.addListener('keyboardDidShow', computeOverlapFromKeyboardEvent);
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      syncKeyboardOverlap(0, backdropHeightRef.current);
-    });
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onClose();
       return true;
     });
     return () => {
-      showSub.remove();
-      hideSub.remove();
       sub.remove();
     };
-  }, [visible, isDisabledInPortal, onClose, computeOverlapFromKeyboardEvent, syncKeyboardOverlap]);
+  }, [visible, isDisabledInPortal, onClose]);
 
   const effectiveHeight = Math.max(240, backdropHeight - keyboardOverlapPadding);
   const effectiveRatio = keyboardOpen ? Math.max(maxHeightRatio, 0.94) : maxHeightRatio;
