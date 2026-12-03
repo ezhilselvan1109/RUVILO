@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   PoCStatus,
@@ -30,12 +30,16 @@ export default function App() {
   const handleRunAll = async () => {
     setRunning(true);
     try {
-      const all = await runAllSqlcipherPoCStages();
+      const all = await runAllSqlcipherPoCStages(updateSingleResult);
       setResults(all);
     } finally {
       setRunning(false);
     }
   };
+
+  useEffect(() => {
+    void handleRunAll();
+  }, []);
 
   const handleRunStage = async (fn: () => Promise<StageResult>) => {
     setRunning(true);

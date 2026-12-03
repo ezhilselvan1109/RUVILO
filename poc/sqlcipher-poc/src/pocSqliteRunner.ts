@@ -2,12 +2,39 @@ import * as SQLite from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { Directory, File, Paths } from 'expo-file-system';
 import {
-  createPortableArchive,
+  createPortableArchiveAsync,
   PortableArchivePackage,
-  randomBytes,
-  restorePortableArchive,
+  restorePortableArchiveAsync,
 } from './pocPortableArchive';
-import { KDF_ITERATIONS, toHex } from './pocPortableCrypto';
+import { fromHex, KDF_ITERATIONS, toHex } from './pocPortableCrypto';
+
+async function getCsprngBytes(len: number): Promise<Uint8Array> {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const buf = new Uint8Array(len);
+    globalThis.crypto.getRandomValues(buf);
+    return buf;
+  }
+  const safeLen = Math.trunc(len);
+  if (safeLen <= 0 || safeLen > 1024) {
+    throw new Error(`Invalid CSPRNG byte length requested: ${len}`);
+  }
+  const rngDb = await SQLite.openDatabaseAsync(':memory:', { useNewConnection: true });
+  try {
+    const cipherRow = await rngDb.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version;');
+    if (!cipherRow?.cipher_version?.trim()) {
+      throw new Error('CSPRNG unavailable: SQLCipher OpenSSL randomblob provider inactive');
+    }
+    const row = await rngDb.getFirstAsync<{ rnd?: string }>(
+      `SELECT lower(hex(randomblob(${safeLen}))) AS rnd;`
+    );
+    if (!row?.rnd || row.rnd.length !== safeLen * 2) {
+      throw new Error('CSPRNG randomblob returned unexpected length');
+    }
+    return fromHex(row.rnd);
+  } finally {
+    await rngDb.closeAsync().catch(() => undefined);
+  }
+}
 
 export type PoCStatus = 'PASS' | 'FAIL' | 'BLOCKED' | 'NOT TESTED';
 
@@ -104,6 +131,7 @@ async function openEncryptedDb(
     if (!cipherVersion) {
       throw new Error('SqlCipherDisabledError: PRAGMA cipher_version returned empty');
     }
+    await db.execAsync('PRAGMA busy_timeout = 5000;');
     return { db, cipherVersion };
   } catch (err) {
     await db.closeAsync().catch(() => undefined);
@@ -117,7 +145,7 @@ async function getOrRotateKeyInSecureStore(alias: string, forceFresh = false): P
   }
   let key = await SecureStore.getItemAsync(alias);
   if (!key || !/^[0-9a-f]{64}$/i.test(key)) {
-    key = toHex(randomBytes(32));
+    key = toHex(await getCsprngBytes(32));
     await SecureStore.setItemAsync(alias, key, {
       keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     });
@@ -151,12 +179,16 @@ export async function runStage2InitializationTests(): Promise<StageResult> {
   await deleteDbArtifacts(dbName);
 
   try {
+    const keyT0 = Date.now();
     const key = await getOrRotateKeyInSecureStore(SECURE_KEY_DEVICE_A, true);
-    details.push(`Key stored in SecureStore (${key.length} hex chars)`);
+    const keyStoreMs = Date.now() - keyT0;
+    details.push(`Key stored in SecureStore (len=${key.length} hex chars, ${keyStoreMs} ms)`);
 
     // 1. Open + apply PRAGMA key BEFORE queries + verify cipher_version
+    const initT0 = Date.now();
     const { db, cipherVersion } = await openEncryptedDb(dbName, key);
-    details.push(`SQLCipher active: PRAGMA cipher_version = ${cipherVersion}`);
+    const initOpenMs = Date.now() - initT0;
+    details.push(`SQLCipher active: PRAGMA cipher_version = ${cipherVersion} (init=${initOpenMs} ms)`);
     await db.execAsync(
       'CREATE TABLE init_probe (id INTEGER PRIMARY KEY, note TEXT NOT NULL); INSERT INTO init_probe VALUES (1, "persisted-init");'
     );
@@ -164,15 +196,19 @@ export async function runStage2InitializationTests(): Promise<StageResult> {
 
     // 2. Simulated restart + reopen from SecureStore
     await simulateAppRestartDelay();
+    const keyReadT0 = Date.now();
     const keyAfterRestart = await SecureStore.getItemAsync(SECURE_KEY_DEVICE_A);
+    const keyRetrieveMs = Date.now() - keyReadT0;
     if (!keyAfterRestart) throw new Error('SecureStore returned null after simulated restart');
+    const reopenT0 = Date.now();
     const reopened = await openEncryptedDb(dbName, keyAfterRestart);
     const row = await reopened.db.getFirstAsync<{ note: string }>('SELECT note FROM init_probe WHERE id = 1;');
+    const reopenMs = Date.now() - reopenT0;
     await reopened.db.closeAsync();
     if (row?.note !== 'persisted-init') {
       throw new Error(`Unexpected record after reopen: ${JSON.stringify(row)}`);
     }
-    details.push('Persisted DB reopened cleanly after close + SecureStore reload.');
+    details.push(`Persisted DB reopened cleanly (keyFetch=${keyRetrieveMs} ms, reopen=${reopenMs} ms).`);
 
     // 3. Missing key negative check (no PRAGMA key executed)
     const noKeyDb = await SQLite.openDatabaseAsync(dbName, { useNewConnection: true });
@@ -223,8 +259,8 @@ export async function runStage3WrongKeyTest(): Promise<StageResult> {
 
   try {
     // Steps 1-3: Create with random 256-bit key, insert rows, close completely
-    const keyCorrect = toHex(randomBytes(32));
-    const keyWrong = toHex(randomBytes(32));
+    const keyCorrect = toHex(await getCsprngBytes(32));
+    const keyWrong = toHex(await getCsprngBytes(32));
     const created = await openEncryptedDb(dbName, keyCorrect);
     await created.db.execAsync(`
       CREATE TABLE protected_ledger (id TEXT PRIMARY KEY, owner TEXT NOT NULL, amount_paise INTEGER NOT NULL);
@@ -263,7 +299,7 @@ export async function runStage4MigrationTest(): Promise<StageResult> {
   await deleteDbArtifacts(dbName);
 
   try {
-    const key = toHex(randomBytes(32));
+    const key = toHex(await getCsprngBytes(32));
 
     // Step 1-2: Create true v1 encrypted database and close completely
     const session1 = await openEncryptedDb(dbName, key);
@@ -349,7 +385,7 @@ export async function runStage5WalAndSnapshotTest(): Promise<StageResult> {
   if (vacuumFile.exists) vacuumFile.delete();
 
   try {
-    const key = toHex(randomBytes(32));
+    const key = toHex(await getCsprngBytes(32));
     const live = await openEncryptedDb(dbName, key);
     await live.db.execAsync('PRAGMA journal_mode = WAL;');
     const jRow = await live.db.getFirstAsync<{ journal_mode: string }>('PRAGMA journal_mode;');
@@ -381,7 +417,9 @@ export async function runStage5WalAndSnapshotTest(): Promise<StageResult> {
     // Export snapshot via VACUUM INTO while live WAL & concurrent reader exist
     const cacheFsDir = getCacheFsDir();
     const vacuumFsPath = `${cacheFsDir}/${vacuumSnapName}`;
+    const vacuumT0 = Date.now();
     await live.db.execAsync(`VACUUM INTO '${vacuumFsPath}';`);
+    const vacuumMs = Date.now() - vacuumT0;
     await reader.db.execAsync('COMMIT;');
     await reader.db.closeAsync();
 
@@ -414,11 +452,13 @@ export async function runStage5WalAndSnapshotTest(): Promise<StageResult> {
     if (snapRows.length !== 1 || snapRows[0].id !== 'committed-1') {
       throw new Error(`Snapshot contents mismatch: ${JSON.stringify(snapRows)}`);
     }
-    details.push('VACUUM INTO PASS: Encrypted header verified, unkeyed read rejected, committed WAL data intact.');
+    details.push(`VACUUM INTO PASS (${vacuumMs} ms, ${vacuumBytes.length} bytes): Encrypted header verified, unkeyed read rejected, committed WAL data intact.`);
 
     // Test official Expo backupDatabaseAsync -> same-key encrypted destination
+    const backupT0 = Date.now();
     const destEnc = await openEncryptedDb(backupEncName, key);
     await SQLite.backupDatabaseAsync({ sourceDatabase: live.db, destDatabase: destEnc.db });
+    const backupApiMs = Date.now() - backupT0;
     const destEncRows = await destEnc.db.getAllAsync<{ id: string }>('SELECT id FROM wal_items;');
     await destEnc.db.closeAsync();
     const destEncFile = new File(new Directory(toFileUri(SQLite.defaultDatabaseDirectory)), backupEncName);
@@ -428,7 +468,7 @@ export async function runStage5WalAndSnapshotTest(): Promise<StageResult> {
     if (destEncRows.length !== 1 || destEncRows[0].id !== 'committed-1') {
       throw new Error(`backupDatabaseAsync encrypted copy mismatch: ${JSON.stringify(destEncRows)}`);
     }
-    details.push('backupDatabaseAsync (same-key encrypted target) PASS.');
+    details.push(`backupDatabaseAsync (same-key encrypted target, ${backupApiMs} ms) PASS.`);
 
     // Negative check: backupDatabaseAsync into unkeyed destination (must reject or fail plaintext leak)
     const destPlain = await SQLite.openDatabaseAsync(backupPlainName, { useNewConnection: true });
@@ -488,33 +528,45 @@ export async function runStage6CrossDeviceRestoreTest(): Promise<StageResult> {
     await connA.db.execAsync(`VACUUM INTO '${snapUriPath}';`);
     await connA.db.closeAsync();
 
-    const portableSnapshotKeyHex = toHex(randomBytes(32));
+    const portableSnapshotKeyHex = toHex(await getCsprngBytes(32));
     const stagingConn = await openEncryptedDb(stagingSnapName, keyDeviceA, cacheFsDir);
     await stagingConn.db.execAsync(`PRAGMA rekey = "x'${portableSnapshotKeyHex}'";`);
     await stagingConn.db.closeAsync();
 
     // Verify Device A key can NO LONGER open the re-keyed backup snapshot
     await assertWrongKeyRejected(stagingSnapName, keyDeviceA, 'SELECT * FROM biz_records;', cacheFsDir);
+    console.log('[RUVILO_POC]   Stage 6 progress: VACUUM INTO + PRAGMA rekey + old-key rejection verified.');
 
     const snapshotBytes = await stagingFile.bytes();
     const passphrase = 'Owner-Backup-Passphrase-2026!';
-    const recoveryKeyBytes = randomBytes(32);
+    const recoveryKeyBytes = await getCsprngBytes(32);
 
     const startMs = Date.now();
-    const archivePkg = createPortableArchive({
+    const { pkg: archivePkg, singleKdfMs } = await createPortableArchiveAsync({
       snapshotDbBytes: snapshotBytes,
       snapshotDbKeyHex: portableSnapshotKeyHex,
       schemaVersion: 2,
       passphrase,
       recoveryKeyBytes,
       iterations: KDF_ITERATIONS,
+      getRandomBytes: getCsprngBytes,
+      onKdfProgress: (label, iter, ms) =>
+        console.log(`[RUVILO_POC]   Stage 6 KDF [${label}]: ${iter}/${KDF_ITERATIONS} (${ms} ms)`),
     });
-    details.push(`Archive created (${KDF_ITERATIONS} PBKDF2 iterations in ${Date.now() - startMs} ms).`);
+    const backupCreateMs = Date.now() - startMs;
+    const msgArch = `Archive created (${KDF_ITERATIONS} PBKDF2 single-slot=${singleKdfMs} ms, full-backup=${backupCreateMs} ms).`;
+    details.push(msgArch);
+    console.log(`[RUVILO_POC]   Stage 6 progress: ${msgArch}`);
 
     // Negative checks: wrong passphrase & tampered byte
     let wrongPassRejected = false;
     try {
-      restorePortableArchive(archivePkg, { mode: 'passphrase', passphrase: 'Wrong-Passphrase!' });
+      await restorePortableArchiveAsync(
+        archivePkg,
+        { mode: 'passphrase', passphrase: 'Wrong-Passphrase!' },
+        (label, iter, ms) =>
+          console.log(`[RUVILO_POC]   Stage 6 KDF [wrong_${label}]: ${iter}/${KDF_ITERATIONS} (${ms} ms)`)
+      );
     } catch {
       wrongPassRejected = true;
     }
@@ -528,20 +580,34 @@ export async function runStage6CrossDeviceRestoreTest(): Promise<StageResult> {
     };
     let tamperRejected = false;
     try {
-      restorePortableArchive(tamperedPkg, { mode: 'passphrase', passphrase });
+      await restorePortableArchiveAsync(tamperedPkg, { mode: 'passphrase', passphrase });
     } catch {
       tamperRejected = true;
     }
     if (!tamperRejected) throw new Error('Tampered archive ciphertext was NOT rejected!');
     details.push('Negative PASS: Wrong passphrase and tampered archive rejected.');
+    console.log('[RUVILO_POC]   Stage 6 progress: Wrong passphrase & tampered archive rejected.');
 
     // Device B (NO Device A key access): test recovery via BOTH passphrase & optional recovery key
-    const restoredViaPass = restorePortableArchive(archivePkg, { mode: 'passphrase', passphrase });
-    const restoredViaRec = restorePortableArchive(archivePkg, { mode: 'recovery_key', recoveryKeyBytes });
+    const restoreT0 = Date.now();
+    const restoredViaPass = await restorePortableArchiveAsync(
+      archivePkg,
+      { mode: 'passphrase', passphrase },
+      (label, iter, ms) =>
+        console.log(`[RUVILO_POC]   Stage 6 KDF [${label}]: ${iter}/${KDF_ITERATIONS} (${ms} ms)`)
+    );
+    const restorePassMs = Date.now() - restoreT0;
+    const restoredViaRec = await restorePortableArchiveAsync(
+      archivePkg,
+      { mode: 'recovery_key', recoveryKeyBytes },
+      (label, iter, ms) =>
+        console.log(`[RUVILO_POC]   Stage 6 KDF [${label}]: ${iter}/${KDF_ITERATIONS} (${ms} ms)`)
+    );
     if (restoredViaPass.manifest.db_sha256 !== restoredViaRec.manifest.db_sha256) {
       throw new Error('Recovery key and passphrase unwrapped mismatched payloads');
     }
-    details.push('SHA-256 & dual credential restore (passphrase + recovery_key) verified.');
+    details.push(`SHA-256 & dual credential restore verified (passphrase unwrap=${restorePassMs} ms).`);
+    console.log(`[RUVILO_POC]   Stage 6 progress: Passphrase & recovery_key restore verified (${restorePassMs} ms).`);
 
     // Provision Device B pre-restore existing DB to verify safety-backup recovery after interrupted restore
     const keyDeviceB = await getOrRotateKeyInSecureStore(SECURE_KEY_DEVICE_B, true);
@@ -588,21 +654,36 @@ export async function runStage6CrossDeviceRestoreTest(): Promise<StageResult> {
     if (verB?.user_version !== 2 || restoredRow?.biz_name !== 'Ruvilo Bakery' || restoredRow?.balance_paise !== 420000) {
       throw new Error(`Final Device B verification failed: ver=${verB?.user_version}, row=${JSON.stringify(restoredRow)}`);
     }
-    details.push('Device B clean restore PASS: Reopened with Device B SecureStore key, schema v2 & records intact.');
+    details.push('Single-device restore simulation PASS: Reopened with Device B SecureStore key, schema v2 & records intact (2-device physical PoC-008 still requires 2nd device).');
 
-    return { stage: 'Stage 6', title: 'Portable Backup & Device B Restore', status: 'PASS', details };
+    return { stage: 'Stage 6', title: 'Portable Backup & Single-Device Restore Sim', status: 'PASS', details };
   } catch (err) {
     details.push(`FAIL: ${err instanceof Error ? err.message : String(err)}`);
-    return { stage: 'Stage 6', title: 'Portable Backup & Device B Restore', status: 'FAIL', details };
+    return { stage: 'Stage 6', title: 'Portable Backup & Single-Device Restore Sim', status: 'FAIL', details };
   }
 }
 
-export async function runAllSqlcipherPoCStages(): Promise<StageResult[]> {
-  return [
-    await runStage2InitializationTests(),
-    await runStage3WrongKeyTest(),
-    await runStage4MigrationTest(),
-    await runStage5WalAndSnapshotTest(),
-    await runStage6CrossDeviceRestoreTest(),
+export async function runAllSqlcipherPoCStages(
+  onStageComplete?: (res: StageResult) => void
+): Promise<StageResult[]> {
+  console.log('[RUVILO_POC] Starting SQLCipher PoC Stages 2-6');
+  const runners = [
+    runStage2InitializationTests,
+    runStage3WrongKeyTest,
+    runStage4MigrationTest,
+    runStage5WalAndSnapshotTest,
+    runStage6CrossDeviceRestoreTest,
   ];
+  const stages: StageResult[] = [];
+  for (const runStage of runners) {
+    const s = await runStage();
+    stages.push(s);
+    onStageComplete?.(s);
+    console.log(`[RUVILO_POC] ${s.stage} (${s.title}) => ${s.status}`);
+    for (const d of s.details) {
+      console.log(`[RUVILO_POC]   ${s.stage}: ${d}`);
+    }
+  }
+  console.log('[RUVILO_POC] Finished SQLCipher PoC Stages 2-6');
+  return stages;
 }

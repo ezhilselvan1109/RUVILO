@@ -26,28 +26,36 @@ const SHA256_INIT = new Uint32Array([
   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ]);
 
-const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
-
 function sha256Compress(state: Uint32Array, block: Uint8Array, offset: number, w: Uint32Array): void {
+  const k = SHA256_K;
   for (let i = 0; i < 16; i++) {
-    const j = offset + i * 4;
-    w[i] = ((block[j] << 24) | (block[j + 1] << 16) | (block[j + 2] << 8) | block[j + 3]) >>> 0;
+    const j = offset + (i << 2);
+    w[i] = (block[j] << 24) | (block[j + 1] << 16) | (block[j + 2] << 8) | block[j + 3];
   }
   for (let i = 16; i < 64; i++) {
-    const s0 = (rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) >>> 0;
-    const s1 = (rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)) >>> 0;
-    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    const x0 = w[i - 15];
+    const x1 = w[i - 2];
+    const s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
+    const s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
+    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
   }
-  let [a, b, c, d, e, f, g, h] = state;
+  let a = state[0] | 0;
+  let b = state[1] | 0;
+  let c = state[2] | 0;
+  let d = state[3] | 0;
+  let e = state[4] | 0;
+  let f = state[5] | 0;
+  let g = state[6] | 0;
+  let h = state[7] | 0;
   for (let i = 0; i < 64; i++) {
-    const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
-    const ch = ((e & f) ^ (~e & g)) >>> 0;
-    const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
-    const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
-    const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
-    const temp2 = (S0 + maj) >>> 0;
-    h = g; g = f; f = e; e = (d + temp1) >>> 0;
-    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+    const ch = (e & f) ^ (~e & g);
+    const temp1 = (h + S1 + ch + k[i] + w[i]) | 0;
+    const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+    const maj = (a & b) ^ (a & c) ^ (b & c);
+    const temp2 = (S0 + maj) | 0;
+    h = g; g = f; f = e; e = (d + temp1) | 0;
+    d = c; c = b; b = a; a = (temp1 + temp2) | 0;
   }
   state[0] = (state[0] + a) >>> 0; state[1] = (state[1] + b) >>> 0;
   state[2] = (state[2] + c) >>> 0; state[3] = (state[3] + d) >>> 0;
@@ -138,7 +146,18 @@ function hmacPrep(key: Uint8Array): { ipadState: Uint32Array; opadState: Uint32A
   return { ipadState, opadState };
 }
 
-function hmacWithPrecomputed(
+function writeWordsToBlockBE(words: Uint32Array, block: Uint8Array): void {
+  for (let i = 0; i < 8; i++) {
+    const v = words[i];
+    const j = i * 4;
+    block[j] = (v >>> 24) & 0xff;
+    block[j + 1] = (v >>> 16) & 0xff;
+    block[j + 2] = (v >>> 8) & 0xff;
+    block[j + 3] = v & 0xff;
+  }
+}
+
+function hmacFirstBlock(
   ipadInit: Uint32Array,
   opadInit: Uint32Array,
   msg: Uint8Array,
@@ -146,8 +165,7 @@ function hmacWithPrecomputed(
   innerBlock: Uint8Array,
   outerBlock: Uint8Array,
   stateBuf: Uint32Array
-): Uint8Array {
-  // Inner hash assumes msg.length <= 55 (always true for 32-byte U_i / 20-byte salt+idx)
+): void {
   if (msg.length > 55) {
     throw new Error('Fast HMAC block helper supports msg <= 55 bytes');
   }
@@ -161,18 +179,37 @@ function hmacWithPrecomputed(
   sha256Compress(stateBuf, innerBlock, 0, w);
 
   outerBlock.fill(0);
-  const outerView = new DataView(outerBlock.buffer);
-  for (let i = 0; i < 8; i++) outerView.setUint32(i * 4, stateBuf[i], false);
+  writeWordsToBlockBE(stateBuf, outerBlock);
   outerBlock[32] = 0x80;
-  outerBlock[62] = ((64 + 32) * 8) >>> 8;
-  outerBlock[63] = ((64 + 32) * 8) & 0xff;
+  outerBlock[62] = 0x03;
+  outerBlock[63] = 0x00;
 
   stateBuf.set(opadInit);
   sha256Compress(stateBuf, outerBlock, 0, w);
-  const digest = new Uint8Array(32);
-  const digestView = new DataView(digest.buffer);
-  for (let i = 0; i < 8; i++) digestView.setUint32(i * 4, stateBuf[i], false);
-  return digest;
+}
+
+function initFixed32HmacBlock(block: Uint8Array): void {
+  block.fill(0);
+  block[32] = 0x80;
+  block[62] = 0x03;
+  block[63] = 0x00;
+}
+
+function hmac32StepInPlace(
+  ipadInit: Uint32Array,
+  opadInit: Uint32Array,
+  w: Uint32Array,
+  innerBlock: Uint8Array,
+  outerBlock: Uint8Array,
+  stateBuf: Uint32Array
+): void {
+  writeWordsToBlockBE(stateBuf, innerBlock);
+  stateBuf.set(ipadInit);
+  sha256Compress(stateBuf, innerBlock, 0, w);
+
+  writeWordsToBlockBE(stateBuf, outerBlock);
+  stateBuf.set(opadInit);
+  sha256Compress(stateBuf, outerBlock, 0, w);
 }
 
 export function pbkdf2HmacSha256(
@@ -185,7 +222,11 @@ export function pbkdf2HmacSha256(
   const w = new Uint32Array(64);
   const innerBlock = new Uint8Array(64);
   const outerBlock = new Uint8Array(64);
+  const fixedInner = new Uint8Array(64);
+  const fixedOuter = new Uint8Array(64);
   const stateBuf = new Uint32Array(8);
+  const tWords = new Uint32Array(8);
+  const blockDigest = new Uint8Array(32);
 
   const dk = new Uint8Array(keyLen);
   const blocks = Math.ceil(keyLen / 32);
@@ -194,14 +235,64 @@ export function pbkdf2HmacSha256(
     saltIdx.set(salt);
     new DataView(saltIdx.buffer).setUint32(salt.length, blockIdx, false);
 
-    let u = hmacWithPrecomputed(ipadState, opadState, saltIdx, w, innerBlock, outerBlock, stateBuf);
-    const t = new Uint8Array(u);
+    hmacFirstBlock(ipadState, opadState, saltIdx, w, innerBlock, outerBlock, stateBuf);
+    tWords.set(stateBuf);
+    initFixed32HmacBlock(fixedInner);
+    initFixed32HmacBlock(fixedOuter);
     for (let iter = 2; iter <= iterations; iter++) {
-      u = hmacWithPrecomputed(ipadState, opadState, u, w, innerBlock, outerBlock, stateBuf);
-      for (let j = 0; j < 32; j++) t[j] ^= u[j];
+      hmac32StepInPlace(ipadState, opadState, w, fixedInner, fixedOuter, stateBuf);
+      for (let j = 0; j < 8; j++) tWords[j] ^= stateBuf[j];
     }
+    writeWordsToBlockBE(tWords, blockDigest);
     const offset = (blockIdx - 1) * 32;
-    dk.set(t.subarray(0, Math.min(32, keyLen - offset)), offset);
+    dk.set(blockDigest.subarray(0, Math.min(32, keyLen - offset)), offset);
+  }
+  return dk;
+}
+
+export async function pbkdf2HmacSha256Async(
+  password: Uint8Array,
+  salt: Uint8Array,
+  iterations: number = KDF_ITERATIONS,
+  keyLen: number = KEY_LEN,
+  yieldEvery: number = 50_000,
+  onProgress?: (iter: number, elapsedMs: number) => void
+): Promise<Uint8Array> {
+  const startMs = Date.now();
+  const { ipadState, opadState } = hmacPrep(password);
+  const w = new Uint32Array(64);
+  const innerBlock = new Uint8Array(64);
+  const outerBlock = new Uint8Array(64);
+  const fixedInner = new Uint8Array(64);
+  const fixedOuter = new Uint8Array(64);
+  const stateBuf = new Uint32Array(8);
+  const tWords = new Uint32Array(8);
+  const blockDigest = new Uint8Array(32);
+
+  const dk = new Uint8Array(keyLen);
+  const blocks = Math.ceil(keyLen / 32);
+  for (let blockIdx = 1; blockIdx <= blocks; blockIdx++) {
+    const saltIdx = new Uint8Array(salt.length + 4);
+    saltIdx.set(salt);
+    new DataView(saltIdx.buffer).setUint32(salt.length, blockIdx, false);
+
+    hmacFirstBlock(ipadState, opadState, saltIdx, w, innerBlock, outerBlock, stateBuf);
+    tWords.set(stateBuf);
+    initFixed32HmacBlock(fixedInner);
+    initFixed32HmacBlock(fixedOuter);
+    for (let iter = 2; iter <= iterations; iter++) {
+      hmac32StepInPlace(ipadState, opadState, w, fixedInner, fixedOuter, stateBuf);
+      for (let j = 0; j < 8; j++) tWords[j] ^= stateBuf[j];
+      if (iter % 100_000 === 0) {
+        onProgress?.(iter, Date.now() - startMs);
+      }
+      if (iter % yieldEvery === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    writeWordsToBlockBE(tWords, blockDigest);
+    const offset = (blockIdx - 1) * 32;
+    dk.set(blockDigest.subarray(0, Math.min(32, keyLen - offset)), offset);
   }
   return dk;
 }
