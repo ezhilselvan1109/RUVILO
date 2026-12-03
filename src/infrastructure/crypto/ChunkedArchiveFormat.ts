@@ -45,6 +45,20 @@ export interface AuthenticatedChunkFrame {
   readonly tag: Uint8Array;
 }
 
+export function serializeChunkFrameBinary(frame: AuthenticatedChunkFrame): Uint8Array {
+  const headerLen = 4 + 1 + 4 + 4;
+  const total = headerLen + frame.ciphertext.length + frame.tag.length;
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, frame.chunkIndex, false);
+  view.setUint8(4, frame.isFinal ? 1 : 0);
+  view.setUint32(5, frame.plaintextLength, false);
+  view.setUint32(9, frame.ciphertext.length, false);
+  out.set(frame.ciphertext, headerLen);
+  out.set(frame.tag, headerLen + frame.ciphertext.length);
+  return out;
+}
+
 export function deriveChunkIv96(noncePrefix8: Uint8Array, chunkIndex: number): Uint8Array {
   if (noncePrefix8.length !== NONCE_PREFIX_BYTES) {
     throw new ValidationError(`Nonce prefix must be ${NONCE_PREFIX_BYTES} bytes.`);

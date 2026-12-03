@@ -1,9 +1,9 @@
 # Proposed Owner Approval: Production Native Cryptography Dependency (`ADR-011`)
 
 **Proposal Date:** `2026-12-03`  
-**Status:** `PROPOSED — AWAITING OWNER APPROVAL` *(Not installed in production `package.json`; not ratified)*  
+**Status:** `APPROVED & IMPLEMENTED` *(Owner approved `2026-12-03`; installed in root `package.json` & verified on OPPO A16)*  
 **Branch:** `dev`  
-**Supporting Evidence:** [native-crypto-investigation.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-investigation.md), [native-crypto-benchmark-results.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-benchmark-results.md), [native-crypto-compatibility-matrix.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-compatibility-matrix.md)
+**Supporting Evidence:** [native-crypto-investigation.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-investigation.md), [native-crypto-benchmark-results.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-benchmark-results.md), [native-crypto-compatibility-matrix.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-compatibility-matrix.md), [native-crypto-impact-report.md](file:///d:/learning/RUVILO/docs/02-architecture/native-crypto-impact-report.md)
 
 ---
 
@@ -13,26 +13,25 @@ Step 7.2B physical device verification proved pure-JS `PBKDF2-HMAC-SHA256` (`600
 
 ---
 
-## 2. Proposed Production Dependency Addition
+## 2. Approved & Installed Production Dependencies (`2026-12-03`)
 
-Add the following MIT-licensed packages to root `package.json`:
-- `react-native-quick-crypto@1.1.10`
-- `react-native-nitro-modules@0.37.2`
-- `react-native-quick-base64@>=3.0.0` *(peer requirement of `react-native-quick-crypto@1.1.10`)*
+Installed with exact versions in root `package.json` and `package-lock.json`:
+- `react-native-quick-crypto@1.1.10` (MIT)
+- `react-native-nitro-modules@0.37.2` (MIT)
+- `react-native-quick-base64@3.0.3` (MIT — resolved peer dependency of `react-native-quick-crypto@1.1.10`)
 
-### Verified Evidence (`OPPO A16`, Android `12` / API `31`, `arm64-v8a`)
-- **`PBKDF2-HMAC-SHA256` (`600,000` iters, async Nitro/C `fastpbkdf2`):** **`99 ms` median** (`runs: [134, 102, 98, 99, 97] ms`, `jsMaxGap: 70 ms`; `~2,591×` faster than pure TS).
-- **`AES-256-GCM` (`1 MB / 10 MB / 50 MB`, AAD + 128-bit tag + tamper reject):** **`162–250 MB/s`** (`PASS`).
-- **`CSPRNG` (`randomBytes` / OpenSSL `RAND_bytes`):** **`PASS`**.
-- **Cross-Implementation Parity:** Bit-for-bit match against Node OpenSSL & pure TS (`PASS`).
-- **SQLCipher Coexistence:** Static OpenSSL `3.6.2-3` (`-Wl,--exclude-libs,ALL`), zero `libcrypto.so` collision with `expo-sqlite@55.0.20` (`PRAGMA cipher_version = 4.7.0 community`).
-- **Expo Config Plugin:** Uses bundled `react-native-quick-crypto/app.plugin.js` cleanly with `npx expo prebuild --clean`.
+### Production Verification Evidence (`OPPO A16 CPH2269`, Android `12` / API `31`, `arm64-v8a`)
+- **`PBKDF2-HMAC-SHA256` (`600,000` iters × 5, Nitro/C `fastpbkdf2` async):** Step 7.3 PoC measured **`99 ms` median** (`[134, 102, 98, 99, 97] ms`, `jsMaxGap: 70 ms`); Step 7.4 production `com.ruvilo.app` Release APK measured **`112 ms` median** (`[149, 105, 121, 111, 112] ms`).
+- **`AES-256-GCM` + `AAD` + `128-bit` Tag + Tamper / Wrong-Key / Wrong-AAD Reject:** Production Release APK measured `1 MB` `55.6/111.1 MB/s`, `10 MB` `161.3/144.9 MB/s`, `RVBAK2=PASS`.
+- **`CSPRNG` (`randomBytes` / OpenSSL `RAND_bytes`) & OpenSSL Cross-Vectors:** **`PASS`** (ASCII + Unicode PBKDF2 + AES-GCM vectors).
+- **SQLCipher Coexistence:** Debug (`66,993,292` B) & Release (`44,705,116` B) `arm64-v8a` APKs package `libQuickCrypto.so`, `libNitroModules.so`, `libcrypto.so`, `libexpo-sqlite.so`; live runtime confirmed `SQLCipher active: 4.7.0 community`.
+- **Expo Config Plugin:** `"react-native-quick-crypto"` configured in [app.json](file:///d:/learning/RUVILO/app.json) and verified via `npx expo prebuild --platform android --clean --no-install` (`EXIT=0`).
 
 ---
 
-## 3. Proposed `ADR-011` Amendment (Pending Approval)
+## 3. Ratified `ADR-011` Amendment
 
-Upon owner sign-off, update `ADR-011` Decision Consequences/Implementation section to:
-1. Adopt **`react-native-quick-crypto@1.1.10`** (+ `react-native-nitro-modules@0.37.2`) as the production implementation of [NativeCryptoProvider](file:///d:/learning/RUVILO/src/infrastructure/crypto/CryptoService.ts) backing [ChunkedBackupStreamCodec](file:///d:/learning/RUVILO/src/infrastructure/crypto/ChunkedArchiveFormat.ts) (`RVBAK2` 1 MiB chunked authenticated streaming to keep mobile RAM bounded).
-2. Retain all immutable `ADR-011` cryptographic parameters (`PBKDF2-HMAC-SHA256` `600,000` iterations, 128-bit CSPRNG salt, `AES-256-GCM`, 256-bit DEK, 96-bit IV, 128-bit tag, `SHA-256` manifest).
-3. Explicitly note iOS (`15.1+`) verification remains `NOT TESTED` until executed on macOS/Xcode.
+[ADR-011.md](file:///d:/learning/RUVILO/docs/02-architecture/architecture-decision-records/ADR-011.md) has been amended on `2026-12-03` to record:
+1. Production adoption of `react-native-quick-crypto@1.1.10`, `react-native-nitro-modules@0.37.2`, and `react-native-quick-base64@3.0.3` inside [QuickCryptoProvider.ts](file:///d:/learning/RUVILO/src/infrastructure/crypto/QuickCryptoProvider.ts) and [FileChunkedStreamAdapters.ts](file:///d:/learning/RUVILO/src/infrastructure/crypto/FileChunkedStreamAdapters.ts) (`RVBAK2` 1 MiB chunked streaming).
+2. Unchanged retention of all immutable `ADR-011` cryptographic parameters (`PBKDF2-HMAC-SHA256` `600,000` iterations, 128-bit CSPRNG salt, `AES-256-GCM`, 256-bit DEK, 96-bit IV, 128-bit tag, `SHA-256` manifest).
+3. iOS (`15.1+`) remains **`SKIPPED — OUT OF SCOPE`** under the Android-only directive.

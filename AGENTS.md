@@ -4,7 +4,7 @@ Instructions and governance rules for AI coding agents and contributors working 
 
 ## 1. Project Purpose
 
-**RUVILO** is an offline-first Business Management Mobile Application built with **React Native** and **TypeScript** for **Android** and **iOS**. It enables business owners to manage multiple businesses from one mobile application, covering owners, businesses, employees, attendance, salary and payroll, salary advances, income, expenses, cash management, reports, and Google Drive backup and restore.
+**RUVILO** is an offline-first Business Management Mobile Application built with **React Native** and **TypeScript** for **Android** (`API 26+`). It enables business owners to manage multiple businesses from one mobile application, covering owners, businesses, employees, attendance, salary and payroll, salary advances, income, expenses, cash management, reports, and Google Drive backup and restore.
 
 SQLite is the primary local database. Google Drive is used solely for manual and automatic backup and restore—never as a live database or sync engine.
 
@@ -20,7 +20,7 @@ SQLite is the primary local database. Google Drive is used solely for manual and
 ## 3. Workspace Technical & Security Rules
 
 1. **TypeScript is mandatory** across application and test code.
-2. **React Native** is the mobile framework targeting Android and iOS.
+2. **React Native** is the mobile framework targeting Android (`API 26+`). *(iOS is currently out of scope per owner directive.)*
 3. **SQLite** is the primary local database.
 4. **Offline-first development is mandatory**; all core workflows must function without network connectivity.
 5. **Google Drive is only for backup and restore**, never for live queries or multi-device sync.

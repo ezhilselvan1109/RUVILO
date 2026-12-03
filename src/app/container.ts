@@ -13,7 +13,8 @@ import { APP_MIGRATIONS } from '@database/migrations';
 import { SQLiteBusinessRepository, type BusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository, type OwnerRepository } from '@database/repositories/OwnerRepository';
 import { hexToBytes } from '@infra/crypto/ChunkedArchiveFormat';
-import { PendingApprovalCryptoProvider } from '@infra/crypto/CryptoService';
+import type { NativeCryptoProvider } from '@infra/crypto/CryptoService';
+import { QuickCryptoProvider } from '@infra/crypto/QuickCryptoProvider';
 import { ExpoSecureStorageService } from '@infra/security/SecureStorageService';
 import { ExpoFileSystemAdapter } from '@infra/storage/ExpoFileSystemAdapter';
 import { RestoreStateStore } from '@infra/storage/RestoreStateStore';
@@ -33,6 +34,7 @@ export interface AppContainer {
   readonly ownerRepo: OwnerRepository;
   readonly businessRepo: BusinessRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
+  readonly cryptoProvider: NativeCryptoProvider;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
   readonly restoreCoordinator: RestoreCoordinator;
@@ -96,7 +98,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const ownerRepo = new SQLiteOwnerRepository(connection, txManager);
   const businessRepo = new SQLiteBusinessRepository(connection, txManager);
   const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
-  const cryptoProvider = new PendingApprovalCryptoProvider();
+  const cryptoProvider = QuickCryptoProvider.createDefault();
+  Logger.info('AppBootstrap', `Crypto provider ready: ${cryptoProvider.providerName}`);
 
   activeContainer = {
     connection,
@@ -106,6 +109,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     ownerRepo,
     businessRepo,
     backupHistoryRepo,
+    cryptoProvider,
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, async () => {
       const hex = await generateOpenSslRandomHex32Async();
       return hexToBytes(hex.slice(0, 32));

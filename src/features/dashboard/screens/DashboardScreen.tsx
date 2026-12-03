@@ -5,6 +5,10 @@ import { getAppContainer } from '@app/container';
 import { Logger } from '@core/logging/Logger';
 import { useSessionStore } from '@core/session/SessionStore';
 import type { WorkspaceSummary } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
+import {
+  runProductionCryptoVerification,
+  type CryptoSelfTestSummary,
+} from '@infra/crypto/NativeCryptoSelfTest';
 import { ContextHeader } from '@shared/components/ContextHeader';
 import { EmptyState } from '@shared/components/EmptyState';
 import { AppTheme } from '@theme/theme';
@@ -17,6 +21,8 @@ export function DashboardScreen() {
 
   const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cryptoReport, setCryptoReport] = useState<CryptoSelfTestSummary | null>(null);
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
 
   const refreshSummary = useCallback(async () => {
     const container = getAppContainer();
@@ -27,6 +33,23 @@ export function DashboardScreen() {
   useEffect(() => {
     refreshSummary().catch((err) => Logger.error('DashboardScreen', 'Failed to load workspace summary', err));
   }, [refreshSummary]);
+
+  const handleVerifyNativeCrypto = async () => {
+    if (busy) return;
+    setBusy(true);
+    setCryptoError(null);
+    try {
+      const container = getAppContainer();
+      const result = await runProductionCryptoVerification(container.cryptoProvider);
+      setCryptoReport(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      Logger.error('DashboardScreen', 'Native crypto verification failed', err);
+      setCryptoError(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleInitializeWorkspace = async () => {
     if (busy) return;
@@ -60,11 +83,42 @@ export function DashboardScreen() {
           <Text style={styles.rowText}>Database Engine: SQLite + SQLCipher ({sqlCipherVersion ?? 'unknown'})</Text>
           <Text style={styles.rowText}>Schema Version: v{schemaVersion ?? 0} (25 MVP Tables)</Text>
           <Text style={styles.rowText}>
-            Backup Crypto Gate: {getAppContainer().backupCoordinator.getCryptoProviderName()}
+            Backup Crypto Provider: {getAppContainer().backupCoordinator.getCryptoProviderName()}
           </Text>
           <Text style={styles.rowText}>
             Persisted Owners: {summary?.ownerCount ?? 0} · Businesses: {summary?.businessCount ?? 0}
           </Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Native Cryptography Status (Step 7.4)</Text>
+          {cryptoReport ? (
+            <View>
+              <Text style={styles.rowText}>
+                Result: PASS (Vectors={String(cryptoReport.vectorParityPassed)}, RVBAK2={String(cryptoReport.streamingPassed)})
+              </Text>
+              <Text style={styles.rowText}>
+                PBKDF2 600k median: {cryptoReport.pbkdf2MedianMs} ms (runs: {cryptoReport.pbkdf2RunsMs.join(', ')})
+              </Text>
+              <Text style={styles.rowText}>
+                AES-256-GCM: 1MB {cryptoReport.aes1MbMbps} · 10MB {cryptoReport.aes10MbMbps}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.rowText}>
+              {cryptoError ? `Error: ${cryptoError}` : 'QuickCryptoProvider wired; run verification below.'}
+            </Text>
+          )}
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.primaryButton, busy && styles.disabled]}
+            onPress={handleVerifyNativeCrypto}
+            disabled={busy}
+          >
+            <Text style={styles.primaryButtonText}>
+              {busy ? 'Running...' : 'Verify Native Crypto'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {summary && summary.ownerCount === 0 ? (

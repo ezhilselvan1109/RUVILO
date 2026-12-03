@@ -1,4 +1,4 @@
-import { CryptoProviderNotConfiguredError, ValidationError } from '@core/errors/AppError';
+import { ValidationError } from '@core/errors/AppError';
 
 export const APPROVED_KDF_ALGORITHM = 'pbkdf2-sha256' as const;
 export const APPROVED_KDF_ITERATIONS = 600_000 as const;
@@ -59,8 +59,8 @@ export function assertApprovedCryptoParameters(params: {
       `PBKDF2 iterations (${params.iterations}) cannot be lower than approved baseline (${APPROVED_KDF_ITERATIONS}).`
     );
   }
-  if (params.saltLength !== undefined && params.saltLength !== APPROVED_SALT_BYTES) {
-    throw new ValidationError(`Salt length must be ${APPROVED_SALT_BYTES} bytes.`);
+  if (params.saltLength !== undefined && params.saltLength < APPROVED_SALT_BYTES) {
+    throw new ValidationError(`Salt length must be at least ${APPROVED_SALT_BYTES} bytes.`);
   }
   if (params.keyLength !== undefined && params.keyLength !== APPROVED_KEY_BYTES) {
     throw new ValidationError(`AES-256 key length must be ${APPROVED_KEY_BYTES} bytes.`);
@@ -70,40 +70,5 @@ export function assertApprovedCryptoParameters(params: {
   }
   if (params.tagLength !== undefined && params.tagLength !== APPROVED_GCM_TAG_BYTES) {
     throw new ValidationError(`AES-GCM tag length must be ${APPROVED_GCM_TAG_BYTES} bytes.`);
-  }
-}
-
-/**
- * Explicit approval-gate guard until owner approves production installation of
- * `react-native-quick-crypto@1.1.10` + `react-native-nitro-modules@0.37.2`.
- * Refuses to execute or silently degrade to slow pure JavaScript.
- */
-export class PendingApprovalCryptoProvider implements NativeCryptoProvider {
-  readonly providerName = 'PENDING_OWNER_APPROVAL';
-
-  private fail(): never {
-    throw new CryptoProviderNotConfiguredError(
-      'Native crypto provider for backup encryption is awaiting owner dependency approval (react-native-quick-crypto@1.1.10 + react-native-nitro-modules@0.37.2). Pure-JS fallback is disabled by ADR-011.'
-    );
-  }
-
-  async randomBytes(): Promise<Uint8Array> {
-    this.fail();
-  }
-
-  async sha256(): Promise<Uint8Array> {
-    this.fail();
-  }
-
-  async pbkdf2HmacSha256(): Promise<Uint8Array> {
-    this.fail();
-  }
-
-  async aes256GcmEncrypt(): Promise<AesGcmSealedChunk> {
-    this.fail();
-  }
-
-  async aes256GcmDecrypt(): Promise<Uint8Array> {
-    this.fail();
   }
 }

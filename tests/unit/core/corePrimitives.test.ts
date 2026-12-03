@@ -6,9 +6,9 @@ import { SessionGuard } from '@core/session/SessionGuard';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
   APPROVED_KDF_ITERATIONS,
-  PendingApprovalCryptoProvider,
   assertApprovedCryptoParameters,
 } from '@infra/crypto/CryptoService';
+import { QuickCryptoProvider, type QuickCryptoBackend } from '@infra/crypto/QuickCryptoProvider';
 
 describe('Core Domain Primitives, Logging & Crypto Guard', () => {
   afterEach(() => {
@@ -60,9 +60,10 @@ describe('Core Domain Primitives, Logging & Crypto Guard', () => {
     expect(useSessionStore.getState().activeBusinessId).toBeNull();
   });
 
-  test('blocks unapproved pure-JS crypto fallback and enforces KDF parameter floor', async () => {
-    const provider = new PendingApprovalCryptoProvider();
-    await expect(provider.pbkdf2HmacSha256()).rejects.toThrow(CryptoProviderNotConfiguredError);
+  test('fails closed when native QuickCrypto backend is unavailable and enforces KDF parameter floor', () => {
+    expect(() => new QuickCryptoProvider({} as QuickCryptoBackend)).toThrow(
+      CryptoProviderNotConfiguredError
+    );
     expect(() => assertApprovedCryptoParameters({ iterations: 100_000 })).toThrow(ValidationError);
     expect(() =>
       assertApprovedCryptoParameters({ iterations: APPROVED_KDF_ITERATIONS, saltLength: 16, keyLength: 32, ivLength: 12, tagLength: 16 })

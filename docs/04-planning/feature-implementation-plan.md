@@ -1,0 +1,158 @@
+# RUVILO Feature Implementation Plan (`13` MVP Modules — Step 13)
+
+**Document Version:** `1.0.0` (`2026-12-03`)  
+**Phase / Step:** Phase 3 — Step 13 (`COMPLETED` pending Phase 3 Owner Gate)  
+**Target Platform:** Android (`API 26+`), TypeScript Strict, SQLite + SQLCipher (`25` Tables)  
+**Dependencies Already Seeded in `src/`:** Core value objects (`MoneyPaise`, `BusinessDate`, `Logger`, `SessionStore`), SQLCipher DB foundation (`ExpoSQLiteClient`, `KeyManager`, `MigrationRunner`, `TransactionManager`, `0001_initial_mvp_schema.ts`), `OwnerRepository`, `BusinessRepository`, `BackupHistoryRepository`, `QuickCryptoProvider` + `RVBAK2` streaming (`FileChunkedStreamAdapters`), and `RestoreStateStore`.
+
+---
+
+## 1. Phase 4 Execution Sequence
+
+Features build bottom-up along strict dependency edges so **every module delivers passing unit + integration tests before wiring UI**:
+
+```text
+Wave 1 (Foundation UI & Context):
+  [Step 24 UI Component Library] -> [1. Owner & Business] + [13. Security & App Lock]
+Wave 2 (Workforce & Daily Ledger):
+  [3. Employees] -> [4. Attendance (OD-002)] & [5. Salary Config (OD-011)]
+  [8. Income] + [9. Expenses (OD-007)] + [10. Cash Management (OD-014)]
+Wave 3 (Compensation & Financial Closing):
+  [6. Salary Advances (OD-004)] -> [7. Payroll & Installments (OD-002/003/005/006)]
+Wave 4 (Insights & Disaster Recovery):
+  [2. Full Dashboard Metrics] + [11. Business & Consolidated Reports (OD-010)]
+  [12. Google Drive Backup & Restore (PKCE OAuth + appDataFolder + OD-008/013)]
+```
+
+---
+
+## 2. Detailed Feature Module Breakdown
+
+### Feature 1: Owner & Business Management (`src/features/owner/`, `src/features/business/`)
+- **Requirements & Decisions:** `FR-OWNER-001`..`004`, `FR-BUSINESS-001`..`005`, `OD-001`, `OD-010`.
+- **Dependencies:** SQLCipher DB foundation, `SessionStore`, `AppLock` (`OD-009` when PIN enabled).
+- **SQLite Tables:** `owners`, `businesses`, `income_categories`, `expense_categories` (default category seeding on business creation).
+- **Repositories:** Extend `SQLiteOwnerRepository`, `SQLiteBusinessRepository` + `CategoryRepository`.
+- **Use Cases:** `CreateOwnerUseCase`, `UpdateOwnerUseCase`, `SwitchOwnerUseCase`, `CreateBusinessUseCase` (seeds default categories atomically), `UpdateBusinessUseCase`, `ArchiveOrDeleteBusinessUseCase` (`OD-001` count guard).
+- **Screens & Components:** `SCR-01`, `SCR-02`, `SCR-04`, `SCR-05`, `SCR-06`, `SCR-08`; `ContextHeader`, `OwnerSwitcherModal`, `BusinessSwitcherModal`, `AppInput`, `SelectDropdown`, `ConfirmationModal`.
+- **Tests:** Cross-owner isolation query tests, empty vs non-empty `OD-001` delete guard, default category seed transaction test, owner/business switch store reset test.
+- **Acceptance Criteria:** `AC-OWNER-001`..`003`, `AC-BUSINESS-001`..`004`.
+
+### Feature 2: Dashboard (`src/features/dashboard/`)
+- **Requirements & Decisions:** `FR-DASH-001`, `FR-DASH-002`, `NFR-USABILITY-001`, `FIN-REC-001`.
+- **Dependencies:** Features 1, 4, 6, 8, 9, 10 (falls back cleanly to `0` metrics if child modules empty).
+- **SQLite Tables (Read-only queries):** `attendance`, `income_transactions`, `expense_transactions`, `payment_records`, `cash_adjustments`, `salary_advances`.
+- **Repositories:** `DashboardSummaryQueryRepository` (strictly parameterized read aggregates scoped by `(business_id, owner_id)`).
+- **Use Cases:** `GetDashboardSnapshotUseCase` (computes Today's Attendance pill, Month Income/Expense, **Cash Balance**, **Operating Surplus**, **Net Profit**, Total Open Advances, Recent 10 activity items in `< 300 ms`).
+- **Screens & Components:** `SCR-07`; `ContextHeader`, `MetricCard`, `TransactionRow`, `LoadingSkeleton`, `EmptyState`.
+- **Tests:** Unit reconciliation asserting Cash Balance != Net Profit when cash drawer deposits or advance issuances exist; business switch isolation test.
+- **Acceptance Criteria:** `AC-DASH-001`, `NFR-USABILITY-001`.
+
+### Feature 3: Employees (`src/features/employees/`)
+- **Requirements & Decisions:** `FR-EMPLOYEE-001`..`004`, `NFR-SCALABILITY-001`.
+- **Dependencies:** Feature 1.
+- **SQLite Tables:** `employees`.
+- **Repositories:** `SQLiteEmployeeRepository`.
+- **Use Cases:** `CreateEmployeeUseCase`, `UpdateEmployeeUseCase`, `ToggleEmployeeStatusUseCase` (deactivate/reactivate preserving history), `SearchEmployeesUseCase`.
+- **Screens & Components:** `SCR-09`, `SCR-10`; `AppInput`, `DatePickerField`, `ListCard`, `ConfirmationModal`, `EmptyState`.
+- **Tests:** Composite FK isolation across businesses, duplicate `employee_code` rejection within same business (allowed across distinct businesses), deactivation retention test.
+- **Acceptance Criteria:** `AC-EMPLOYEE-001`, `AC-EMPLOYEE-002`.
+
+### Feature 4: Attendance (`src/features/attendance/`)
+- **Requirements & Decisions:** `FR-ATTENDANCE-001`..`004`, `OD-002` Option C, `OD-012`.
+- **Dependencies:** Feature 3, Feature 7 (`payroll_items` finalized check).
+- **SQLite Tables:** `attendance`, `attendance_correction_history`, `leave_records`, `payroll_adjustments`.
+- **Repositories:** `SQLiteAttendanceRepository`, `AttendanceCorrectionRepository`.
+- **Use Cases:** `MarkSingleAttendanceUseCase`, `BulkMarkAttendanceUseCase` (`<= 600 ms` for `200` staff in single `BEGIN IMMEDIATE`), `CorrectAttendanceWithAuditUseCase` (records immutable correction history; if finalized payroll covers date, computes pay delta via `PayrollAdjustmentCalculator` without altering finalized `payroll_items`), `GetMonthlyAttendanceSummaryUseCase`.
+- **Screens & Components:** `SCR-11`; `AttendanceRow`, `DatePickerField`, `AppSwitch`, `ConfirmationModal`, `ToastBanner`.
+- **Tests:** Duplicate `(business_id, employee_id, attendance_date)` uniqueness rejection, `200`-employee bulk mark benchmark, finalized-payroll correction audit + pending `payroll_adjustments` generation test.
+- **Acceptance Criteria:** `AC-ATTENDANCE-001`..`004`.
+
+### Feature 5: Salary Configuration (`src/features/salary/`)
+- **Requirements & Decisions:** `FR-SALARY-001`, `FR-SALARY-002`, `OD-003`, `OD-011`.
+- **Dependencies:** Feature 3.
+- **SQLite Tables:** `salary_structures`, `salary_structure_history`.
+- **Repositories:** `SQLiteSalaryStructureRepository`.
+- **Use Cases:** `UpsertSalaryStructureUseCase` (atomically updates active structure + closes previous `effective_to_date` and inserts next `version_number` into `salary_structure_history`), `GetSalaryRevisionHistoryUseCase`.
+- **Screens & Components:** `SCR-12`; `CurrencyInput`, `SelectDropdown`, `DatePickerField`, `ListCard`.
+- **Tests:** Policy rules for `MONTHLY` (`CALENDAR_DAYS`) vs `FIXED` (`NONE` default), `half_day_ratio_bps` validation, OT rate rules, immutability of prior revisions & finalized payrolls.
+- **Acceptance Criteria:** `AC-SALARY-001`, `AC-SALARY-002`.
+
+### Feature 6: Salary Advance (`src/features/advances/`)
+- **Requirements & Decisions:** `FR-ADVANCE-001`..`004`, `OD-004`, `FIN-REC-001`.
+- **Dependencies:** Feature 3, Feature 10 (`payment_records`).
+- **SQLite Tables:** `salary_advances`, `advance_repayments`, `payment_records`.
+- **Repositories:** `SQLiteSalaryAdvanceRepository`.
+- **Use Cases:** `IssueSalaryAdvanceUseCase` (allows multiple concurrent advances per `OD-004`; posts single `OUTFLOW` in `payment_records`; never inserts an `expense_transactions` P&L row!), `RecordManualAdvanceRepaymentUseCase` (validates `amount <= outstanding`, posts `INFLOW` in `payment_records`), `ReverseAdvanceUseCase`.
+- **Screens & Components:** `SCR-13`; `MetricCard`, `CurrencyInput`, `ListCard`, `TransactionRow`, `ConfirmationModal`.
+- **Tests:** Concurrent open advances balance sum invariant, over-repayment rejection, P&L non-pollution verification (`payment_records` updated while `expense_transactions` untouched).
+- **Acceptance Criteria:** `AC-ADVANCE-001`..`004`.
+
+### Feature 7: Payroll & Installment Payments (`src/features/payroll/`)
+- **Requirements & Decisions:** `FR-PAYROLL-001`..`004`, `OD-002`, `OD-003`, `OD-005`, `OD-006`, `OD-011`, `OD-012`, `ARCH-FIX-001` §B–D.
+- **Dependencies:** Features 3, 4, 5, 6, 9, 10.
+- **SQLite Tables:** `payroll_periods`, `payroll_items`, `payroll_adjustments`, `salary_payments`, `advance_repayments`, `expense_transactions`, `payment_records`.
+- **Repositories:** `SQLitePayrollRepository`.
+- **Use Cases:** `GeneratePayrollPeriodUseCase` (manual per `OD-006`, domain `PayrollCalculator` computes `Monthly`/`Daily`/`Hourly`/`Fixed`, proration, OT, half-day `bps`, unpaid leaves, pending `OD-002` adjustments), `FinalizePayrollPeriodUseCase` (snapshots all values + stamps `FINALIZED` activating DB trigger + applies selected advance deductions atomically with partial unique index guard), `PaySalaryInstallmentUseCase` (`OD-005` single or partial payout inside one `BEGIN IMMEDIATE`: inserts `salary_payments`, 1:1 `expense_transactions` under `'SALARY_PAYMENTS'`, and `payment_records` `OUTFLOW`), `BuildSalarySlipUseCase`.
+- **Screens & Components:** `SCR-14`, `SCR-15`, `SCR-16`; `MetricCard`, `ListCard`, `CurrencyInput`, `ConfirmationModal`, `AppButton`.
+- **Tests:** `100`-employee payroll calc benchmark (`<= 1.5s`), DB immutability trigger tamper rejection, duplicate advance deduction rejection, partial installment over-pay guard & 1:1 expense/cash double-counting prevention test.
+- **Acceptance Criteria:** `AC-PAYROLL-001`..`004`.
+
+### Feature 8: Income Management (`src/features/income/`)
+- **Requirements & Decisions:** `FR-INCOME-001`..`003`, `OD-007`.
+- **Dependencies:** Feature 1, Feature 9/10 (`closed_periods`, `payment_records`, `attachments`).
+- **SQLite Tables:** `income_categories`, `income_transactions`, `payment_records`, `attachments`.
+- **Repositories:** `SQLiteIncomeRepository`.
+- **Use Cases:** `CreateIncomeUseCase` (checks `closed_periods`, writes transaction + `INFLOW` `payment_records` + attachment metadata atomically), `UpdateOrDeleteIncomeUseCase`, `ReverseIncomeUseCase` (for closed-month/audit corrections).
+- **Screens & Components:** `SCR-18`, `SCR-19`; `CurrencyInput`, `SelectDropdown`, `DatePickerField`, `TransactionRow`, `BottomSheetModal`.
+- **Tests:** Closed period write-block test, attachment SHA-256 cleanup/orphan prevention, atomic reversal rollback test.
+- **Acceptance Criteria:** `AC-INCOME-001`..`003`.
+
+### Feature 9: Expense Management (`src/features/expenses/`)
+- **Requirements & Decisions:** `FR-EXPENSE-001`..`003`, `OD-007`, `ARCH-FIX-001` §D.
+- **Dependencies:** Feature 1, Feature 7 (protecting salary-linked rows), Feature 10.
+- **SQLite Tables:** `expense_categories`, `expense_transactions`, `payment_records`, `attachments`.
+- **Repositories:** `SQLiteExpenseRepository`.
+- **Use Cases:** `CreateExpenseUseCase`, `UpdateOrDeleteExpenseUseCase` (blocks manual edit/delete when `salary_payment_id IS NOT NULL` or month is `CLOSED`), `ReverseExpenseUseCase`, `CloseMonthUseCase` & `ReopenMonthWithAuditUseCase` (`OD-007`).
+- **Screens & Components:** `SCR-18`, `SCR-19`, `SCR-21`; `CurrencyInput`, `SelectDropdown`, `TransactionRow`, `ConfirmationModal`.
+- **Tests:** Closed month edit guard & reopen audit log test, salary-linked expense direct-mutation lock test, receipt attachment verification.
+- **Acceptance Criteria:** `AC-EXPENSE-001`..`003`.
+
+### Feature 10: Cash Management (`src/features/cash/`)
+- **Requirements & Decisions:** `FR-CASH-001`, `FR-CASH-002`, `OD-014`, `FIN-REC-001`.
+- **Dependencies:** Features 6, 7, 8, 9.
+- **SQLite Tables:** `payment_records`, `cash_adjustments`.
+- **Repositories:** `SQLiteCashRepository`.
+- **Use Cases:** `RecordCashAdjustmentUseCase` (`OPENING_BALANCE`, `OWNER_DEPOSIT`, `OWNER_WITHDRAWAL`, `DRAWER_CORRECTION` strictly `CASH`), `GetCashAndChannelSummaryUseCase` (computes Physical Cash Balance vs UPI/Bank/Card inflows/outflows vs Operating Surplus vs Net Profit).
+- **Screens & Components:** `SCR-17`, `SCR-20`; `MetricCard`, `CurrencyInput`, `SelectDropdown`, `TransactionRow`.
+- **Tests:** Non-CASH rejection check on `cash_adjustments`, exact financial equation reconciliation test (`Cash Balance` vs `Operating Surplus` vs `Net Profit`).
+- **Acceptance Criteria:** `AC-CASH-001`, `AC-CASH-002`.
+
+### Feature 11: Reports & Exports (`src/features/reports/`)
+- **Requirements & Decisions:** `FR-REPORT-001`..`004`, `OD-001`, `OD-007`, `OD-010`, `NFR-PERF-002`.
+- **Dependencies:** Features 1–10.
+- **SQLite Tables (Read-Only):** All business financial & workforce tables + `businesses` + `owners`.
+- **Repositories:** `ReportQueryRepository`, `ConsolidatedReportRepository`.
+- **Use Cases:** `GenerateBusinessReportUseCase` (Income, Expense, Cash Flow, Attendance, Salary, Advances, Employees — verifying viewing NEVER creates a `closed_periods` row per `OD-007`), `GenerateConsolidatedOwnerReportUseCase` (strictly `active_owner_id`, includes `ARCHIVED` businesses, segregates currency buckets strictly per `OD-010`), `ExportReportPdfCsvUseCase` (offline Android share sheet).
+- **Screens & Components:** `SCR-22`, `SCR-23`; `ReportChartCard`, `MetricCard`, `DatePickerField`, `AppButton`.
+- **Tests:** `100,000`-row / `5`-year performance target verification, zero cross-owner leakage, zero cross-currency summation, CSV escaping & PDF generation tests.
+- **Acceptance Criteria:** `AC-REPORT-001`..`003`.
+
+### Feature 12: Google Drive Backup & Restore (`src/features/backup/`, `src/features/restore/`, `src/infrastructure/`)
+- **Requirements & Decisions:** `FR-BACKUP-001`..`004`, `FR-RESTORE-001`..`003`, `OD-008`, `OD-013`, `ADR-010`, `ADR-011`, `ADR-012`.
+- **Dependencies:** `QuickCryptoProvider` (`Step 7.4` verified), `ChunkedArchiveFormat` (`RVBAK2`), `FileChunkedStreamAdapters`, `RestoreStateStore`, `MigrationRunner`.
+- **SQLite Tables:** `backup_history`, `application_settings`, plus snapshot of all 25 tables + `attachments/`.
+- **Repositories & Infrastructure:** `BackupHistoryRepository`, `GoogleOAuthPkceClient` (`expo-auth-session` / PKCE using `drive.appdata` only, tokens in `expo-secure-store`), `GoogleDriveAppDataClient` (resumable upload, `files.list`, media download), `AndroidWorkManagerScheduler`, `ZipArchiveService`.
+- **Use Cases:** `ConfigureRecoveryCredentialsUseCase`, `RunManualBackupUseCase` (`VACUUM INTO` snapshot -> bundle ZIP -> `manifest.json` SHA-256 -> `RVBAK2` dual-slot AES-256-GCM stream -> resumable Drive upload -> log `backup_history`), `ExecuteDriveRestoreUseCase` (download -> decrypt with Passphrase or Recovery Key -> verify GCM tag & SHA-256 -> warn if older (`OD-008`) -> create & verify safety copy -> write `restore_state.json` -> swap -> `MigrationRunner` + `PRAGMA foreign_key_check` -> clear marker).
+- **Screens & Components:** `SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`; `ConfirmationModal`, `ToastBanner`, `AppInput`, `AppSwitch`.
+- **Tests:** Full encrypted ZIP+`RVBAK2` round-trip, wrong credential/tamper preservation test, offline & revoked OAuth graceful failure, interrupted swap crash-recovery restart test (`Step 7.7` physical Device A -> B queued in deferred QA milestone).
+- **Acceptance Criteria:** `AC-BACKUP-001`..`003`, `AC-RESTORE-001`..`003`.
+
+### Feature 13: Security & Settings (`src/features/settings/`, `src/core/`)
+- **Requirements & Decisions:** `FR-SETTINGS-001`, `FR-SETTINGS-002`, `OD-009`, `OD-010`, `SEC-001`–`005`.
+- **Dependencies:** `KeyManager`, `SessionStore`, `expo-local-authentication`.
+- **SQLite / Secure Store:** `application_settings`, `income_categories`, `expense_categories`; `SecureStore` (`ruvilo.app_pin.hash`, lockout counters).
+- **Use Cases:** `ConfigureAppLockUseCase` (salted PBKDF2-HMAC-SHA256 PIN verification & exponential lockout), `VerifyUnlockUseCase` (PIN + Biometric fallback), `UpdatePreferencesUseCase`, `ManageCustomCategoriesUseCase`, `ResetLocalApplicationDataUseCase`.
+- **Screens & Components:** `SCR-03`, `SCR-27`; `AppSwitch`, `ConfirmationModal`, `AppInput`.
+- **Tests:** PIN hashing + backoff lockout verification, biometric fallback, `Logger` secret-redaction check, full reset cleanup verification.
+- **Acceptance Criteria:** `AC-SETTINGS-001`, `AC-SETTINGS-002`.
