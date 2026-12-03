@@ -77,7 +77,7 @@ Implemented offline-first **Feature 4 — Attendance Management** strictly scope
   - Wired `attendanceRepo` and `attendanceUseCases` into [container.ts](file:///d:/learning/RUVILO/src/app/container.ts).
   - Registered `AttendanceBoard` and `AttendanceHistory` in [types.ts](file:///d:/learning/RUVILO/src/navigation/types.ts) & [RootNavigator.tsx](file:///d:/learning/RUVILO/src/navigation/RootNavigator.tsx).
   - Connected `Daily Attendance` & `Attendance History` buttons from [WorkspaceShellScreen.tsx](file:///d:/learning/RUVILO/src/navigation/WorkspaceShellScreen.tsx) -> [EmployeeDirectoryScreen.tsx](file:///d:/learning/RUVILO/src/features/employees/screens/EmployeeDirectoryScreen.tsx) (`SCR-09`) and `View Attendance Log & Monthly Summary` from [EmployeeProfileScreen.tsx](file:///d:/learning/RUVILO/src/features/employees/screens/EmployeeProfileScreen.tsx) (`SCR-10`).
-  - Added Android `Keyboard` height listener padding in [BottomSheetModal.tsx](file:///d:/learning/RUVILO/src/shared/components/BottomSheetModal.tsx).
+  - Added Activity-root `BottomSheetPortalProvider` & baseline-shrink keyboard overlap handling in [BottomSheetModal.tsx](file:///d:/learning/RUVILO/src/shared/components/BottomSheetModal.tsx) wired through [RootNavigator.tsx](file:///d:/learning/RUVILO/src/navigation/RootNavigator.tsx) (`disabled={isLocked}` so App Lock remains strictly topmost).
 
 ---
 
@@ -94,39 +94,38 @@ Executed cleanly after the final code edit (`npm run typecheck`, `npm run lint`,
 
 - **`npm run typecheck`:** `PASS` (`EXIT 0`)
 - **`npm run lint`:** `PASS` (`EXIT 0`)
-- **`npm test`:** `PASS` — **`12/12` suites, `52/52` tests PASS** (zero skipped or relaxed assertions):
+- **`npm test`:** `PASS` — **`12/12` suites, `54/54` tests PASS** (zero skipped or relaxed assertions):
   - [attendancePolicy.test.ts](file:///d:/learning/RUVILO/tests/unit/features/attendancePolicy.test.ts): status validation, `OD-012` Paid/Unpaid `Leave` & `Holiday` paid default, date/inactive/joining/exit checks, `0..1440` overtime bounds, finalized reason validation, `OD-002` `MONTHLY` (`CALENDAR_DAYS`) & `FIXED` (`NONE`) delta math, `AC-ATTENDANCE-004` monthly summary with unmarked days.
-  - [attendanceManagement.test.ts](file:///d:/learning/RUVILO/tests/integration/features/attendanceManagement.test.ts): all 5 statuses & `leave_records` sync/cleanup (`AC-ATTENDANCE-001`), duplicate prevention (`AC-ATTENDANCE-002`), `200`-employee single-transaction bulk save (`NFR-PERF-001`) + full transaction rollback on invalid batch entry, `OD-002` immutable finalized `payroll_items` + `attendance_correction_history` + `'PENDING'` `payroll_adjustments`, inactive-staff history retention (`AC-EMPLOYEE-002`), cross-owner/cross-business isolation, and archived-business read-only guard (`OD-001`).
+  - [attendanceManagement.test.ts](file:///d:/learning/RUVILO/tests/integration/features/attendanceManagement.test.ts): all 5 statuses & `leave_records` sync/cleanup (`AC-ATTENDANCE-001`), duplicate prevention (`AC-ATTENDANCE-002`), `200`-employee single-transaction bulk save (`NFR-PERF-001`) + full transaction rollback on invalid batch entry, `OD-002` immutable finalized `payroll_items` + `attendance_correction_history` + `'PENDING'` `payroll_adjustments` covering all `10` finalized-payroll correction scenarios (`PRESENT <-> ABSENT`, `PRESENT <-> HALF_DAY`, Paid `<->` Unpaid `LEAVE`, `HOLIDAY <-> PRESENT`, overtime increase/decrease, existing pending adjustments & cumulative repeated corrections, plus `DAILY` & `HOURLY` `MULTIPLIER` integer half-up formulas), inactive-staff history retention (`AC-EMPLOYEE-002`), cross-owner/cross-business isolation, and archived-business read-only guard (`OD-001`).
 
 ---
 
 ## 10. Android Build Evidence
 
-- **Clean Prebuild + Release APK (`npx expo prebuild --platform android --clean --no-install` & `gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a`):** `PASS` (`GRADLE_EXIT=0`, `RELEASE_APK_BYTES=45,060,729` B)
-- **Updated Incremental Release APK (after `BottomSheetModal.tsx` edit):** `PASS` (`GRADLE_EXIT=0`, `BUILD_SEC=146.61`, `RELEASE_APK_BYTES=45,061,065` B)
+- **Clean Prebuild + Release APK (`npx expo prebuild --platform android --clean --no-install` & `gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a`):** `PASS` (`GRADLE_EXIT=0`, initial `45,060,729` B)
+- **Updated Release APK (clean prebuild + `BottomSheetPortalProvider` & keyboard overlap fix):** `PASS` (`GRADLE_EXIT=0`, `RELEASE_APK_BYTES=45,064,209` B)
 
 ---
 
 ## 11. Physical-Device Verification (`OPPO A16 CPH2269`, Android `12` / API `31`)
 
-- Installed updated Release APK (`45,061,065` B) on `CPH2269`; cold launch `TotalTime: 1385 ms` (initial install) / `1701 ms` (reinstall); `logcat` verified `SQLCipher active: 4.7.0 community`, `Schema up-to-date at v1.`, `Crypto provider ready: REACT_NATIVE_QUICK_CRYPTO_NITRO`.
-- Visually verified interactive flows, Daylight Light & Dark Ledger themes, and Android back navigation across captured screenshots (`docs/03-ui-ux/device-verification/`):
+- Installed updated Release APK (`45,064,209` B) on `CPH2269` (`adb devices`: `LRDYR8SKTW6HFE4D`).
+- Visually verified keyboard-safe `BottomSheetModal` handling with both numeric keypad (`Overtime Minutes` `60`) and standard QWERTY keyboard (`Attendance Notes` `"Extra shift"`), tapping `Save Overtime & Notes` directly while the keyboard remained active (`OT: 45m` persisted alongside Selvan `OT: 60m` = `OT 105m` total), Android hardware Back dismissal on `Classify Leave (OD-012)`, `BusinessSwitcherModal` portal rendering, `EmployeeProfileScreen` Feature 3 regression check (`0` raw backticks), and Daylight Light & Dark Ledger themes across captured screenshots (`docs/03-ui-ux/device-verification/`):
   - `f4_team_shortcuts.png` — `SCR-09` Team Directory with `Daily Attendance` & `Attendance History` actions
   - `f4_attendance_board.png` — `SCR-11` Daily Attendance Board (`Marked 0 / 1 · Unmarked 1`, `P/A/H/L/Hol`, `OT: 0m`)
   - `f4_leave_classification.png` — `Classify Leave (OD-012)` explicit Paid vs Unpaid Leave sheet
-  - `f4_attendance_marked.png` — Live marked state (`P` selected, `Marked 1 / 1`, audit edit counter)
-  - `f4_overtime_keyboard.png` — `Overtime & Notes` bottom sheet with Android numeric IME open
-  - `f4_attendance_history.png` — Attendance History Monthly Summary (`Marked Days: 1`, `Unmarked Days: 30`) & entry list
-  - `f4_attendance_audit.png` — `Attendance & Audit Details` sheet displaying complete multi-transition `attendance_correction_history` diffs (`8` edits)
-  - `f4_attendance_dark.png` — Dark Ledger theme Daily Attendance Board
+  - `f4_attendance_marked.png` — Live marked state (`P` selected, `Marked 2 / 2 · Unmarked 0`, `OT 105m`, `OT: 45m` & `OT: 60m`)
+  - `f4_overtime_keyboard.png` — `Overtime & Notes` bottom sheet with Android numeric IME open showing `Overtime Minutes`, `Attendance Notes`, and `Save Overtime & Notes` CTA cleanly visible above keyboard
+  - `f4_attendance_history.png` — Attendance History Monthly Summary (`Overtime: 1h 45m`, `Marked Days: 2`, `Corrections: 13`) & entry list
+  - `f4_attendance_audit.png` — `Attendance & Audit Details` sheet displaying complete multi-transition `attendance_correction_history` diffs
+  - `f4_attendance_dark.png` — Dark Ledger theme Daily Attendance Board (`OT 105m`)
 
 ---
 
 ## 12. Known Limitations and Remaining QA
 
-1. **Android IME / `BottomSheetModal` Keyboard Overlap (`f4_overtime_keyboard.png`):** On OPPO A16 Android 12 inside `<Modal statusBarTranslucent>`, when Gboard numeric keyboard is open on `Overtime & Notes`, the lower portion of the sheet (`Overtime Minutes` field / Save button) sits beneath the upper keyboard toolbar (`keyboardDidShow` offset inside Android transparent `Modal` dialog). Workaround: dismiss keyboard via IME checkmark (`✓`) before tapping Save; proper `adjustResize` / non-translucent dialog or keyboard-aware modal refinement is queued for UI polish / Phase 6 QA.
-2. **200-Employee On-Device Scroll Benchmark (`NFR-PERF-001` / `NFR-SCALABILITY-001`):** `200`-employee bulk write speed was verified in Node SQLite integration tests (`< 2.5s`), while on-device 200-employee `FlatList` scrolling & bulk UI timing on OPPO A16 hardware remains queued for Phase 6 performance QA.
-3. **Preserved Open QA Items:** `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` and `STEP-7.7` two-device restore (`DEFERRED`).
+1. **200-Employee On-Device Scroll Benchmark (`NFR-PERF-001` / `NFR-SCALABILITY-001`):** `200`-employee bulk write speed was verified in Node SQLite integration tests (`< 2.5s`), while on-device 200-employee `FlatList` scrolling & bulk UI timing on OPPO A16 hardware remains queued for Phase 6 performance QA.
+2. **Preserved Open QA Items:** `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` and `STEP-7.7` two-device restore (`DEFERRED`).
 
 ---
 

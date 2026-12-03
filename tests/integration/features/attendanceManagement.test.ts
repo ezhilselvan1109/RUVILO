@@ -322,6 +322,319 @@ describe('Feature 4 — Attendance Management Integration (SQLite, OD-002, OD-01
     }
   });
 
+  test('covers all 10 finalized-payroll attendance correction scenarios using frozen snapshots without mutating finalized payroll items (OD-002, OD-011, OD-012)', async () => {
+    const { conn, ownerUseCases, businessUseCases, employeeUseCases, attendanceUseCases } =
+      await setupHarness();
+    try {
+      await ownerUseCases.createOwner({ displayName: 'Owner Payroll Matrix' });
+      const biz = await businessUseCases.createBusiness({
+        name: 'Apex Precision Works',
+        businessType: 'Service Business',
+      });
+      const emp = await employeeUseCases.createEmployee({
+        fullName: 'Deepak Nair',
+        employeeCode: 'APX-01',
+        joiningDate: '2025-12-01',
+      });
+
+      const ts = '2026-02-01T10:00:00.000Z';
+      const mark = (
+        attendanceDate: string,
+        status: 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'LEAVE' | 'HOLIDAY',
+        options?: { isPaid?: boolean; overtimeMinutes?: number }
+      ) =>
+        attendanceUseCases.markSingleAttendance({
+          employeeId: emp.id,
+          attendanceDate,
+          status,
+          isPaid: options?.isPaid,
+          overtimeMinutes: options?.overtimeMinutes,
+        });
+
+      // Seed initial attendance before payroll finalization across Scenarios 1-10.
+      await mark('2026-01-05', 'PRESENT'); // #1 PRESENT -> ABSENT
+      await mark('2026-01-06', 'ABSENT'); // #2 ABSENT -> PRESENT
+      await mark('2026-01-07', 'PRESENT'); // #3 PRESENT -> HALF_DAY
+      await mark('2026-01-08', 'HALF_DAY'); // #4 HALF_DAY -> PRESENT
+      await mark('2026-01-09', 'LEAVE', { isPaid: true }); // #5 Paid LEAVE -> Unpaid LEAVE
+      await mark('2026-01-10', 'LEAVE', { isPaid: false }); // #6 Unpaid LEAVE -> Paid LEAVE
+      await mark('2026-01-11', 'HOLIDAY', { isPaid: true }); // #7a Paid HOLIDAY -> PRESENT
+      await mark('2026-01-12', 'HOLIDAY', { isPaid: false }); // #7b Unpaid HOLIDAY -> PRESENT
+      await mark('2026-01-13', 'PRESENT'); // #8a PRESENT -> Paid HOLIDAY
+      await mark('2026-01-14', 'PRESENT'); // #8b PRESENT -> Unpaid HOLIDAY
+      await mark('2026-01-15', 'PRESENT', { overtimeMinutes: 30 }); // #9 OT +45m then -60m
+      await mark('2026-01-16', 'PRESENT'); // #10 Repeated corrections: PRESENT -> HALF_DAY -> ABSENT
+
+      // Insert finalized January 2026 payroll period & frozen snapshot:
+      // Monthly = 3,100,000 paise over 31 days => 100,000 paise/day; Half-day = 50,000 paise (5000 bps);
+      // Fixed hourly OT = 12,000 paise/hr => 200 paise/min (exact integer math).
+      await conn.runAsync(
+        `INSERT INTO payroll_periods (
+          id, business_id, owner_id, period_label, period_start_date, period_end_date,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES (?, ?, ?, ?, ?, ?, 'FINALIZED', ?, ?, ?);`,
+        [
+          'pp-jan26-matrix',
+          biz.id,
+          useSessionStore.getState().activeOwnerId!,
+          'January 2026',
+          '2026-01-01',
+          '2026-01-31',
+          ts,
+          ts,
+          ts,
+        ]
+      );
+
+      await conn.runAsync(
+        `INSERT INTO payroll_items (
+          id, business_id, payroll_period_id, employee_id, employee_name_snapshot, employee_code_snapshot,
+          salary_type_snapshot, base_amount_snapshot_paise, allowances_snapshot_paise, standard_deductions_snapshot_paise,
+          half_day_ratio_bps_snapshot, overtime_rate_type_snapshot, overtime_rate_value_snapshot, proration_basis_snapshot,
+          present_days, absent_days, half_days, paid_leave_days, unpaid_leave_days, holiday_days, overtime_minutes,
+          basic_earned_paise, overtime_pay_paise, gross_pay_paise, unpaid_deduction_paise, standard_deduction_paise,
+          controlled_adjustment_paise, manual_adjustment_paise, advance_deduction_paise, net_payable_paise, paid_paise,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES (?, ?, ?, ?, ?, ?, 'MONTHLY', 3100000, 0, 0, 5000, 'FIXED_HOURLY', 12000, 'CALENDAR_DAYS',
+          6, 1, 1, 1, 1, 2, 30, 3100000, 6000, 3106000, 200000, 0, 0, 0, 0, 2906000, 0, 'FINALIZED', ?, ?, ?);`,
+        ['pi-jan26-matrix', biz.id, 'pp-jan26-matrix', emp.id, 'Deepak Nair', 'APX-01', ts, ts, ts]
+      );
+
+      // Seed a pre-existing PENDING adjustment (#10 prerequisite) so we verify it stays preserved and untouched.
+      await conn.runAsync(
+        `INSERT INTO attendance_correction_history (
+          id, business_id, attendance_id, employee_id, attendance_date,
+          previous_status, new_status, previous_is_paid, new_is_paid,
+          previous_overtime_minutes, new_overtime_minutes, reason,
+          covered_by_finalized_payroll_item_id, corrected_at_utc
+        ) SELECT ?, ?, id, ?, '2026-01-05', 'ABSENT', 'PRESENT', 0, 1, 0, 0, ?, 'pi-jan26-matrix', ?
+          FROM attendance WHERE business_id = ? AND employee_id = ? AND attendance_date = '2026-01-05';`,
+        ['ach-preexisting', biz.id, emp.id, 'Prior approved pending delta', ts, biz.id, emp.id]
+      );
+      await conn.runAsync(
+        `INSERT INTO payroll_adjustments (
+          id, business_id, employee_id, source_payroll_item_id, attendance_correction_id,
+          target_payroll_item_id, adjustment_amount_paise, reason, status, created_at_utc, updated_at_utc
+        ) VALUES (?, ?, ?, 'pi-jan26-matrix', 'ach-preexisting', NULL, 25000, ?, 'PENDING', ?, ?);`,
+        ['pa-preexisting', biz.id, emp.id, 'Prior approved pending delta', ts, ts]
+      );
+
+      const snapshotBefore = await conn.getFirstAsync<Record<string, unknown>>(
+        `SELECT * FROM payroll_items WHERE id = 'pi-jan26-matrix';`
+      );
+
+      const correct = (
+        attendanceDate: string,
+        status: 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'LEAVE' | 'HOLIDAY',
+        reason: string,
+        options?: { isPaid?: boolean; overtimeMinutes?: number }
+      ) =>
+        attendanceUseCases.correctAttendanceWithAudit({
+          employeeId: emp.id,
+          attendanceDate,
+          status,
+          isPaid: options?.isPaid,
+          overtimeMinutes: options?.overtimeMinutes,
+          reason,
+        });
+
+      // 1. PRESENT -> ABSENT (-100,000 paise)
+      const c1 = await correct('2026-01-05', 'ABSENT', 'Case 1: PRESENT to ABSENT');
+      expect(c1.adjustmentPaise).toBe(-100000);
+
+      // 2. ABSENT -> PRESENT (+100,000 paise)
+      const c2 = await correct('2026-01-06', 'PRESENT', 'Case 2: ABSENT to PRESENT');
+      expect(c2.adjustmentPaise).toBe(100000);
+
+      // 3. PRESENT -> HALF_DAY (-50,000 paise)
+      const c3 = await correct('2026-01-07', 'HALF_DAY', 'Case 3: PRESENT to HALF_DAY');
+      expect(c3.adjustmentPaise).toBe(-50000);
+
+      // 4. HALF_DAY -> PRESENT (+50,000 paise)
+      const c4 = await correct('2026-01-08', 'PRESENT', 'Case 4: HALF_DAY to PRESENT');
+      expect(c4.adjustmentPaise).toBe(50000);
+
+      // 5. Paid LEAVE -> Unpaid LEAVE (-100,000 paise)
+      const c5 = await correct('2026-01-09', 'LEAVE', 'Case 5: Paid LEAVE to Unpaid LEAVE', {
+        isPaid: false,
+      });
+      expect(c5.adjustmentPaise).toBe(-100000);
+
+      // 6. Unpaid LEAVE -> Paid LEAVE (+100,000 paise)
+      const c6 = await correct('2026-01-10', 'LEAVE', 'Case 6: Unpaid LEAVE to Paid LEAVE', {
+        isPaid: true,
+      });
+      expect(c6.adjustmentPaise).toBe(100000);
+
+      // 7. HOLIDAY -> PRESENT (paid holiday -> 0 paise; unpaid holiday -> +100,000 paise)
+      const c7Paid = await correct('2026-01-11', 'PRESENT', 'Case 7a: Paid HOLIDAY to PRESENT');
+      expect(c7Paid.adjustmentPaise).toBe(0);
+      const c7Unpaid = await correct('2026-01-12', 'PRESENT', 'Case 7b: Unpaid HOLIDAY to PRESENT');
+      expect(c7Unpaid.adjustmentPaise).toBe(100000);
+
+      // 8. PRESENT -> HOLIDAY (paid holiday -> 0 paise; unpaid holiday -> -100,000 paise)
+      const c8Paid = await correct('2026-01-13', 'HOLIDAY', 'Case 8a: PRESENT to Paid HOLIDAY', {
+        isPaid: true,
+      });
+      expect(c8Paid.adjustmentPaise).toBe(0);
+      const c8Unpaid = await correct('2026-01-14', 'HOLIDAY', 'Case 8b: PRESENT to Unpaid HOLIDAY', {
+        isPaid: false,
+      });
+      expect(c8Unpaid.adjustmentPaise).toBe(-100000);
+
+      // 9. Overtime increase (30m -> 75m = +9,000 paise) and decrease (75m -> 15m = -12,000 paise)
+      const c9Up = await correct('2026-01-15', 'PRESENT', 'Case 9a: Overtime increase', {
+        overtimeMinutes: 75,
+      });
+      expect(c9Up.adjustmentPaise).toBe(9000);
+      const c9Down = await correct('2026-01-15', 'PRESENT', 'Case 9b: Overtime decrease', {
+        overtimeMinutes: 15,
+      });
+      expect(c9Down.adjustmentPaise).toBe(-12000);
+
+      // 10. Repeated corrections on same finalized day preserve prior PENDING adjustments cumulatively.
+      const c10Step1 = await correct('2026-01-16', 'HALF_DAY', 'Case 10a: PRESENT to HALF_DAY');
+      expect(c10Step1.adjustmentPaise).toBe(-50000);
+      const c10Step2 = await correct('2026-01-16', 'ABSENT', 'Case 10b: HALF_DAY to ABSENT');
+      expect(c10Step2.adjustmentPaise).toBe(-50000);
+
+      // Verify finalized payroll item snapshot remained 100% immutable across all 14 corrections.
+      const snapshotAfter = await conn.getFirstAsync<Record<string, unknown>>(
+        `SELECT * FROM payroll_items WHERE id = 'pi-jan26-matrix';`
+      );
+      expect(snapshotAfter).toEqual(snapshotBefore);
+
+      // Verify pre-existing pending adjustment + all 14 new PENDING adjustments exist with integer paise only.
+      const allPending = await attendanceUseCases.listPendingPayrollAdjustments(emp.id);
+      expect(allPending).toHaveLength(15);
+      for (const adj of allPending) {
+        expect(adj.status).toBe('PENDING');
+        expect(Number.isInteger(adj.adjustmentAmountPaise)).toBe(true);
+      }
+      const preexisting = allPending.find((a) => a.id === 'pa-preexisting');
+      expect(preexisting?.adjustmentAmountPaise).toBe(25000);
+
+      // Net pending delta across pre-existing (+25,000) + all 14 corrections (-103,000) = -78,000 paise.
+      const totalPendingPaise = allPending.reduce((sum, a) => sum + a.adjustmentAmountPaise, 0);
+      expect(totalPendingPaise).toBe(-78000);
+
+      // Repeated-correction day has 2 distinct audit entries chained cleanly in correction history.
+      const jan16History = await conn.getAllAsync<{
+        previous_status: string;
+        new_status: string;
+      }>(
+        `SELECT previous_status, new_status FROM attendance_correction_history
+         WHERE business_id = ? AND employee_id = ? AND attendance_date = '2026-01-16'
+         ORDER BY rowid ASC;`,
+        [biz.id, emp.id]
+      );
+      expect(jan16History).toEqual([
+        { previous_status: 'PRESENT', new_status: 'HALF_DAY' },
+        { previous_status: 'HALF_DAY', new_status: 'ABSENT' },
+      ]);
+    } finally {
+      await conn.closeAsync();
+    }
+  });
+
+  test('enforces integer half-up rounding and DAILY / HOURLY-MULTIPLIER finalized snapshot formulas cleanly', async () => {
+    const { conn, ownerUseCases, businessUseCases, employeeUseCases, attendanceUseCases } =
+      await setupHarness();
+    try {
+      await ownerUseCases.createOwner({ displayName: 'Owner Snapshots' });
+      const biz = await businessUseCases.createBusiness({
+        name: 'Workshop Delta',
+        businessType: 'Service Business',
+      });
+      const empDaily = await employeeUseCases.createEmployee({
+        fullName: 'Suresh Daily',
+        employeeCode: 'D-01',
+        joiningDate: '2026-01-01',
+      });
+      const empHourly = await employeeUseCases.createEmployee({
+        fullName: 'Meena Hourly',
+        employeeCode: 'H-01',
+        joiningDate: '2026-01-01',
+      });
+
+      await attendanceUseCases.markSingleAttendance({
+        employeeId: empDaily.id,
+        attendanceDate: '2026-02-10',
+        status: 'PRESENT',
+      });
+      await attendanceUseCases.markSingleAttendance({
+        employeeId: empHourly.id,
+        attendanceDate: '2026-02-10',
+        status: 'PRESENT',
+        overtimeMinutes: 60,
+      });
+
+      const ts = '2026-03-01T09:00:00.000Z';
+      await conn.runAsync(
+        `INSERT INTO payroll_periods (
+          id, business_id, owner_id, period_label, period_start_date, period_end_date,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pp-feb26-snap', ?, ?, 'February 2026', '2026-02-01', '2026-02-28', 'PARTIALLY_PAID', ?, ?, ?);`,
+        [biz.id, useSessionStore.getState().activeOwnerId!, ts, ts, ts]
+      );
+
+      // DAILY salary = 125,000 paise/day, 3333 bps half-day, FIXED_HOURLY OT = 15,000 paise/hr.
+      await conn.runAsync(
+        `INSERT INTO payroll_items (
+          id, business_id, payroll_period_id, employee_id, employee_name_snapshot, employee_code_snapshot,
+          salary_type_snapshot, base_amount_snapshot_paise, allowances_snapshot_paise, standard_deductions_snapshot_paise,
+          half_day_ratio_bps_snapshot, overtime_rate_type_snapshot, overtime_rate_value_snapshot, proration_basis_snapshot,
+          present_days, absent_days, half_days, paid_leave_days, unpaid_leave_days, holiday_days, overtime_minutes,
+          basic_earned_paise, overtime_pay_paise, gross_pay_paise, unpaid_deduction_paise, standard_deduction_paise,
+          controlled_adjustment_paise, manual_adjustment_paise, advance_deduction_paise, net_payable_paise, paid_paise,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pi-feb26-daily', ?, 'pp-feb26-snap', ?, 'Suresh Daily', 'D-01', 'DAILY', 125000, 0, 0,
+          3333, 'FIXED_HOURLY', 15000, 'CALENDAR_DAYS',
+          1, 0, 0, 0, 0, 0, 0, 125000, 0, 125000, 0, 0, 0, 0, 0, 125000, 50000, 'PARTIALLY_PAID', ?, ?, ?);`,
+        [biz.id, empDaily.id, ts, ts, ts]
+      );
+
+      // HOURLY salary = 20,000 paise/hr with 1.5x (15,000 bps) OT multiplier.
+      await conn.runAsync(
+        `INSERT INTO payroll_items (
+          id, business_id, payroll_period_id, employee_id, employee_name_snapshot, employee_code_snapshot,
+          salary_type_snapshot, base_amount_snapshot_paise, allowances_snapshot_paise, standard_deductions_snapshot_paise,
+          half_day_ratio_bps_snapshot, overtime_rate_type_snapshot, overtime_rate_value_snapshot, proration_basis_snapshot,
+          present_days, absent_days, half_days, paid_leave_days, unpaid_leave_days, holiday_days, overtime_minutes,
+          basic_earned_paise, overtime_pay_paise, gross_pay_paise, unpaid_deduction_paise, standard_deduction_paise,
+          controlled_adjustment_paise, manual_adjustment_paise, advance_deduction_paise, net_payable_paise, paid_paise,
+          status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pi-feb26-hourly', ?, 'pp-feb26-snap', ?, 'Meena Hourly', 'H-01', 'HOURLY', 20000, 0, 0,
+          5000, 'MULTIPLIER', 15000, 'NONE',
+          1, 0, 0, 0, 0, 0, 60, 160000, 30000, 190000, 0, 0, 0, 0, 0, 190000, 190000, 'FULLY_PAID', ?, ?, ?);`,
+        [biz.id, empHourly.id, ts, ts, ts]
+      );
+
+      // DAILY PRESENT (125,000) -> HALF_DAY (3333 bps = roundHalfUp(125000 * 3333 / 10000) = 41,663) => delta = -83,337 paise
+      const resDaily = await attendanceUseCases.correctAttendanceWithAudit({
+        employeeId: empDaily.id,
+        attendanceDate: '2026-02-10',
+        status: 'HALF_DAY',
+        reason: 'Half-day corrected against partially paid daily payroll',
+      });
+      expect(resDaily.adjustmentPaise).toBe(-83337);
+      expect(Number.isInteger(resDaily.adjustmentPaise)).toBe(true);
+
+      // HOURLY OT decrease 60m -> 20m (-40m) at 20,000 * 1.5x = -20,000 paise
+      const resHourly = await attendanceUseCases.correctAttendanceWithAudit({
+        employeeId: empHourly.id,
+        attendanceDate: '2026-02-10',
+        status: 'PRESENT',
+        overtimeMinutes: 20,
+        reason: 'Adjusted OT minutes on fully paid hourly payroll',
+      });
+      expect(resHourly.adjustmentPaise).toBe(-20000);
+      expect(Number.isInteger(resHourly.adjustmentPaise)).toBe(true);
+    } finally {
+      await conn.closeAsync();
+    }
+  });
+
   test('enforces cross-owner isolation, cross-business isolation, inactive history retention, and archived business guards (OD-001)', async () => {
     const { conn, ownerUseCases, businessUseCases, employeeUseCases, attendanceUseCases } =
       await setupHarness();

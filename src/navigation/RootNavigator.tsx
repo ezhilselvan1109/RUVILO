@@ -11,6 +11,7 @@ import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfi
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
+import { BottomSheetPortalProvider } from '@shared/components/BottomSheetModal';
 import { AppTheme, useAppTheme } from '@theme/theme';
 import type { RootStackParamList } from './types';
 import { WorkspaceShellScreen } from './WorkspaceShellScreen';
@@ -43,29 +44,33 @@ export function RootNavigator() {
         backgroundColor={tokens.colors.surface}
       />
       {!hasOwners ? (
-        <OnboardingScreen onCompleted={() => setHasOwners(true)} />
+        <BottomSheetPortalProvider>
+          <OnboardingScreen onCompleted={() => setHasOwners(true)} />
+        </BottomSheetPortalProvider>
       ) : (
         <>
-          <Stack.Navigator
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: tokens.colors.background ?? AppTheme.colors.background },
-            }}
-          >
-            <Stack.Screen name="WorkspaceShell">
-              {(props) => (
-                <WorkspaceShellScreen
-                  {...props}
-                  onWorkspaceReset={() => setHasOwners(false)}
-                />
-              )}
-            </Stack.Screen>
-            <Stack.Screen name="OwnerForm" component={OwnerFormScreen} />
-            <Stack.Screen name="BusinessForm" component={BusinessFormScreen} />
-            <Stack.Screen name="EmployeeProfile" component={EmployeeProfileScreen} />
-            <Stack.Screen name="AttendanceBoard" component={AttendanceBoardScreen} />
-            <Stack.Screen name="AttendanceHistory" component={AttendanceHistoryScreen} />
-          </Stack.Navigator>
+          <BottomSheetPortalProvider disabled={isLocked}>
+            <Stack.Navigator
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: tokens.colors.background ?? AppTheme.colors.background },
+              }}
+            >
+              <Stack.Screen name="WorkspaceShell">
+                {(props) => (
+                  <WorkspaceShellScreen
+                    {...props}
+                    onWorkspaceReset={() => setHasOwners(false)}
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="OwnerForm" component={OwnerFormScreen} />
+              <Stack.Screen name="BusinessForm" component={BusinessFormScreen} />
+              <Stack.Screen name="EmployeeProfile" component={EmployeeProfileScreen} />
+              <Stack.Screen name="AttendanceBoard" component={AttendanceBoardScreen} />
+              <Stack.Screen name="AttendanceHistory" component={AttendanceHistoryScreen} />
+            </Stack.Navigator>
+          </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />
         </>
       )}
