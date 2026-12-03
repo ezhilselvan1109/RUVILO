@@ -24,9 +24,9 @@
 
 ## 2. Requirements, ADRs & Governance Alignment Summary
 
-1. **Zero Unapproved Features Added:** Strictly scoped to the 15 MVP functional modules (`BRD`, `SRS`, `FR-*`), `OD-001`–`OD-014`, `FIN-REC-001`, and `ADR-001`–`ADR-012` (including amended `ADR-011` and owner-deferred `Step 7.7`).
+1. **Zero Unapproved Features & `FIN-REC-001` Consistency Applied:** Strictly scoped to the 15 MVP functional modules (`BRD`, `SRS`, `FR-*`), `OD-001`–`OD-014`, `FIN-REC-001` Option A (`Cash-Basis Net Profit = Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)`, with `Payable Salaries` shown separately as a cash-basis management metric), and `ADR-001`–`ADR-012` (including amended `ADR-011` and owner-deferred `Step 7.7`).
 2. **Android-Only Governance Applied:** [AGENTS.md](file:///d:/learning/RUVILO/AGENTS.md) updated (`Android API 26+`); iOS testing remains `SKIPPED — OUT OF SCOPE`.
-3. **High-Fidelity Visual Verification Notes Captured:** Direct image inspection verified hierarchy, contrast, offline honesty, currency separation (`OD-010`), and financial clarity (`Cash Balance` vs `Operating Surplus` vs `Net Profit`), flagging two concrete UI copy/tab-bar refinements (`"Finalized"` label accuracy + localized status pills + canonical 5-tab bar on Workforce screens) to enforce during Phase 4 coding.
+3. **High-Fidelity Visual Verification Notes Captured:** Direct image inspection across all `6` regenerated mockups verified hierarchy, contrast, offline honesty, currency separation (`OD-010`), canonical 5-tab bar consistency (`Home`, `Money`, `Team`, `Reports`, `More`), human-readable status labels (`Active`, `Archived`, `Finalized`, `Partially Paid`, `Open`, `Partially Repaid`, `Closed`, `Succeeded`), and four-way financial separation (`Cash Balance`, `Operating Surplus`, `Cash-Basis Net Profit`, and `Payable Salaries`), with only one minor typography fix noted in `03` left panel (`EMP02 · Daily` copy check enforced in Phase 4).
 4. **Deferred Hardware Gate Explicitly Retained:** `STEP-7.7` (Physical Device A → Device B restore) remains **`DEFERRED`** until Device B is available during Backup & Restore QA and is never misrepresented as executed.
 
 ---

@@ -32,10 +32,10 @@
 +----------------------------------+    +----------------------------------+    +----------------------------------+
 | Switch Local Owner         [X]   |    | <- Owner Profile                 |    | Switch Business (Arjun Sharma)[X]|
 |----------------------------------|    |                                  |    |----------------------------------|
-| (*) Arjun Sharma      2 Biz      |    | Owner Display Name *             |    | (*) Arjun Mart        INR  ACTIVE|
-|     Active Owner                 |    | [ Arjun Sharma                 ] |    |     Cash: ₹42,850.00             |
-| ( ) Meera Krishnan    1 Biz      |    | Phone (Optional)                 |    | ( ) Arjun Logistics   INR  ACTIVE|
-|     [Lock Icon] PIN Protected    |    | [ +91 98765 43210              ] |    |     Cash: ₹18,120.00             |
+| (*) Arjun Sharma      2 Biz      |    | Owner Display Name *             |    | (*) Arjun Mart        INR  Active|
+|     Active Owner                 |    | [ Arjun Sharma                 ] |    |     Cash Balance: ₹42,850.00     |
+| ( ) Meera Krishnan    1 Biz      |    | Phone (Optional)                 |    | ( ) Arjun Logistics   INR  Active|
+|     [Lock Icon] PIN Protected    |    | [ +91 98765 43210              ] |    |     Cash Balance: ₹18,120.00     |
 |                                  |    | Email (Optional)                 |    |                                  |
 | [ + Add New Owner Profile  ]     |    | [ arjun@example.com            ] |    | [ ] Show Archived (1)            |
 |----------------------------------|    |                                  |    |----------------------------------|
@@ -54,27 +54,28 @@
 | [Arjun Sharma] v  |  [Arjun Mart (INR)] v|  <- Persistent ContextHeader (NFR-USABILITY-001)
 | [*] Offline Ready · Encrypted SQLCipher  |
 +------------------------------------------+
-| PHYSICAL CASH DRAWER          [?] Info   |  <- Prominent Emerald Hero Card
+| PHYSICAL CASH BALANCE         [?] Info   |  <- Prominent Emerald Hero Card
 | ₹ 42,850.00                              |
 | UPI ₹31,200 · Bank ₹58,400 · Card ₹9,100 |
 +------------------------------------------+
 | +---------+ +---------+ +--------------+ |
-| | Income  | | Expense | | Net Profit   | |  <- Explicit separation from Cash Balance!
-| | ₹1,42k  | | ₹78.4k  | | +₹63,600.00  | |     (Sub-label: "Operating Surplus: ₹59,100")
+| | Income  | |Paid Exp.| |Cash-Basis    | |  <- FIN-REC-001 Option A explicit separation!
+| | ₹1,42k  | | ₹78.4k  | |Net Profit    | |     (Sub-label: "Op. Surplus: +₹63,600 · Cash-basis")
+| |         | |         | |+₹63,600.00   | |
 | +---------+ +---------+ +--------------+ |
 |                                          |
-| TODAY'S WORKFORCE & ADVANCES             |
-| [Attendance: 11/14 Marked]  [Adv: ₹8,500]|
+| WORKFORCE & PAYABLE LIABILITY            |
+| [Att: 11/14] [Payable Sal: ₹54.5k][Adv ₹8.5k] <- Payable Salaries explicitly isolated
 |                                          |
 | QUICK ACTIONS                            |
 | [+Income] [+Expense] [Attendance] [Cash] |  <- >=48dp touch targets
 |                                          |
 | RECENT ACTIVITY                    All > |
-| + Daily Counter Sales   CASH  +₹12,400   |
+| + Daily Counter Sales   Cash  +₹12,400   |
 | - Shop Electricity Bill UPI   -₹ 2,180   |
-| - Advance: Ramesh K.    CASH  -₹ 3,000   |
+| - Advance: Ramesh K.    Cash  -₹ 3,000   |
 +------------------------------------------+
-| [Home] [Money] [Team] [Reports] [More]   |  <- 5 Bottom Tabs
+| [Home] [Money] [Team] [Reports] [More]   |  <- Canonical 5 Bottom Tabs
 +------------------------------------------+
 ```
 
@@ -105,19 +106,19 @@
 | <- Advances: Ramesh Kumar        |    | <- Payroll: Nov 2026 [CALCULATED]|    | <- Salary Slip  [Share PDF]      |
 | Total Outstanding: ₹ 3,000.00    |    | 14 Staff · Net Pay: ₹ 2,14,500   |    | Arjun Mart · Nov 2026 FINALIZED  |
 |----------------------------------|    |----------------------------------|    |----------------------------------|
-| #2 Adv 01 Dec (CASH)  ₹2,000     |    | EMP01 Ramesh Kumar  Net: ₹15,850 |    | Ramesh Kumar (EMP01) · Monthly   |
-|    Repaid: ₹0 | Open: ₹2,000     |    |  Gross ₹20,000 - Abs ₹667        |    | Att: 26P 1H 1PaidL 2A · OT 90m   |
+| #2 Adv 01 Dec (Cash)  ₹2,000     |    | EMP01 Ramesh Kumar  Net: ₹15,850 |    | Ramesh Kumar (EMP01) · Monthly   |
+|    Repaid: ₹0 | Open · ₹2,000    |    |  Gross ₹20,000 - Abs ₹667        |    | Att: 26P 1H 1PaidL 2A · OT 90m   |
 |    [ Record Manual Repayment ]   |    |  + OD-002 Adj ₹0 - Adv ₹3,000    |    |----------------------------------|
 | #1 Adv 12 Nov (UPI)   ₹4,000     |    |  - Std Ded ₹483                  |    | Basic + Allow    :   ₹20,000.00  |
-|    Repaid: ₹3,000 | Open: ₹1,000 |    |  [Edit Adj]  [View Slip SCR-16]  |    | Overtime Pay     :     ₹ 450.00  |
+|    Partially Repaid | Open ₹1,000|    |  Paid ₹10k | Partially Paid ₹5.85k|    | Overtime Pay     :     ₹ 450.00  |
 |----------------------------------|    |----------------------------------|    | Gross Earned     :   ₹20,450.00  |
 | [ + Issue New Salary Advance ]   |    | [ Finalize Payroll (Immutable) ] |    | Less Unpaid/Std  :  -₹ 1,600.00  |
-|                                  |    | (Once Finalized -> Pay Installmt)|    | Less Adv Deducted:  -₹ 3,000.00  |
-|                                  |    |  OD-005: Pay ₹10k Cash + ₹5.85k  |    | NET PAYABLE      :   ₹15,850.00  |
+|                                  |    |  Finalized · Immutable Snapshot  |    | Less Adv Deducted:  -₹ 3,000.00  |
+|                                  |    |  Payable Salary Balance: ₹5,850  |    | NET PAYABLE      :   ₹15,850.00  |
 +----------------------------------+    +----------------------------------+    +----------------------------------+
 ```
 
-- **`SCR-10` (Employee Profile Hub):** Top profile header (`EMP01`, role, joining date, `ACTIVE`/`INACTIVE` pill) + quick tabs/cards (`Edit Info`, `Salary Config -> SCR-12`, `Attendance Log -> SCR-11`, `Advances -> SCR-13`, `Payslips -> SCR-16`) + `Deactivate Employee` button.
+- **`SCR-10` (Employee Profile Hub):** Top profile header (`EMP01`, role, joining date, `Active`/`Inactive` pill) + quick tabs/cards (`Edit Info`, `Salary Config -> SCR-12`, `Attendance Log -> SCR-11`, `Advances -> SCR-13`, `Payslips -> SCR-16`) + `Deactivate Employee` button.
 
 ---
 
@@ -128,17 +129,18 @@
 | SCR-17: MONEY OVERVIEW           |    | SCR-18 & SCR-19: TRANSACTIONS    |    | SCR-20: CASH DRAWER ADJUSTMENTS  |
 +----------------------------------+    +----------------------------------+    +----------------------------------+
 | ContextHeader: Arjun Mart (INR)  |    | <- Add Income / Expense          |    | <- Cash Adjustments (CASH ONLY)  |
-| PHYSICAL CASH ON HAND            |    | Type: ( Income ) | (* Expense )  |    | Note: Excluded from P&L Reports. |
-| ₹ 42,850.00  [Adjust Drawer ->20]|    | Amount (₹) *   [ 1450.00       ] |    | Type:                            |
+| PHYSICAL CASH BALANCE            |    | Type: ( Income ) | (* Expense )  |    | Excluded from Operating Surplus  |
+| ₹ 42,850.00  [Adjust Drawer ->20]|    | Amount (₹) *   [ 1450.00       ] |    | & Cash-Basis Net Profit.         |
 |----------------------------------|    | Category *     [ Electricity   v ] |    | (Opening) (Deposit) (Withdrawal) |
 | CHANNELS SUMMARY (This Month)    |    | Method * [Cash][UPI][Bank][Card] |    | (Drawer Correction)              |
 | Cash: +₹18k  UPI: +₹31.2k        |    | Date *   [ 03 Dec 2026 ]         |    | Direction: (+)Inflow (-)Outflow  |
 | Bank: +₹58.4k Card: +₹9.1k       |    | Vendor/Notes   [ BESCOM Bill   ] |    | Amount (₹) *  [ 10000.00       ] |
 |----------------------------------|    | Receipt: [+ Attach Photo / PDF ] |    | Notes         [ Morning float  ] |
-| P&L vs CASH FLOW BANNER          |    |----------------------------------|    |----------------------------------|
-| Operating Surplus: +₹59,100      |    | Closed Period Check (OD-007):    |    | [ Save Cash Drawer Movement ]    |
-| Net Profit (P&L) : +₹63,600      |    | Nov 2026 Open -> Save Allowed    |    |----------------------------------|
-| [Income & Expense Ledger ->SCR18]|    |----------------------------------|    | Ledger History (Cash Only):      |
+| FIN-REC-001 METRIC SEPARATION    |    |----------------------------------|    |----------------------------------|
+| Operating Surplus   : +₹63,600   |    | Closed Period Check (OD-007):    |    | [ Save Cash Drawer Movement ]    |
+| Cash-Basis Net Profit:+₹63,600   |    | Nov 2026 Closed · Reversal Need  |    |----------------------------------|
+| Payable Salaries    :  ₹54,500   |    |----------------------------------|    | Ledger History (Cash Only):      |
+| *(Cash-basis metric, not accrual)|    | [Home][Money][Team][Reports][More|    | + Opening Balance   ₹15,000      |
 | [Month Close Control     ->SCR21]|    | SCR-19 Detail: Edit/Delete OR    |    | + Opening Balance   ₹15,000      |
 +----------------------------------+    | Create Reversal (Closed Period)  |    | - Owner Withdrawal -₹ 5,000      |
                                         +----------------------------------+    +----------------------------------+
@@ -149,14 +151,16 @@
 | <- Month Closing Governance      |    | ContextHeader: Arjun Mart (INR)  |    | Owner Consolidated (Arjun Sharma)|
 | Tip: Viewing reports never locks.|    | [Income][Expense][CashFlow][Team]|    | Strictly Own Businesses Only     |
 |----------------------------------|    | Period: [ Nov 2026 v ] [PDF/CSV] |    |----------------------------------|
-| 2026-11  [CLOSED]  Closed 01 Dec |    |----------------------------------|    | CURRENCY GROUP: INR (₹)          |
-|          [ Controlled Unlock ]   |    | Net Profit:        +₹ 63,600.00  |    | Combined INR P&L:   +₹ 84,200.00 |
-|          (Requires audit reason) |    | Operating Surplus: +₹ 59,100.00  |    | Combined INR Cash:  +₹ 60,970.00 |
-| 2026-12  [OPEN]                  |    | Ending Cash:        ₹ 42,850.00  |    |  - Arjun Mart      (ACTIVE)      |
-|          [ Close Month 2026-12 ] |    | [Category Breakdown Bar Chart]   |    |  - Arjun Logistics (ACTIVE)      |
-+----------------------------------+    | Top Expenses: Salary, Rent, Stock|    |  - Old Kiosk       (ARCHIVED)    |
-                                        +----------------------------------+    | CURRENCY GROUP: USD ($) (Zero Mix|
-                                                                                | Export Consolidated PDF / CSV    |
+| 2026-11  [Closed]  Closed 01 Dec |    |----------------------------------|    | CURRENCY GROUP: INR (₹)          |
+|          [ Controlled Unlock ]   |    | Cash-Basis Net Profit:+₹63,600.00|    | Cash-Basis Net Profit:+₹84,200.00|
+|          (Requires audit reason) |    | Operating Surplus    :+₹63,600.00|    | Combined INR Cash    : ₹60,970.00|
+| 2026-12  [Open]                  |    | Payable Salaries     : ₹54,500.00|    | Payable Salaries     : ₹54,500.00|
+|          [ Close Month 2026-12 ] |    | Ending Cash Balance  : ₹42,850.00|    |  - Arjun Mart (Active)   +₹63,600|
++----------------------------------+    | [Category Breakdown Bar Chart]   |    |  - Arjun Logistics(Actv) +₹20,600|
+                                        | Top Paid Exp: Salary, Rent, Elec |    |  - Old Kiosk (Archived)        ₹0|
+                                        | * Cash-basis management metric   |    | CURRENCY GROUP: USD ($) (Zero Mix|
+                                        | [Home][Money][Team][Reports][More|    | Export Consolidated PDF / CSV    |
+                                        +----------------------------------+    | [Home][Money][Team][Reports][More|
                                                                                 +----------------------------------+
 ```
 
@@ -186,9 +190,9 @@
 +----------------------------------+    +----------------------------------+
 | <- Settings & Security           |    | [!] Recovery Mode Activated      |
 | Security                         |    | Interrupted restore / DB error   |
-| * App Lock PIN (OD-009)  [ ON  ] |    |----------------------------------|
-| * Biometric Unlock       [ ON  ] |    | Status: ROLLBACK_PENDING         |
-| * Screen Privacy Secure  [ ON  ] |    | Safety Copy Preserved: Intact    |
+| * App Lock PIN (OD-009)  [ On  ] |    |----------------------------------|
+| * Biometric Unlock       [ On  ] |    | Status: Rollback Pending         |
+| * Screen Privacy Secure  [ On  ] |    | Safety Copy Preserved: Intact    |
 | * Recovery Credentials   [SCR-26]|    | Detail: ENOSPC / Free storage low|
 | Appearance & Data                |    |                                  |
 | * Theme: Dark Ledger / Daylight  |    | [ Retry Safety Rollback ]        |

@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Applied Phase 3 Final Review & `FIN-REC-001` Consistency Corrections (`2026-12-03`):
+  - Aligned all Phase 3 design, planning, and testing docs (`design-system.md`, `screen-inventory.md`, `wireframes.md`, `high-fidelity-designs.md`, `component-library-specification.md`, `feature-implementation-plan.md`, `test-strategy.md`, `phase-3-completion-report.md`) strictly with owner-approved `FIN-REC-001` Option A (`Cash-Basis Net Profit = Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)`, with `Payable Salaries` displayed separately as a cash-basis management metric).
+  - Updated all `6` visual mockups under `docs/03-ui-ux/designs/` to enforce canonical `5` bottom tabs (`Home`, `Money`, `Team`, `Reports`, `More`), human-readable status labels (removing raw uppercase enum strings), and four-way separation of `Cash Balance`, `Operating Surplus`, `Cash-Basis Net Profit`, and `Payable Salaries`.
 - Completed Phase 3 UI/UX Design & Project Planning (`Steps 8–14` — `APPROVAL_PENDING` at Phase 3 Gate, `2026-12-03`):
   - **Step 8 ([design-system.md](file:///d:/learning/RUVILO/docs/03-ui-ux/design-system.md)):** Defined fintech Dark Ledger (`#0F172A`/`#1E293B`) + Daylight Light (`#F8FAFC`/`#FFFFFF`) tokens, typography with `tabular-nums`, `>= 48 dp` Android touch targets, and metric separation rules.
   - **Step 9 ([navigation-architecture.md](file:///d:/learning/RUVILO/docs/03-ui-ux/navigation-architecture.md)):** Specified root boot/crash-recovery/App Lock state graph, 5 bottom tabs (`Home`, `Money`, `Team`, `Reports`, `More`), stack reset guards on Owner/Business switch, and offline/empty/error states.

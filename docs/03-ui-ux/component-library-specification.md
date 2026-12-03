@@ -67,7 +67,7 @@
 ### 2.6 `MetricCard`
 - **Props:** `{ title: string; formattedAmount: string; subtitle?: string; badgeText?: string; badgeTone?: 'success' | 'warning' | 'danger' | 'info' | 'neutral'; accentColor?: string; onInfoPress?: () => void; onPress?: () => void; compact?: boolean }`
 - **States:** `default`, `pressed` (when `onPress` provided), `loading` (delegates to `LoadingSkeleton`).
-- **Usability (`NFR-USABILITY-001`):** Optional `?` info button triggers explainer popover clarifying **Cash Balance vs Operating Surplus vs Net Profit**. Always sets `fontVariant: ['tabular-nums']`.
+- **Usability (`NFR-USABILITY-001`, `FIN-REC-001`):** Optional `?` info button triggers explainer popover clarifying **Cash Balance vs Operating Surplus vs Cash-Basis Net Profit (`Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)`) vs Payable Salaries**. Explicitly states Cash-Basis Net Profit is a cash-basis management metric, not accrual or tax accounting. Always sets `fontVariant: ['tabular-nums']`.
 
 ### 2.7 `ListCard`
 - **Props:** `{ children: ReactNode; onPress?: () => void; onLongPress?: () => void; selected?: boolean; disabled?: boolean; padding?: 'sm' | 'md'; accessibilityLabel?: string }`
@@ -111,7 +111,7 @@
 
 ### 2.17 `TransactionRow`
 - **Props:** `{ title: string; categoryName: string; dateIso: string; amountPaise: number; currencyCode: string; direction: 'INFLOW' | 'OUTFLOW'; paymentMethod: 'CASH' | 'UPI' | 'BANK' | 'CARD'; statusBadge?: 'REVERSED' | 'SALARY_LINKED' | 'CLOSED_MONTH' | 'HAS_RECEIPT'; onPress: () => void }`
-- **Formatting:** Tabular currency alignment (`+ ₹12,400.00` green / `− ₹2,180.00` red), channel color dot, struck-through mute styling if `REVERSED`.
+- **Formatting:** Tabular currency alignment (`+ ₹12,400.00` green / `− ₹2,180.00` red), channel color dot, human-readable status pill (`Reversed`, `Salary Payout`, `Closed Month`, `Receipt`), and struck-through mute styling if reversed.
 
 ### 2.18 `ReportChartCard`
 - **Props:** `{ title: string; subtitle?: string; currencyCode: string; series: Array<{ label: string; valuePaise: number; color: string }>; chartType: 'horizontalBar' | 'comparisonPair'; emptyMessage: string }`

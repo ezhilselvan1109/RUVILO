@@ -43,9 +43,9 @@ Wave 4 (Insights & Disaster Recovery):
 - **Dependencies:** Features 1, 4, 6, 8, 9, 10 (falls back cleanly to `0` metrics if child modules empty).
 - **SQLite Tables (Read-only queries):** `attendance`, `income_transactions`, `expense_transactions`, `payment_records`, `cash_adjustments`, `salary_advances`.
 - **Repositories:** `DashboardSummaryQueryRepository` (strictly parameterized read aggregates scoped by `(business_id, owner_id)`).
-- **Use Cases:** `GetDashboardSnapshotUseCase` (computes Today's Attendance pill, Month Income/Expense, **Cash Balance**, **Operating Surplus**, **Net Profit**, Total Open Advances, Recent 10 activity items in `< 300 ms`).
+- **Use Cases:** `GetDashboardSnapshotUseCase` (computes Today's Attendance pill, Month Income/Paid Expenses, **Cash Balance**, **Operating Surplus**, **Cash-Basis Net Profit** [`Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)`], separate **Payable Salaries**, Total Open Advances, Recent 10 activity items in `< 300 ms`).
 - **Screens & Components:** `SCR-07`; `ContextHeader`, `MetricCard`, `TransactionRow`, `LoadingSkeleton`, `EmptyState`.
-- **Tests:** Unit reconciliation asserting Cash Balance != Net Profit when cash drawer deposits or advance issuances exist; business switch isolation test.
+- **Tests:** Unit reconciliation asserting Cash Balance != Cash-Basis Net Profit when cash drawer deposits or advance issuances exist, and asserting unpaid finalized payroll increases Payable Salaries without reducing Cash-Basis Net Profit; business switch isolation test.
 - **Acceptance Criteria:** `AC-DASH-001`, `NFR-USABILITY-001`.
 
 ### Feature 3: Employees (`src/features/employees/`)
@@ -83,9 +83,9 @@ Wave 4 (Insights & Disaster Recovery):
 - **Dependencies:** Feature 3, Feature 10 (`payment_records`).
 - **SQLite Tables:** `salary_advances`, `advance_repayments`, `payment_records`.
 - **Repositories:** `SQLiteSalaryAdvanceRepository`.
-- **Use Cases:** `IssueSalaryAdvanceUseCase` (allows multiple concurrent advances per `OD-004`; posts single `OUTFLOW` in `payment_records`; never inserts an `expense_transactions` P&L row!), `RecordManualAdvanceRepaymentUseCase` (validates `amount <= outstanding`, posts `INFLOW` in `payment_records`), `ReverseAdvanceUseCase`.
+- **Use Cases:** `IssueSalaryAdvanceUseCase` (allows multiple concurrent advances per `OD-004`; posts single `OUTFLOW` in `payment_records`; never inserts an `expense_transactions` row or reduces Cash-Basis Net Profit!), `RecordManualAdvanceRepaymentUseCase` (validates `amount <= outstanding`, posts `INFLOW` in `payment_records`), `ReverseAdvanceUseCase`.
 - **Screens & Components:** `SCR-13`; `MetricCard`, `CurrencyInput`, `ListCard`, `TransactionRow`, `ConfirmationModal`.
-- **Tests:** Concurrent open advances balance sum invariant, over-repayment rejection, P&L non-pollution verification (`payment_records` updated while `expense_transactions` untouched).
+- **Tests:** Concurrent open advances balance sum invariant, over-repayment rejection, Cash-Basis Net Profit non-pollution verification (`payment_records` updated while `income_transactions`/`expense_transactions` untouched).
 - **Acceptance Criteria:** `AC-ADVANCE-001`..`004`.
 
 ### Feature 7: Payroll & Installment Payments (`src/features/payroll/`)
@@ -123,9 +123,9 @@ Wave 4 (Insights & Disaster Recovery):
 - **Dependencies:** Features 6, 7, 8, 9.
 - **SQLite Tables:** `payment_records`, `cash_adjustments`.
 - **Repositories:** `SQLiteCashRepository`.
-- **Use Cases:** `RecordCashAdjustmentUseCase` (`OPENING_BALANCE`, `OWNER_DEPOSIT`, `OWNER_WITHDRAWAL`, `DRAWER_CORRECTION` strictly `CASH`), `GetCashAndChannelSummaryUseCase` (computes Physical Cash Balance vs UPI/Bank/Card inflows/outflows vs Operating Surplus vs Net Profit).
+- **Use Cases:** `RecordCashAdjustmentUseCase` (`OPENING_BALANCE`, `OWNER_DEPOSIT`, `OWNER_WITHDRAWAL`, `DRAWER_CORRECTION` strictly `CASH`), `GetCashAndChannelSummaryUseCase` (computes **Cash Balance**, channel `UPI`/`Bank`/`Card` inflows/outflows, **Operating Surplus**, **Cash-Basis Net Profit** per `FIN-REC-001`, and **Payable Salaries** separately).
 - **Screens & Components:** `SCR-17`, `SCR-20`; `MetricCard`, `CurrencyInput`, `SelectDropdown`, `TransactionRow`.
-- **Tests:** Non-CASH rejection check on `cash_adjustments`, exact financial equation reconciliation test (`Cash Balance` vs `Operating Surplus` vs `Net Profit`).
+- **Tests:** Non-CASH rejection check on `cash_adjustments`, exact `FIN-REC-001` equation reconciliation test (`Cash Balance` vs `Operating Surplus` vs `Cash-Basis Net Profit` vs `Payable Salaries`).
 - **Acceptance Criteria:** `AC-CASH-001`, `AC-CASH-002`.
 
 ### Feature 11: Reports & Exports (`src/features/reports/`)
