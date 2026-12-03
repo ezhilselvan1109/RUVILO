@@ -1,10 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   BackHandler,
   Dimensions,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,15 +33,30 @@ export function BottomSheetModal({
   testID,
 }: BottomSheetModalProps) {
   const { tokens } = useAppTheme();
-  const maxHeight = Math.round(Dimensions.get('window').height * maxHeightRatio);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const windowHeight = Dimensions.get('window').height;
+  const maxHeight = Math.max(220, Math.round((windowHeight - keyboardHeight) * maxHeightRatio));
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      setKeyboardHeight(0);
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      setKeyboardHeight(event.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onClose();
       return true;
     });
-    return () => sub.remove();
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      sub.remove();
+    };
   }, [visible, onClose]);
 
   return (
@@ -53,9 +67,11 @@ export function BottomSheetModal({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'android' ? 'height' : undefined}
-        style={[styles.backdrop, { backgroundColor: tokens.colors.overlayScrim }]}
+      <View
+        style={[
+          styles.backdrop,
+          { backgroundColor: tokens.colors.overlayScrim, paddingBottom: keyboardHeight },
+        ]}
       >
         <Pressable
           accessibilityRole="button"
@@ -144,7 +160,7 @@ export function BottomSheetModal({
             {children}
           </ScrollView>
         </SafeAreaView>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

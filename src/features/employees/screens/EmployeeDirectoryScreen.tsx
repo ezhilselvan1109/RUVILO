@@ -38,11 +38,15 @@ export function EmployeeDirectoryScreen({
   refreshTrigger = 0,
   onAddEmployee,
   onSelectEmployee,
+  onOpenDailyAttendance,
+  onOpenAttendanceHistory,
   onManageBusinesses,
 }: {
   refreshTrigger?: number;
   onAddEmployee: () => void;
   onSelectEmployee: (employeeId: string) => void;
+  onOpenDailyAttendance: () => void;
+  onOpenAttendanceHistory: () => void;
   onManageBusinesses: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -195,6 +199,27 @@ export function EmployeeDirectoryScreen({
               </Pressable>
             );
           })}
+        </View>
+
+        <View style={styles.filterRow}>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title="Daily Attendance"
+              variant="secondary"
+              size="md"
+              onPress={onOpenDailyAttendance}
+              testID="open-daily-attendance-btn"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title="Attendance History"
+              variant="ghost"
+              size="md"
+              onPress={onOpenAttendanceHistory}
+              testID="open-attendance-history-btn"
+            />
+          </View>
         </View>
       </View>
 

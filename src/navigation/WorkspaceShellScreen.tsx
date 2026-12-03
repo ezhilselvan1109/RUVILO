@@ -184,6 +184,8 @@ export function WorkspaceShellScreen({
             onSelectEmployee={(empId) =>
               navigation.navigate('EmployeeProfile', { mode: 'view', employeeId: empId })
             }
+            onOpenDailyAttendance={() => navigation.navigate('AttendanceBoard', {})}
+            onOpenAttendanceHistory={() => navigation.navigate('AttendanceHistory', {})}
             onManageBusinesses={handleOpenBusinessSwitcher}
           />
         ) : (

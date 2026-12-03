@@ -307,6 +307,16 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       value={`${detail.history.finalizedPayrollCount} Finalized / ${detail.history.payrollItemCount} Total`}
                     />
                   </View>
+                  <AppButton
+                    title="View Attendance Log & Monthly Summary"
+                    variant="secondary"
+                    size="md"
+                    onPress={() =>
+                      navigation.navigate('AttendanceHistory', {
+                        employeeId: detail.employee.id,
+                      })
+                    }
+                  />
                 </View>
               </ListCard>
 
