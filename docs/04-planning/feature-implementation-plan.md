@@ -156,3 +156,25 @@ Wave 4 (Insights & Disaster Recovery):
 - **Screens & Components:** `SCR-03`, `SCR-27`; `AppSwitch`, `ConfirmationModal`, `AppInput`.
 - **Tests:** PIN hashing + backoff lockout verification, biometric fallback, `Logger` secret-redaction check, full reset cleanup verification.
 - **Acceptance Criteria:** `AC-SETTINGS-001`, `AC-SETTINGS-002`.
+
+---
+
+## 3. Wave 2 Execution Readiness Specification (`READY_FOR_OWNER_AUTHORIZATION`)
+
+- **Wave 2 Gate Status:** `READY_FOR_OWNER_AUTHORIZATION` (must **not** be marked `IN_PROGRESS` or implemented until explicit Owner authorization)
+- **Prerequisite Baseline:** `WAVE-1` (`OWNER_APPROVED 2026-12-03`, commit `8f370059977a03c34550c490f68059bfc814eba7`)
+- **Cross-Cutting Mandatory Constraints Across All 6 Wave 2 Features:**
+  - **Android-Only (`API 26+`):** No iOS targets, iOS UI, or iOS validation.
+  - **Offline-First (`NFR-OFFLINE-001`):** `100%` of CRUD, search, attendance batching, salary revisions, transactions, month closing, and cash drawer calculations run locally on SQLCipher without network connectivity.
+  - **Strict Tenant Isolation (`FR-OWNER-004`, `FR-BUSINESS-005`, `NFR-INTEGRITY-001`):** All queries and mutations pass through `SessionGuard` / `TenantScope`, stamp `owner_id` & `business_id`, use parameterized SQL (`?`), and rely on composite `UNIQUE (id, business_id)` foreign keys in `0001_initial_mvp_schema.ts`. Archived businesses (`OD-001`) are strictly read-only.
+  - **Minor Units & Calendar Integrity:** All money stored as integer `*_paise` (`MoneyPaise`); calendar dates validated via `BusinessDate` (`YYYY-MM-DD`) and months via `YYYY-MM`.
+  - **Full Readiness Matrix:** Detailed per-feature breakdown (objectives, requirement refs, dependencies, tables, repository/use-case contracts, screens/navigation, business rules & owner decisions, unit/integration testing, isolation, offline-first, acceptance criteria, and Definition of Done) is documented in [wave-1-approval-and-wave-2-readiness-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-1-approval-and-wave-2-readiness-report.md).
+
+| # | Wave 2 Feature | Primary Tables | Screens & Route Scope | Key Approved Rules / ODs | Planned Gate Checks |
+|---|---|---|---|---|---|
+| **1** | **Employee Management** (`src/features/employees/`) | `employees` | `SCR-09` (Team root), `SCR-10` | `FR-EMPLOYEE-001`..`004`, `AC-EMPLOYEE-001`..`002`, `NFR-SCALABILITY-001`, per-business unique `employee_code`, soft `Inactive` lifecycle preserving history | `tsc`, `eslint`, unit + SQLite integration isolation/uniqueness tests |
+| **2** | **Attendance** (`src/features/attendance/`) | `attendance`, `attendance_correction_history`, `leave_records`, `payroll_adjustments` | `SCR-11` (Team stack) | `FR-ATTENDANCE-001`..`004`, `AC-ATTENDANCE-001`..`004`, `OD-002` Option C, `OD-012` Option A (`Holiday` paid by default, `Leave` explicit `is_paid`), `<= 600 ms` bulk save (`NFR-PERF-001`) | Unit status/delta tests + `200`-employee bulk tx + finalized-payroll audit/adjustment integration tests |
+| **3** | **Salary Configuration** (`src/features/salary/`) | `salary_structures`, `salary_structure_history` | `SCR-12` (Team stack) | `FR-SALARY-001`..`002`, `AC-SALARY-001`..`002`, `OD-003` Hybrid (`Monthly` calendar-day vs `Fixed` unprorated default), `OD-011` Option C (`half_day_ratio_bps`, OT rules) | Unit policy/validation tests + versioned history append & finalized-snapshot non-mutation integration tests |
+| **4** | **Income** (`src/features/income/`) | `income_categories`, `income_transactions`, `payment_records`, `attachments`, `closed_periods` | `SCR-18`, `SCR-19` (Money stack) | `FR-INCOME-001`..`003`, `AC-INCOME-001`..`002`, `OD-007` Option B (explicit close only; report view never closes month), atomic `INFLOW` `payment_records`, SHA-256 app-private receipts | Unit validation + atomic ledger/cash inflow + closed-period block & reversal integration tests |
+| **5** | **Expenses** (`src/features/expenses/`) | `expense_categories`, `expense_transactions`, `payment_records`, `attachments`, `closed_periods`, `period_unlock_logs` | `SCR-18`, `SCR-19`, `SCR-21` (Money stack) | `FR-EXPENSE-001`..`003`, `AC-EXPENSE-001`..`002`, `OD-007` Option B (`Close` / auditable `Reopen`), `salary_payment_id IS NOT NULL` mutation lock (`FR-EXPENSE-002`), atomic `OUTFLOW` `payment_records` | Unit validation + salary-linked expense edit/delete block + month close/reopen audit log integration tests |
+| **6** | **Cash Management** (`src/features/cash/`) | `payment_records`, `cash_adjustments`, `income_transactions`, `expense_transactions`, `salary_advances`, `advance_repayments`, `payroll_items` | `SCR-17` (Money root), `SCR-20` (Money stack) | `FR-CASH-001`..`002`, `AC-CASH-001`..`002`, `OD-014` Option A (`CASH`-only opening cash & drawer adjustments excluded from P&L), `FIN-REC-001` four-metric separation | Unit `FIN-REC-001` reconciliation tests + non-`CASH` rejection + multi-channel aggregation integration tests |

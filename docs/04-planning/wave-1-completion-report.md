@@ -3,8 +3,10 @@
 - **Date:** 2026-12-03
 - **Branch:** `dev`
 - **Scope:** Phase 4 — **Wave 1 ONLY**: **Feature 1 (`Owner & Business Management`)** + **Feature 13 (`Security & App Lock`)**
-- **Task Status:** `APPROVAL_PENDING` (`WAVE-1` Gate — awaiting Owner approval before starting Wave 2)
-- **Preserved Governance:** `TASK-003` (`COMPLETED`), `STEP-24` (`COMPLETED`), `STEP-7.7` (`DEFERRED`), `TASK-004` (`REVIEW` — kept open independently until all 4 Phase 4 waves complete)
+- **Task Status:** `OWNER_APPROVED` (`WAVE-1` approved on `2026-12-03`; Wave 2 at `READY_FOR_OWNER_AUTHORIZATION` pending explicit Owner authorization)
+- **Git Commit (Local & `origin/dev`):** `8f370059977a03c34550c490f68059bfc814eba7`
+- **Preserved Governance:** `STEP-24` (`COMPLETED` — Owner Approved `2026-12-03`), `TASK-003` (`COMPLETED`), `PHASE-4` (`IN_PROGRESS`), `TASK-004` (`REVIEW`), `STEP-7.7` (`DEFERRED`), `WAVE-1` (`OWNER_APPROVED`), `WAVE-2` (`READY_FOR_OWNER_AUTHORIZATION`)
+- **Reconciliation & Readiness Report:** [wave-1-approval-and-wave-2-readiness-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-1-approval-and-wave-2-readiness-report.md)
 
 ---
 
@@ -68,17 +70,20 @@ Wave 1 moves RUVILO from foundation/component showcase into live multi-owner, mu
 ## 3. Verification Results
 
 ### Automated Checks (Verified After Final Code Edits)
-- **TypeScript (`npm run typecheck`):** `EXIT 0`
-- **ESLint (`npm run lint`):** `EXIT 0`
-- **Jest (`npm test`):** `8/8` suites, `33/33` tests `PASS` (verified via final post-edit run; zero skipped or relaxed assertions)
+- **TypeScript (`npm run typecheck`):** `PASS` (`EXIT 0`)
+- **ESLint (`npm run lint`):** `PASS` (`EXIT 0`)
+- **Jest (`npm test`):** `8/8` suites, `33/33` tests `PASS` (zero skipped or relaxed assertions; integration tests exercise `NodeSQLiteConnection` + `QuickCryptoProvider`, foreground relock logic, and a mocked biometric service)
 
-### Android Prebuild, Build & Physical OPPO A16 (`CPH2269`, Android `12` / API `31`) Runtime Verification
-- **Clean Native Prebuild (`npx expo prebuild --platform android --clean --no-install`):** `EXIT 0`; `AndroidManifest.xml` confirmed `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`, `<uses-permission android:name="android.permission.USE_FINGERPRINT"/>`, and `android:allowBackup="false"`.
-- **Android Release APK (`arm64-v8a`):** `GRADLE_EXIT=0`, `BUILD_SEC=707.06`, `RELEASE_APK_BYTES=44,970,621` B (~42.9 MB).
-- **Physical Device Runtime Telemetry (`adb logcat`):**
+### Android Prebuild, Build & Physical OPPO A16 (`CPH2269`, Android `12` / API `31`) Verification
+- **Clean Native Prebuild (`npx expo prebuild --platform android --clean --no-install`):** `PASS` (`EXIT 0`); `AndroidManifest.xml` confirmed `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`, `<uses-permission android:name="android.permission.USE_FINGERPRINT"/>`, and `android:allowBackup="false"`.
+- **Android Release APK (`arm64-v8a`):** `PASS` (`GRADLE_EXIT=0`, `BUILD_SEC=707.06`, `RELEASE_APK_BYTES=44,970,621` B / ~42.9 MB).
+- **SQLCipher & QuickCrypto Runtime Telemetry (`adb logcat`):** `PASS`
   - `[RUVILO][AppBootstrap] SQLCipher active: 4.7.0 community`
   - `[RUVILO][MigrationRunner] Schema up-to-date at v1.`
   - `[RUVILO][AppBootstrap] Crypto provider ready: REACT_NATIVE_QUICK_CRYPTO_NITRO`
+- **Owner/Business Screens & App PIN Enforcement:** Visually inspected via screenshots captured on device (`docs/03-ui-ux/device-verification/wave1_*.png`).
+- **Foreground Relock:** Verified by automated integration/unit test evidence; continuous real-device timed background/foreground relock sweeps remain part of Phase 6 QA.
+- **Biometric Qualification:** `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` — physical device screenshots confirm the `OD-009` biometric setup guard (`wave1_biometric_guard.png`), while integration tests used a mocked biometric service and successful end-to-end Android biometric prompt authentication on OPPO A16 was **not** executed; tracked openly for Phase 6 QA.
 - **On-Device Interactive Verification & Screenshots (`docs/03-ui-ux/device-verification/`):**
   - `wave1_launch.png` — Dark Ledger Home, 5-tab bar, ContextHeader, `FIN-REC-001` four-metric cards
   - `wave1_owner_form.png` — `New Owner Profile` (`SCR-05`) validation banner & isolation callout
@@ -91,8 +96,9 @@ Wave 1 moves RUVILO from foundation/component showcase into live multi-owner, mu
 
 ---
 
-## 4. Known Observations & Deferred Items
+## 4. Known Observations, Open QA Items & Wave 2 Gate
 
 - **Pre-existing non-empty pre-Wave-1 DB:** Existing Phase 2 seeded databases keep `0 Income · 0 Expense` on their pre-existing `"Primary Business"` row (as expected, since default categories seed at business creation or fresh onboarding).
+- **Biometric Verification (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`):** Kept open for Phase 6 QA on physical Android hardware.
 - **Physical 2-Device Restore (`STEP-7.7`):** Remains `DEFERRED` by owner directive until Device B is available during Backup & Restore QA.
-- **Wave 1 Gate:** Development is intentionally paused here. Wave 2 (`Employees, Attendance, Salary Configuration, Income, Expenses & Cash Management`) will begin only after explicit Owner approval of Wave 1.
+- **Wave 1 Approval & Wave 2 Gate:** Wave 1 is `OWNER_APPROVED` (`2026-12-03`). Wave 2 (`Employees, Attendance, Salary Configuration, Income, Expenses & Cash Management`) is `READY_FOR_OWNER_AUTHORIZATION` and remains paused until explicit Owner authorization (see [wave-1-approval-and-wave-2-readiness-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-1-approval-and-wave-2-readiness-report.md)).
