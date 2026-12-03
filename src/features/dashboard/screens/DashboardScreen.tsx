@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
-import { formatMinorUnits } from '@core/domain/MoneyPaise';
+import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
 import { Logger } from '@core/logging/Logger';
 import { useSessionStore } from '@core/session/SessionStore';
+import type { FinRecMetricsSummary } from '@features/income/domain/incomePolicy';
 import {
   runProductionCryptoVerification,
   type CryptoSelfTestSummary,
@@ -20,17 +21,23 @@ import { StatusPill } from '@shared/components/StatusPill';
 import { useAppTheme } from '@theme/theme';
 
 export function DashboardScreen({
+  refreshTrigger = 0,
   onOpenOwnerSwitcher,
   onOpenBusinessSwitcher,
   onCreateBusiness,
   onEditActiveBusiness,
   onOpenSecuritySettings,
+  onRecordIncome,
+  onOpenMoneyTab,
 }: {
+  refreshTrigger?: number;
   onOpenOwnerSwitcher: () => void;
   onOpenBusinessSwitcher: () => void;
   onCreateBusiness: () => void;
   onEditActiveBusiness: (businessId: string) => void;
   onOpenSecuritySettings: () => void;
+  onRecordIncome?: () => void;
+  onOpenMoneyTab?: () => void;
 }) {
   const { tokens } = useAppTheme();
   const schemaVersion = useSessionStore((s) => s.dbSchemaVersion);
@@ -46,6 +53,7 @@ export function DashboardScreen({
   const [incomeCategoryCount, setIncomeCategoryCount] = useState(0);
   const [expenseCategoryCount, setExpenseCategoryCount] = useState(0);
   const [pinEnabled, setPinEnabled] = useState(false);
+  const [finRec, setFinRec] = useState<FinRecMetricsSummary | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [cryptoReport, setCryptoReport] = useState<CryptoSelfTestSummary | null>(null);
@@ -74,23 +82,26 @@ export function DashboardScreen({
     }
 
     if (activeOwnerId && activeBusinessId) {
-      const [incCats, expCats] = await Promise.all([
+      const [incCats, expCats, summary] = await Promise.all([
         container.securityUseCases.listBusinessCategories('INCOME', false),
         container.securityUseCases.listBusinessCategories('EXPENSE', false),
+        container.incomeUseCases.getFinRecSummary(),
       ]);
       setIncomeCategoryCount(incCats.length);
       setExpenseCategoryCount(expCats.length);
+      setFinRec(summary);
     } else {
       setIncomeCategoryCount(0);
       setExpenseCategoryCount(0);
+      setFinRec(null);
     }
   }, [activeOwnerId, activeBusinessId]);
 
   useEffect(() => {
     loadWorkspaceMetrics().catch((err) =>
-      Logger.error('DashboardScreen', 'Failed loading Wave 1 workspace metrics', err)
+      Logger.error('DashboardScreen', 'Failed loading workspace metrics', err)
     );
-  }, [loadWorkspaceMetrics]);
+  }, [loadWorkspaceMetrics, refreshTrigger]);
 
   const handleVerifyNativeCrypto = async () => {
     if (busy) return;
@@ -171,11 +182,14 @@ export function DashboardScreen({
             </View>
           </ListCard>
 
-          {/* Honest FIN-REC-001 Baseline (Zero Fake Ledger Data — Wave 2 Pending) */}
+          {/* Live FIN-REC-001 Ledger Summary */}
           <MetricCard
             title="Physical Cash Balance"
-            formattedAmount={formatMinorUnits(0, activeCurrency)}
-            subtitle="Wave 2 Cash Drawer & Transaction ledger ready; ₹0.00 opening state."
+            formattedAmount={formatMinorUnits(
+              finRec?.physicalCashBalancePaise ?? toMoneyPaise(0),
+              activeCurrency
+            )}
+            subtitle="Strictly CASH drawer inflows minus outflows (FIN-REC-001)"
             badgeText="Cash Drawer"
             badgeTone="info"
             accentColor={tokens.colors.channels.cash}
@@ -187,15 +201,21 @@ export function DashboardScreen({
               <MetricCard
                 compact
                 title="Operating Surplus"
-                formattedAmount={formatMinorUnits(0, activeCurrency)}
-                subtitle="Wave 2 pending"
+                formattedAmount={formatMinorUnits(
+                  finRec?.operatingSurplusPaise ?? toMoneyPaise(0),
+                  activeCurrency
+                )}
+                subtitle={`Income ${formatMinorUnits(finRec?.totalActiveIncomePaise ?? toMoneyPaise(0), activeCurrency)}`}
               />
             </View>
             <View style={{ flex: 1 }}>
               <MetricCard
                 compact
                 title="Cash-Basis Net Profit"
-                formattedAmount={formatMinorUnits(0, activeCurrency)}
+                formattedAmount={formatMinorUnits(
+                  finRec?.cashBasisNetProfitPaise ?? toMoneyPaise(0),
+                  activeCurrency
+                )}
                 subtitle="Cash-basis mgmt metric"
                 onInfoPress={() => setShowFinRecInfo(true)}
               />
@@ -205,12 +225,40 @@ export function DashboardScreen({
           <MetricCard
             compact
             title="Payable Salaries (Shown Separately)"
-            formattedAmount={formatMinorUnits(0, activeCurrency)}
-            subtitle="Unpaid finalized payroll obligation arrives in Wave 3 Payroll."
+            formattedAmount={formatMinorUnits(
+              finRec?.payableSalariesPaise ?? toMoneyPaise(0),
+              activeCurrency
+            )}
+            subtitle="Unpaid finalized payroll obligation (excluded from Cash-Basis Net Profit)"
             badgeText="Separate Metric"
             badgeTone="neutral"
             accentColor={tokens.colors.warning}
           />
+
+          {onRecordIncome || onOpenMoneyTab ? (
+            <View style={styles.btnPair}>
+              {onRecordIncome ? (
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    title="+ Record Income"
+                    variant="primary"
+                    onPress={onRecordIncome}
+                    testID="home-record-income-btn"
+                  />
+                </View>
+              ) : null}
+              {onOpenMoneyTab ? (
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    title="Money & Cash Drawer"
+                    variant="secondary"
+                    onPress={onOpenMoneyTab}
+                    testID="home-open-money-btn"
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </>
       )}
 

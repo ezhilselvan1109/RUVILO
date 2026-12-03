@@ -1,0 +1,498 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { File } from 'expo-file-system';
+import type { PeriodMonth } from '@core/domain/BusinessDate';
+import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
+import type { MoneyPaise } from '@core/domain/MoneyPaise';
+import {
+  INCOME_PAYMENT_METHODS,
+  validateIncomeInput,
+  validateReversalReason,
+  type IncomeCategoryItem,
+  type IncomePaymentMethod,
+} from '@features/income/domain/incomePolicy';
+import type { CandidateAttachmentInput } from '@features/income/services/AttachmentStorageService';
+import {
+  AppButton,
+  AppInput,
+  BottomSheetModal,
+  CurrencyInput,
+  DatePickerField,
+  SelectDropdown,
+  StatusPill,
+  ToastBanner,
+} from '@shared/components';
+import { useAppTheme } from '@theme/theme';
+
+export type IncomeFormMode = 'create' | 'edit' | 'reverse_replace';
+
+export interface IncomeFormSubmitPayload {
+  categoryId: string;
+  transactionDate: string;
+  amountPaise: MoneyPaise;
+  paymentMethod: IncomePaymentMethod;
+  referenceNo: string | null;
+  description: string | null;
+  attachmentMode: 'KEEP' | 'REMOVE' | 'REPLACE';
+  attachmentCandidate: CandidateAttachmentInput | null;
+  reversalReason?: string;
+}
+
+export function IncomeFormModal({
+  visible,
+  mode,
+  currencyCode,
+  categories,
+  closedMonths,
+  initialValues,
+  existingAttachmentName,
+  onAddQuickCategory,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  mode: IncomeFormMode;
+  currencyCode: string;
+  categories: IncomeCategoryItem[];
+  closedMonths: PeriodMonth[];
+  initialValues?: {
+    categoryId: string;
+    transactionDate: string;
+    amountPaise: MoneyPaise | null;
+    paymentMethod: IncomePaymentMethod;
+    referenceNo: string | null;
+    description: string | null;
+  };
+  existingAttachmentName?: string | null;
+  onAddQuickCategory?: (name: string) => Promise<IncomeCategoryItem>;
+  onClose: () => void;
+  onSubmit: (payload: IncomeFormSubmitPayload) => Promise<void>;
+}) {
+  const { tokens } = useAppTheme();
+  const [amountPaise, setAmountPaise] = useState<MoneyPaise | null>(null);
+  const [categoryId, setCategoryId] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<IncomePaymentMethod>('CASH');
+  const [transactionDate, setTransactionDate] = useState<string>(todayLocalBusinessDate());
+  const [referenceNo, setReferenceNo] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [reversalReason, setReversalReason] = useState<string>('');
+
+  const [attachmentMode, setAttachmentMode] = useState<'KEEP' | 'REMOVE' | 'REPLACE'>('KEEP');
+  const [pickedAttachment, setPickedAttachment] = useState<CandidateAttachmentInput | null>(null);
+  const [pickerWarning, setPickerWarning] = useState<string | null>(null);
+
+  const [addingCat, setAddingCat] = useState(false);
+  const [quickCatName, setQuickCatName] = useState('');
+  const [catBusy, setCatBusy] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setErrorMsg(null);
+    setPickerWarning(null);
+    setAddingCat(false);
+    setQuickCatName('');
+    setReversalReason('');
+    setPickedAttachment(null);
+    if (initialValues) {
+      setAmountPaise(initialValues.amountPaise);
+      setCategoryId(initialValues.categoryId || categories[0]?.id || '');
+      setPaymentMethod(initialValues.paymentMethod);
+      setTransactionDate(initialValues.transactionDate);
+      setReferenceNo(initialValues.referenceNo ?? '');
+      setDescription(initialValues.description ?? '');
+      setAttachmentMode(existingAttachmentName ? 'KEEP' : 'REMOVE');
+    } else {
+      setAmountPaise(null);
+      setCategoryId(categories[0]?.id ?? '');
+      setPaymentMethod('CASH');
+      setTransactionDate(todayLocalBusinessDate());
+      setReferenceNo('');
+      setDescription('');
+      setAttachmentMode('REMOVE');
+    }
+  }, [visible, initialValues, existingAttachmentName, categories]);
+
+  const categoryOptions = useMemo(
+    () =>
+      categories.map((c) => ({
+        value: c.id,
+        label: c.name,
+        subtitle: c.isSystemDefault ? 'System Default' : 'Custom Category',
+        badge: c.status === 'INACTIVE' ? 'Inactive' : undefined,
+      })),
+    [categories]
+  );
+
+  const selectedMonth = transactionDate.slice(0, 7) as PeriodMonth;
+  const isClosedTargetMonth = closedMonths.includes(selectedMonth);
+
+  const handlePickReceipt = async () => {
+    setPickerWarning(null);
+    try {
+      const picked = await File.pickFileAsync(undefined, '*/*');
+      const selected = Array.isArray(picked) ? picked[0] : picked;
+      if (!selected) return;
+      setPickedAttachment({
+        sourceUri: selected.uri,
+        mimeType: selected.type || 'image/jpeg',
+        fileName: selected.name,
+      });
+      setAttachmentMode('REPLACE');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.toLowerCase().includes('cancel')) {
+        return;
+      }
+      setPickerWarning(`Could not pick file (${msg}). You can still save the income without a receipt.`);
+    }
+  };
+
+  const handleCreateQuickCategory = async () => {
+    if (!onAddQuickCategory || catBusy) return;
+    setCatBusy(true);
+    setErrorMsg(null);
+    try {
+      const created = await onAddQuickCategory(quickCatName);
+      setCategoryId(created.id);
+      setQuickCatName('');
+      setAddingCat(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to add category.');
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (submitting) return;
+    setErrorMsg(null);
+    try {
+      const validated = validateIncomeInput({
+        categoryId,
+        transactionDate,
+        amountPaise: amountPaise ?? 0,
+        paymentMethod,
+        referenceNo,
+        description,
+      });
+      const validReason =
+        mode === 'reverse_replace' ? validateReversalReason(reversalReason) : undefined;
+
+      setSubmitting(true);
+      await onSubmit({
+        categoryId: validated.categoryId,
+        transactionDate: validated.transactionDate,
+        amountPaise: validated.amountPaise,
+        paymentMethod: validated.paymentMethod,
+        referenceNo: validated.referenceNo,
+        description: validated.description,
+        attachmentMode,
+        attachmentCandidate: pickedAttachment,
+        reversalReason: validReason,
+      });
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save income transaction.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const sheetTitle =
+    mode === 'edit'
+      ? 'Edit Income Entry'
+      : mode === 'reverse_replace'
+        ? 'Reverse & Record Replacement'
+        : 'Record Income';
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      title={sheetTitle}
+      subtitle="Persists offline in SQLite & updates channel balances"
+      onClose={onClose}
+    >
+      {errorMsg ? (
+        <ToastBanner
+          visible
+          tone="error"
+          title="Validation Error"
+          message={errorMsg}
+          onDismiss={() => setErrorMsg(null)}
+        />
+      ) : null}
+
+      {pickerWarning ? (
+        <ToastBanner
+          visible
+          tone="warning"
+          title="Attachment Warning"
+          message={pickerWarning}
+          onDismiss={() => setPickerWarning(null)}
+        />
+      ) : null}
+
+      {isClosedTargetMonth ? (
+        <ToastBanner
+          visible
+          tone="warning"
+          title={`Closed Period (${selectedMonth})`}
+          message="Direct income entries or edits into a closed month are blocked under OD-007. Choose an open date."
+        />
+      ) : null}
+
+      {mode === 'reverse_replace' ? (
+        <AppInput
+          label="Reversal Reason"
+          value={reversalReason}
+          onChangeText={setReversalReason}
+          placeholder="e.g. Wrong amount entered before month close"
+          required
+          testID="income-reversal-reason-input"
+        />
+      ) : null}
+
+      <CurrencyInput
+        label="Income Amount"
+        amountPaise={amountPaise}
+        onChangePaise={setAmountPaise}
+        currencyCode={currencyCode}
+        allowZero={false}
+        required
+        testID="income-amount-input"
+      />
+
+      <View style={{ gap: 6 }}>
+        <SelectDropdown
+          label="Income Category"
+          value={categoryId || null}
+          options={categoryOptions}
+          onSelect={setCategoryId}
+          required
+          testID="income-category-select"
+        />
+        {onAddQuickCategory ? (
+          addingCat ? (
+            <View style={{ gap: 8 }}>
+              <AppInput
+                label="New Category Name"
+                value={quickCatName}
+                onChangeText={setQuickCatName}
+                placeholder="e.g. Catering Orders"
+                testID="quick-income-cat-input"
+              />
+              <View style={styles.rowGap}>
+                <View style={{ flex: 1 }}>
+                  <AppButton title="Cancel" variant="ghost" size="md" onPress={() => setAddingCat(false)} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    title="Add"
+                    variant="secondary"
+                    size="md"
+                    loading={catBusy}
+                    onPress={() => {
+                      handleCreateQuickCategory().catch(() => undefined);
+                    }}
+                    testID="quick-income-cat-save"
+                  />
+                </View>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAddingCat(true)}
+              style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+            >
+              <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '700' }}>
+                + Add Custom Income Category
+              </Text>
+            </Pressable>
+          )
+        ) : null}
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: tokens.colors.textSecondary, fontSize: 13, fontWeight: '600' }}>
+          Payment Method *
+        </Text>
+        <View style={styles.methodGrid}>
+          {INCOME_PAYMENT_METHODS.map((item) => {
+            const selected = paymentMethod === item.value;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Payment method ${item.label}`}
+                onPress={() => setPaymentMethod(item.value)}
+                style={[
+                  styles.methodChip,
+                  {
+                    minHeight: tokens.minTouchTargetDp,
+                    borderRadius: tokens.radius.md,
+                    borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
+                    backgroundColor: selected
+                      ? tokens.colors.primarySoft
+                      : tokens.colors.surfaceElevated,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: selected ? tokens.colors.primary : tokens.colors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: selected ? '700' : '600',
+                  }}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <DatePickerField
+        label="Transaction Date"
+        valueIsoDate={transactionDate}
+        onChangeIsoDate={setTransactionDate}
+        required
+        testID="income-date-picker"
+      />
+
+      <AppInput
+        label="Reference / Invoice No (Optional)"
+        value={referenceNo}
+        onChangeText={setReferenceNo}
+        placeholder="e.g. INV-204 or UPI Ref"
+        testID="income-reference-input"
+      />
+
+      <AppInput
+        label="Notes / Description (Optional)"
+        value={description}
+        onChangeText={setDescription}
+        placeholder="Customer or shift details"
+        multiline
+        testID="income-description-input"
+      />
+
+      {/* Optional App-Private Receipt Attachment */}
+      <View
+        style={[
+          styles.attachCard,
+          {
+            borderColor: tokens.colors.border,
+            backgroundColor: tokens.colors.surfaceElevated,
+            borderRadius: tokens.radius.md,
+          },
+        ]}
+      >
+        <View style={styles.rowBetween}>
+          <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '700' }}>
+            Receipt Attachment (Optional)
+          </Text>
+          {pickedAttachment ? (
+            <StatusPill label="Staged" tone="info" />
+          ) : attachmentMode === 'KEEP' && existingAttachmentName ? (
+            <StatusPill label="Attached" tone="success" />
+          ) : (
+            <StatusPill label="None" tone="neutral" />
+          )}
+        </View>
+
+        {pickedAttachment ? (
+          <Text numberOfLines={1} style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
+            {pickedAttachment.fileName ?? 'Receipt file'} ({pickedAttachment.mimeType})
+          </Text>
+        ) : attachmentMode === 'KEEP' && existingAttachmentName ? (
+          <Text numberOfLines={1} style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
+            Current file: {existingAttachmentName}
+          </Text>
+        ) : (
+          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+            Stored privately inside app sandbox with SHA-256 checksum.
+          </Text>
+        )}
+
+        <View style={styles.rowGap}>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title={pickedAttachment || (attachmentMode === 'KEEP' && existingAttachmentName) ? 'Replace File' : '+ Attach Photo / PDF'}
+              variant="outline"
+              size="md"
+              onPress={() => {
+                handlePickReceipt().catch(() => undefined);
+              }}
+              testID="pick-income-attachment-btn"
+            />
+          </View>
+          {pickedAttachment || (attachmentMode === 'KEEP' && existingAttachmentName) ? (
+            <View style={{ flex: 1 }}>
+              <AppButton
+                title="Remove"
+                variant="ghost"
+                size="md"
+                onPress={() => {
+                  setPickedAttachment(null);
+                  setAttachmentMode('REMOVE');
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <AppButton
+        title={
+          mode === 'edit'
+            ? 'Save Income Changes'
+            : mode === 'reverse_replace'
+              ? 'Reverse & Save Replacement'
+              : 'Save Income Entry'
+        }
+        variant="primary"
+        loading={submitting}
+        disabled={isClosedTargetMonth}
+        onPress={() => {
+          handleSave().catch(() => undefined);
+        }}
+        testID="save-income-submit-btn"
+      />
+    </BottomSheetModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  rowGap: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  methodGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  methodChip: {
+    flex: 1,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  attachCard: {
+    borderWidth: 1,
+    padding: 12,
+    gap: 8,
+  },
+});

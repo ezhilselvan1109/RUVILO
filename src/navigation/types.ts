@@ -13,4 +13,6 @@ export type RootStackParamList = {
   SalaryTemplateForm: { mode: 'create' | 'edit'; templateId?: string };
   SalaryTemplateDetails: { templateId: string };
   AssignSalaryTemplate: { templateId: string; mode: 'assign' | 'apply_update' };
+  IncomeLedger: { initialOpenAdd?: boolean; filterCategoryId?: string } | undefined;
+  IncomeDetail: { incomeId: string };
 };

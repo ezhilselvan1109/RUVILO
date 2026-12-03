@@ -6,6 +6,7 @@ import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
 import { DashboardScreen } from '@features/dashboard/screens/DashboardScreen';
 import { EmployeeDirectoryScreen } from '@features/employees/screens/EmployeeDirectoryScreen';
+import { MoneyOverviewScreen } from '@features/income/screens/MoneyOverviewScreen';
 import { SettingsHubScreen } from '@features/settings/screens/SettingsHubScreen';
 import type { MainTabKey, RootStackParamList } from '@navigation/types';
 import {
@@ -159,6 +160,7 @@ export function WorkspaceShellScreen({
       <View style={styles.content}>
         {activeTab === 'Home' ? (
           <DashboardScreen
+            refreshTrigger={focusTick}
             onOpenOwnerSwitcher={handleOpenOwnerSwitcher}
             onOpenBusinessSwitcher={handleOpenBusinessSwitcher}
             onCreateBusiness={() => navigation.navigate('BusinessForm', { mode: 'create' })}
@@ -166,6 +168,17 @@ export function WorkspaceShellScreen({
               navigation.navigate('BusinessForm', { mode: 'edit', businessId: id })
             }
             onOpenSecuritySettings={() => setActiveTab('More')}
+            onRecordIncome={() => navigation.navigate('IncomeLedger', { initialOpenAdd: true })}
+            onOpenMoneyTab={() => setActiveTab('Money')}
+          />
+        ) : activeTab === 'Money' ? (
+          <MoneyOverviewScreen
+            refreshTrigger={focusTick}
+            onOpenIncomeLedger={(openAddImmediately) =>
+              navigation.navigate('IncomeLedger', { initialOpenAdd: openAddImmediately })
+            }
+            onSelectIncome={(incomeId) => navigation.navigate('IncomeDetail', { incomeId })}
+            onManageBusinesses={handleOpenBusinessSwitcher}
           />
         ) : activeTab === 'More' ? (
           <SettingsHubScreen
@@ -193,11 +206,7 @@ export function WorkspaceShellScreen({
           <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
             <EmptyState
               title={`${activeTab} Module`}
-              description={
-                activeTab === 'Money'
-                  ? 'Income, Expense, Month Closing (OD-007), and Cash Drawer Adjustments arrive in Wave 2.'
-                  : 'Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4.'
-              }
+              description="Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4."
               actionLabel="Manage Workspace & Settings"
               onAction={() => setActiveTab('More')}
               secondaryActionLabel="Return to Home"

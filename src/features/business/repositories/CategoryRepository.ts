@@ -60,15 +60,21 @@ interface ExpenseCategoryRow extends IncomeCategoryRow {
 }
 
 export class SQLiteCategoryRepository extends BaseRepository implements CategoryRepository {
-  private async assertBusinessOwnedByOwner(scope: TenantScope): Promise<void> {
-    const owned = await this.db.getFirstAsync<{ id: string }>(
-      `SELECT id FROM businesses WHERE id = ? AND owner_id = ?;`,
+  private async assertBusinessOwnedByOwner(
+    scope: TenantScope,
+    requireEditable = false
+  ): Promise<void> {
+    const owned = await this.db.getFirstAsync<{ id: string; status: 'ACTIVE' | 'ARCHIVED' }>(
+      `SELECT id, status FROM businesses WHERE id = ? AND owner_id = ?;`,
       [scope.businessId, scope.ownerId]
     );
     if (!owned) {
       throw new TenantIsolationError(
         `Business ${scope.businessId} is not owned by active owner ${scope.ownerId}.`
       );
+    }
+    if (requireEditable && owned.status === 'ARCHIVED') {
+      throw new DomainRuleError('Archived businesses are read-only (OD-001). Categories cannot be modified.');
     }
   }
 
@@ -126,7 +132,7 @@ export class SQLiteCategoryRepository extends BaseRepository implements Category
     kind: CategoryKind,
     input: { id: string; name: string }
   ): Promise<CategoryRecord> {
-    await this.assertBusinessOwnedByOwner(scope);
+    await this.assertBusinessOwnedByOwner(scope, true);
     const parsed = categoryNameSchema.safeParse(input);
     if (!parsed.success) {
       throw new ValidationError(`Invalid category input: ${parsed.error.message}`);
@@ -136,6 +142,13 @@ export class SQLiteCategoryRepository extends BaseRepository implements Category
     const table = kind === 'INCOME' ? 'income_categories' : 'expense_categories';
 
     await this.txManager.runInTransaction(async (conn) => {
+      const existingDup = await conn.getFirstAsync<{ id: string }>(
+        `SELECT id FROM ${table} WHERE business_id = ? AND LOWER(TRIM(name)) = LOWER(?);`,
+        [scope.businessId, name]
+      );
+      if (existingDup) {
+        throw new ValidationError(`A category named "${name}" already exists in this business.`);
+      }
       if (kind === 'INCOME') {
         await conn.runAsync(
           `INSERT INTO income_categories (id, business_id, name, is_system_default, status, created_at_utc, updated_at_utc)
@@ -165,7 +178,7 @@ export class SQLiteCategoryRepository extends BaseRepository implements Category
     categoryId: string,
     newName: string
   ): Promise<CategoryRecord> {
-    await this.assertBusinessOwnedByOwner(scope);
+    await this.assertBusinessOwnedByOwner(scope, true);
     const parsed = nonEmptyTrimmedSchema.max(80).safeParse(newName);
     if (!parsed.success) {
       throw new ValidationError(`Invalid category name: ${parsed.error.message}`);
@@ -186,6 +199,13 @@ export class SQLiteCategoryRepository extends BaseRepository implements Category
         }
       }
       const table = kind === 'INCOME' ? 'income_categories' : 'expense_categories';
+      const dup = await conn.getFirstAsync<{ id: string }>(
+        `SELECT id FROM ${table} WHERE business_id = ? AND id != ? AND LOWER(TRIM(name)) = LOWER(?);`,
+        [scope.businessId, categoryId, parsed.data]
+      );
+      if (dup) {
+        throw new ValidationError(`A category named "${parsed.data}" already exists in this business.`);
+      }
       const res = await conn.runAsync(
         `UPDATE ${table} SET name = ?, updated_at_utc = ? WHERE id = ? AND business_id = ?;`,
         [parsed.data, now, categoryId, scope.businessId]
@@ -209,7 +229,7 @@ export class SQLiteCategoryRepository extends BaseRepository implements Category
     categoryId: string,
     status: 'ACTIVE' | 'INACTIVE'
   ): Promise<void> {
-    await this.assertBusinessOwnedByOwner(scope);
+    await this.assertBusinessOwnedByOwner(scope, true);
     const now = this.utcNow();
 
     await this.txManager.runInTransaction(async (conn) => {
