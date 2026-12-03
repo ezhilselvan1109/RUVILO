@@ -1,0 +1,122 @@
+import { Directory, File, Paths } from 'expo-file-system';
+import { Logger } from '@core/logging/Logger';
+import {
+  DEFAULT_DATABASE_NAME,
+  ExpoSQLiteConnection,
+  generateOpenSslRandomHex32Async,
+  openEncryptedExpoSQLiteConnection,
+} from '@database/ExpoSQLiteClient';
+import { getOrCreateDatabaseKeyHex } from '@database/KeyManager';
+import { MigrationRunner } from '@database/MigrationRunner';
+import { TransactionManager } from '@database/TransactionManager';
+import { APP_MIGRATIONS } from '@database/migrations';
+import { SQLiteBusinessRepository, type BusinessRepository } from '@database/repositories/BusinessRepository';
+import { SQLiteOwnerRepository, type OwnerRepository } from '@database/repositories/OwnerRepository';
+import { hexToBytes } from '@infra/crypto/ChunkedArchiveFormat';
+import { PendingApprovalCryptoProvider } from '@infra/crypto/CryptoService';
+import { ExpoSecureStorageService } from '@infra/security/SecureStorageService';
+import { ExpoFileSystemAdapter } from '@infra/storage/ExpoFileSystemAdapter';
+import { RestoreStateStore } from '@infra/storage/RestoreStateStore';
+import {
+  SQLiteBackupHistoryRepository,
+  type BackupHistoryRepository,
+} from '@features/backup/repositories/BackupHistoryRepository';
+import { BackupCoordinator } from '@features/backup/use-cases/BackupCoordinator';
+import { GetWorkspaceSummaryUseCase } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
+import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
+
+export interface AppContainer {
+  readonly connection: ExpoSQLiteConnection;
+  readonly sqlCipherVersion: string;
+  readonly schemaVersion: number;
+  readonly txManager: TransactionManager;
+  readonly ownerRepo: OwnerRepository;
+  readonly businessRepo: BusinessRepository;
+  readonly backupHistoryRepo: BackupHistoryRepository;
+  readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
+  readonly backupCoordinator: BackupCoordinator;
+  readonly restoreCoordinator: RestoreCoordinator;
+  dispose(): Promise<void>;
+}
+
+let activeContainer: AppContainer | null = null;
+
+export function getAppContainer(): AppContainer {
+  if (!activeContainer) {
+    throw new Error('AppContainer has not been initialized yet.');
+  }
+  return activeContainer;
+}
+
+export async function initializeAppContainer(): Promise<AppContainer> {
+  if (activeContainer) {
+    return activeContainer;
+  }
+
+  const fs = new ExpoFileSystemAdapter();
+  const safetyDirUri = new Directory(Paths.document, 'ruvilo_safety').uri;
+  await fs.ensureDirectory(safetyDirUri);
+  const markerUri = new File(Paths.document, 'restore_state.json').uri;
+  const restoreStateStore = new RestoreStateStore(fs, markerUri);
+
+  // ARCH-FIX-001 §G: Recover interrupted atomic restore before opening repositories.
+  const recoveryStatus = await restoreStateStore.recoverInterruptedRestoreIfNeeded();
+  if (recoveryStatus === 'ROLLED_BACK') {
+    Logger.warn('AppBootstrap', 'Recovered interrupted restore from verified safety copy.');
+  }
+
+  const keyStore = new ExpoSecureStorageService();
+  const { keyHex, newlyProvisioned } = await getOrCreateDatabaseKeyHex(
+    keyStore,
+    generateOpenSslRandomHex32Async
+  );
+  Logger.info('AppBootstrap', `Database key ready (newlyProvisioned=${newlyProvisioned}).`);
+
+  const { connection, sqlCipherVersion } = await openEncryptedExpoSQLiteConnection(
+    DEFAULT_DATABASE_NAME,
+    keyHex
+  );
+  Logger.info('AppBootstrap', `SQLCipher active: ${sqlCipherVersion}`);
+
+  const txManager = new TransactionManager(connection);
+  const migrationRunner = new MigrationRunner(connection, txManager, APP_MIGRATIONS, {
+    async createPreMigrationBackup(currentVersion) {
+      const targetUri = new File(Paths.cache, `ruvilo_pre_migration_v${currentVersion}.db.bak`).uri;
+      await fs.deleteFileIfExists(targetUri);
+      await connection.exportConsistentSnapshotAsync(targetUri);
+      return targetUri;
+    },
+    async cleanupPreMigrationBackup(backupPath) {
+      await fs.deleteFileIfExists(backupPath);
+    },
+  });
+
+  const schemaVersion = await migrationRunner.runPendingMigrations();
+
+  const ownerRepo = new SQLiteOwnerRepository(connection, txManager);
+  const businessRepo = new SQLiteBusinessRepository(connection, txManager);
+  const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
+  const cryptoProvider = new PendingApprovalCryptoProvider();
+
+  activeContainer = {
+    connection,
+    sqlCipherVersion,
+    schemaVersion,
+    txManager,
+    ownerRepo,
+    businessRepo,
+    backupHistoryRepo,
+    getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, async () => {
+      const hex = await generateOpenSslRandomHex32Async();
+      return hexToBytes(hex.slice(0, 32));
+    }),
+    backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
+    restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),
+    async dispose() {
+      await connection.closeAsync();
+      activeContainer = null;
+    },
+  };
+
+  return activeContainer;
+}
