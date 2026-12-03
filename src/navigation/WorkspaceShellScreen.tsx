@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
 import { DashboardScreen } from '@features/dashboard/screens/DashboardScreen';
+import { EmployeeDirectoryScreen } from '@features/employees/screens/EmployeeDirectoryScreen';
 import { SettingsHubScreen } from '@features/settings/screens/SettingsHubScreen';
 import type { MainTabKey, RootStackParamList } from '@navigation/types';
 import {
@@ -45,6 +46,7 @@ export function WorkspaceShellScreen({
   const [owners, setOwners] = useState<OwnerSwitcherItem[]>([]);
   const [businesses, setBusinesses] = useState<BusinessSwitcherItem[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
 
   const refreshSwitcherData = useCallback(async () => {
     const container = getAppContainer();
@@ -78,6 +80,7 @@ export function WorkspaceShellScreen({
 
   useEffect(() => {
     const unsub = navigation.addListener('focus', () => {
+      setFocusTick((t) => t + 1);
       refreshSwitcherData().catch(() => undefined);
     });
     refreshSwitcherData().catch(() => undefined);
@@ -174,6 +177,15 @@ export function WorkspaceShellScreen({
             }
             onWorkspaceReset={onWorkspaceReset}
           />
+        ) : activeTab === 'Team' ? (
+          <EmployeeDirectoryScreen
+            refreshTrigger={focusTick}
+            onAddEmployee={() => navigation.navigate('EmployeeProfile', { mode: 'create' })}
+            onSelectEmployee={(empId) =>
+              navigation.navigate('EmployeeProfile', { mode: 'view', employeeId: empId })
+            }
+            onManageBusinesses={handleOpenBusinessSwitcher}
+          />
         ) : (
           <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
             <EmptyState
@@ -181,9 +193,7 @@ export function WorkspaceShellScreen({
               description={
                 activeTab === 'Money'
                   ? 'Income, Expense, Month Closing (OD-007), and Cash Drawer Adjustments arrive in Wave 2.'
-                  : activeTab === 'Team'
-                    ? 'Employees, Attendance (OD-002), and Salary Config arrive in Wave 2; Advances and Payroll arrive in Wave 3.'
-                    : 'Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4.'
+                  : 'Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4.'
               }
               actionLabel="Manage Workspace & Settings"
               onAction={() => setActiveTab('More')}

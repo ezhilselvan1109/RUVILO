@@ -22,6 +22,8 @@ import { BackupCoordinator } from '@features/backup/use-cases/BackupCoordinator'
 import { SQLiteCategoryRepository, type CategoryRepository } from '@features/business/repositories/CategoryRepository';
 import { BusinessUseCases } from '@features/business/use-cases/BusinessUseCases';
 import { GetWorkspaceSummaryUseCase } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
+import { SQLiteEmployeeRepository } from '@features/employees/repositories/EmployeeRepository';
+import { EmployeeUseCases } from '@features/employees/use-cases/EmployeeUseCases';
 import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
 import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
@@ -36,11 +38,13 @@ export interface AppContainer {
   readonly ownerRepo: OwnerRepository;
   readonly businessRepo: BusinessRepository;
   readonly categoryRepo: CategoryRepository;
+  readonly employeeRepo: SQLiteEmployeeRepository;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
   readonly ownerUseCases: OwnerUseCases;
   readonly businessUseCases: BusinessUseCases;
+  readonly employeeUseCases: EmployeeUseCases;
   readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
@@ -110,6 +114,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const ownerRepo = new SQLiteOwnerRepository(connection, txManager);
   const businessRepo = new SQLiteBusinessRepository(connection, txManager, random16);
   const categoryRepo = new SQLiteCategoryRepository(connection, txManager);
+  const employeeRepo = new SQLiteEmployeeRepository(connection, txManager);
   const settingsRepo = new ApplicationSettingsRepository(connection, txManager);
   const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
   const biometricService = new ExpoBiometricAuthService();
@@ -132,6 +137,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   );
 
   const businessUseCases = new BusinessUseCases(businessRepo, random16);
+  const employeeUseCases = new EmployeeUseCases(employeeRepo, random16);
 
   activeContainer = {
     connection,
@@ -141,11 +147,13 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     ownerRepo,
     businessRepo,
     categoryRepo,
+    employeeRepo,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
     ownerUseCases,
     businessUseCases,
+    employeeUseCases,
     securityUseCases,
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),

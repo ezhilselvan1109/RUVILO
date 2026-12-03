@@ -4,4 +4,5 @@ export type RootStackParamList = {
   WorkspaceShell: { initialTab?: MainTabKey } | undefined;
   OwnerForm: { mode: 'create' | 'edit' };
   BusinessForm: { mode: 'create' | 'edit'; businessId?: string };
+  EmployeeProfile: { mode: 'create' | 'view' | 'edit'; employeeId?: string };
 };

@@ -5,6 +5,7 @@ import { StatusBar } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
 import { BusinessFormScreen } from '@features/business/screens/BusinessFormScreen';
+import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfileScreen';
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
@@ -59,6 +60,7 @@ export function RootNavigator() {
             </Stack.Screen>
             <Stack.Screen name="OwnerForm" component={OwnerFormScreen} />
             <Stack.Screen name="BusinessForm" component={BusinessFormScreen} />
+            <Stack.Screen name="EmployeeProfile" component={EmployeeProfileScreen} />
           </Stack.Navigator>
           <AppLockScreen visible={isLocked} />
         </>
