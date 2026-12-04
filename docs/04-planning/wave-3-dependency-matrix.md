@@ -3,7 +3,7 @@
 - **Document Type:** Cross-Module & Infrastructure Dependency Matrix (Planning Only)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`472b423e241bd182529c66d22aee7d8e7f1e365f`)
+- **Branch:** `dev` (`31b7ab6cd8ef2735bc388883b8359b4212bf619a`)
 - **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-Q1`–`W3-Q10 = OWNER_APPROVED — Option A (2026-12-04)` · `W3-F6 = REVIEW / APPROVAL_PENDING` *(completed `F6-T01`–`F6-T11`; awaits final Owner sign-off)* · `WAVE-3 = IN_PROGRESS` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v3 = Planned for W3-F7 only; not implemented`
 
 ---
@@ -24,7 +24,7 @@ Wave 2 (All 7 Governance Items OWNER_APPROVED; WAVE-2 = COMPLETED / OWNER_APPROV
   ├── W2-F9 Expenses & Month Closing (SALARY_PAYMENTS, closed_periods) ──┐
   └── W2-F10 Cash Mgmt (payment_records, FIN-REC-001 Payable Salaries) ──┤
                                                                          ▼
-Wave 3 (NOT_STARTED / NOT_AUTHORIZED)
+Wave 3 (IN_PROGRESS — W3-F6 REVIEW / APPROVAL_PENDING; W3-F7 NOT_STARTED / NOT_AUTHORIZED)
   ├── W3-F6 Salary Advances (depends on: W1, W2-F3, W2-F9 OD-007 closed_periods, W2-F10)
   │     │
   │     ▼ (Sequential FR-ADVANCE-003 dependency)

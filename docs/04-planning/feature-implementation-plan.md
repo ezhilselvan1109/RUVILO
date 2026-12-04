@@ -160,7 +160,7 @@ Wave 4 (Insights & Disaster Recovery):
 
 ## 3. Wave 2 Execution Summary (`COMPLETED / OWNER_APPROVED` — `2026-12-04`)
 
-- **Wave 2 Status:** **`COMPLETED / OWNER_APPROVED`** (`2026-12-04` — Owner Authorized Start `2026-12-03`; all `6` feature modules across `7` tracker rows `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, & `W2-F10` `OWNER_APPROVED`, formally closed on `2026-12-04` per [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md); explicit preservation of `6` deferred QA items; **`WAVE-3` & `WAVE-4` remain `NOT_STARTED` / `NOT_AUTHORIZED`**)
+- **Wave 2 Status:** **`COMPLETED / OWNER_APPROVED`** (`2026-12-04` — Owner Authorized Start `2026-12-03`; all `6` feature modules across `7` tracker rows `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, & `W2-F10` `OWNER_APPROVED`, formally closed on `2026-12-04` per [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md); explicit preservation of `6` deferred QA items; **`WAVE-3` is `IN_PROGRESS` (`W3-F6` `REVIEW / APPROVAL_PENDING`); `W3-F7` & `WAVE-4` remain `NOT_STARTED` / `NOT_AUTHORIZED`**)
 - **Prerequisite Baseline:** `WAVE-1` (`OWNER_APPROVED 2026-12-03`, commit `8f370059977a03c34550c490f68059bfc814eba7`)
 - **Cross-Cutting Mandatory Constraints Across All 6 Wave 2 Features:**
   - **Android-Only (`API 26+`):** No iOS targets, iOS UI, or iOS validation.
@@ -180,7 +180,7 @@ Wave 4 (Insights & Disaster Recovery):
 
 ---
 
-## 4. Wave 2 Formal Closure (`OWNER_APPROVED`) & Wave 3 Planning State (`NOT_STARTED` / `NOT_AUTHORIZED`)
+## 4. Wave 2 Formal Closure (`OWNER_APPROVED`) & Wave 3 Execution State (`IN_PROGRESS` — `W3-F6` `REVIEW / APPROVAL_PENDING`; `W3-F7` `NOT_STARTED` / `NOT_AUTHORIZED`)
 
 - **Wave 2 Formal Closure (`COMPLETED / OWNER_APPROVED`, `2026-12-04`):** All `6` Wave 2 modules (`W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`) are implemented, verified (`tsc=0`, `eslint=0`, `22/22` Jest suites / `93/93` tests, `app-release.apk` `45,363,609` B, `85` OPPO A16 Wave 2 screenshots), and formally closed on `2026-12-04`, explicitly preserving all `6` deferred QA items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`, timed `30s`/`60s`/`300s` background auto-relock QA, `STEP-7.7` `DEFERRED`, full-scale benchmarks [`200`-employee scrolling, `100`-employee payroll `<= 1.5s`, `100,000` transactions], `W2-F5` validation banner screenshot note, and Windows `ANDROID_HOME=R:\` junction requirement). See [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md).
 - **Wave 3 & Wave 4 Authorization Lock:** **`W3-F6` (`REVIEW / APPROVAL_PENDING` — `F6-T01`–`F6-T11` implemented & verified `2026-12-04`, awaiting final Owner approval per [wave-3-feature-6-completion-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-completion-report.md))**, **`WAVE-3` (`IN_PROGRESS`)**, **`W3-F7` (`NOT_STARTED / NOT_AUTHORIZED`)**, and **`WAVE-4` (`NOT_STARTED / NOT_AUTHORIZED`)**.

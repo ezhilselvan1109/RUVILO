@@ -4,7 +4,7 @@
 - **Feature:** `W3-F6` — Wave 3, Feature 6: **Salary Advance** (`src/features/advances/`)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (starting baseline `6725251290e21984fa16d7fdcc02e4c765c5dff6`, uncommitted local review deliverables)
+- **Branch:** `dev` (starting baseline `6725251290e21984fa16d7fdcc02e4c765c5dff6`; implementation committed at `31b7ab6cd8ef2735bc388883b8359b4212bf619a`)
 - **Feature Governance Status:** **`REVIEW / APPROVAL_PENDING`** *(Start authorized `2026-12-04`; final `OWNER_APPROVED` sign-off pending Owner review)*
 - **Wave & Scope Boundaries:** `WAVE-2 = COMPLETED / OWNER_APPROVED` · `WAVE-3 = IN_PROGRESS` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v2` unchanged (`Schema v3` planned for `W3-F7` only; NOT implemented)
 
@@ -140,5 +140,5 @@ Executed cleanly after the final source edit:
 
 ## 11. Git Branch, `HEAD`, Working-Tree & Boundary Confirmations
 
-- **Branch:** `dev` (`HEAD` & `origin/dev` at `6725251290e21984fa16d7fdcc02e4c765c5dff6`; **no commit or push performed**)
+- **Branch:** `dev` (`HEAD` & `origin/dev` at `31b7ab6cd8ef2735bc388883b8359b4212bf619a`; subsequent documentation consistency review recorded in [wave-3-feature-6-final-review-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-final-review-report.md) without commit or push)
 - **Wave Boundaries Confirmed:** **`W3-F7 = NOT_STARTED / NOT_AUTHORIZED`**, **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**, **`W3-F6 = REVIEW / APPROVAL_PENDING`** *(awaits separate explicit Project Owner approval before advancing to `W3-F7`)*.
