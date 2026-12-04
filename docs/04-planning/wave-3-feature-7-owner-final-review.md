@@ -35,7 +35,7 @@ All prior Project Owner decisions and governance boundaries remain strictly inta
 | **`W3-F7-Q1`–`W3-F7-Q4`** | **`OWNER_APPROVED — Option A`** | Preserved verbatim (`F7-Q1` segment split, `F7-Q2` partial-month proration, `F7-Q3` closed-month accrual vs payment/reversal guard, `F7-Q4` native Android `FLAG_SECURE`). |
 | **`W3-F6` (`Salary Advance`)** | **`OWNER_APPROVED`** (`2026-12-04`) | Preserved intact; consumed transactionally by `W3-F7`. |
 | **`W3-F7`** (`Payroll & Installments`) | **`OWNER_APPROVED`** *(at review time: `REVIEW / APPROVAL_PENDING`)* | `F7-T01`–`F7-T16 COMPLETED` (`2026-12-04`); accepted non-blocking `F7-REV-002`–`006` preserved per [wave-3-feature-7-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-approval-record.md). |
-| **`WAVE-3`** | **`IN_PROGRESS`** | Remains `IN_PROGRESS` until explicit Owner sign-off on `F7-T16`. |
+| **`WAVE-3`** | **`IN_PROGRESS`** | Remains `IN_PROGRESS` pending separate formal Wave 3 closure (`W3-F6` and `W3-F7` / `F7-T16` are `OWNER_APPROVED`). |
 | **`WAVE-4`** | **`NOT_STARTED / NOT_AUTHORIZED`** | Out of scope and untouched. |
 | **SQLite Schema** | **`v3` ACTIVE / IMPLEMENTED** | Forward-only `0003_standard_work_minutes.ts` verified in unit, integration, and device SQLCipher QA. |
 

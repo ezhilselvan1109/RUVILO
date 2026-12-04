@@ -16,7 +16,7 @@
 
 ---
 
-## 1. Completed Task Sequence (`F7-T01`–`F7-T15`)
+## 1. Completed Task Sequence (`F7-T01`–`F7-T16`)
 
 | Task Range | Scope | Status | Verification Summary |
 |---|---|---|---|
