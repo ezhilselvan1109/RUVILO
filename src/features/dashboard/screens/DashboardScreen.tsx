@@ -28,6 +28,7 @@ export function DashboardScreen({
   onEditActiveBusiness,
   onOpenSecuritySettings,
   onRecordIncome,
+  onRecordExpense,
   onOpenMoneyTab,
 }: {
   refreshTrigger?: number;
@@ -37,6 +38,7 @@ export function DashboardScreen({
   onEditActiveBusiness: (businessId: string) => void;
   onOpenSecuritySettings: () => void;
   onRecordIncome?: () => void;
+  onRecordExpense?: () => void;
   onOpenMoneyTab?: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -235,27 +237,39 @@ export function DashboardScreen({
             accentColor={tokens.colors.warning}
           />
 
-          {onRecordIncome || onOpenMoneyTab ? (
-            <View style={styles.btnPair}>
-              {onRecordIncome ? (
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    title="+ Record Income"
-                    variant="primary"
-                    onPress={onRecordIncome}
-                    testID="home-record-income-btn"
-                  />
+          {onRecordIncome || onRecordExpense || onOpenMoneyTab ? (
+            <View style={{ gap: 10 }}>
+              {onRecordIncome || onRecordExpense ? (
+                <View style={styles.btnPair}>
+                  {onRecordIncome ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="+ Record Income"
+                        variant="primary"
+                        onPress={onRecordIncome}
+                        testID="home-record-income-btn"
+                      />
+                    </View>
+                  ) : null}
+                  {onRecordExpense ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="+ Record Expense"
+                        variant="outline"
+                        onPress={onRecordExpense}
+                        testID="home-record-expense-btn"
+                      />
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
               {onOpenMoneyTab ? (
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    title="Money & Cash Drawer"
-                    variant="secondary"
-                    onPress={onOpenMoneyTab}
-                    testID="home-open-money-btn"
-                  />
-                </View>
+                <AppButton
+                  title="Money & Cash Drawer"
+                  variant="secondary"
+                  onPress={onOpenMoneyTab}
+                  testID="home-open-money-btn"
+                />
               ) : null}
             </View>
           ) : null}

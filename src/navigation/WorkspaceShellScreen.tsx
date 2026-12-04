@@ -169,6 +169,7 @@ export function WorkspaceShellScreen({
             }
             onOpenSecuritySettings={() => setActiveTab('More')}
             onRecordIncome={() => navigation.navigate('IncomeLedger', { initialOpenAdd: true })}
+            onRecordExpense={() => navigation.navigate('ExpenseLedger', { initialOpenAdd: true })}
             onOpenMoneyTab={() => setActiveTab('Money')}
           />
         ) : activeTab === 'Money' ? (
@@ -178,6 +179,11 @@ export function WorkspaceShellScreen({
               navigation.navigate('IncomeLedger', { initialOpenAdd: openAddImmediately })
             }
             onSelectIncome={(incomeId) => navigation.navigate('IncomeDetail', { incomeId })}
+            onOpenExpenseLedger={(openAddImmediately) =>
+              navigation.navigate('ExpenseLedger', { initialOpenAdd: openAddImmediately })
+            }
+            onSelectExpense={(expenseId) => navigation.navigate('ExpenseDetail', { expenseId })}
+            onOpenClosedPeriods={() => navigation.navigate('ClosedPeriods')}
             onManageBusinesses={handleOpenBusinessSwitcher}
           />
         ) : activeTab === 'More' ? (

@@ -16,6 +16,9 @@ import { SalaryTemplateFormScreen } from '@features/salary/screens/SalaryTemplat
 import { SalaryTemplateListScreen } from '@features/salary/screens/SalaryTemplateListScreen';
 import { IncomeDetailScreen } from '@features/income/screens/IncomeDetailScreen';
 import { IncomeLedgerScreen } from '@features/income/screens/IncomeLedgerScreen';
+import { ClosedPeriodsScreen } from '@features/expenses/screens/ClosedPeriodsScreen';
+import { ExpenseDetailScreen } from '@features/expenses/screens/ExpenseDetailScreen';
+import { ExpenseLedgerScreen } from '@features/expenses/screens/ExpenseLedgerScreen';
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
@@ -85,6 +88,9 @@ export function RootNavigator() {
               <Stack.Screen name="AssignSalaryTemplate" component={AssignSalaryTemplateScreen} />
               <Stack.Screen name="IncomeLedger" component={IncomeLedgerScreen} />
               <Stack.Screen name="IncomeDetail" component={IncomeDetailScreen} />
+              <Stack.Screen name="ExpenseLedger" component={ExpenseLedgerScreen} />
+              <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
+              <Stack.Screen name="ClosedPeriods" component={ClosedPeriodsScreen} />
             </Stack.Navigator>
           </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />

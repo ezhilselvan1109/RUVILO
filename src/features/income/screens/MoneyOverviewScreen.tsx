@@ -9,6 +9,11 @@ import type {
   IncomeListItem,
 } from '@features/income/domain/incomePolicy';
 import {
+  isProtectedSalaryCategory,
+  type ExpenseCategoryItem,
+  type ExpenseListItem,
+} from '@features/expenses/domain/expensePolicy';
+import {
   AppButton,
   AppInput,
   BottomSheetModal,
@@ -26,11 +31,17 @@ export function MoneyOverviewScreen({
   refreshTrigger,
   onOpenIncomeLedger,
   onSelectIncome,
+  onOpenExpenseLedger,
+  onSelectExpense,
+  onOpenClosedPeriods,
   onManageBusinesses,
 }: {
   refreshTrigger: number;
   onOpenIncomeLedger: (openAddImmediately: boolean) => void;
   onSelectIncome: (incomeId: string) => void;
+  onOpenExpenseLedger?: (openAddImmediately: boolean) => void;
+  onSelectExpense?: (expenseId: string) => void;
+  onOpenClosedPeriods?: () => void;
   onManageBusinesses: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -43,7 +54,11 @@ export function MoneyOverviewScreen({
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [summary, setSummary] = useState<FinRecMetricsSummary | null>(null);
   const [recentItems, setRecentItems] = useState<IncomeListItem[]>([]);
+  const [recentExpenses, setRecentExpenses] = useState<ExpenseListItem[]>([]);
   const [totalIncomeCount, setTotalIncomeCount] = useState(0);
+  const [totalExpenseCount, setTotalExpenseCount] = useState(0);
+  const [totalActiveExpensePaise, setTotalActiveExpensePaise] = useState(toMoneyPaise(0));
+  const [closedMonthCount, setClosedMonthCount] = useState(0);
   const [showFinRecInfo, setShowFinRecInfo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -55,11 +70,25 @@ export function MoneyOverviewScreen({
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryNotice, setCategoryNotice] = useState<string | null>(null);
 
+  // Expense Categories modal state (FR-EXPENSE-003)
+  const [expenseCategoriesOpen, setExpenseCategoriesOpen] = useState(false);
+  const [expenseCategories, setExpenseCategories] = useState<ExpenseCategoryItem[]>([]);
+  const [newExpenseCategoryName, setNewExpenseCategoryName] = useState('');
+  const [editingExpenseCategory, setEditingExpenseCategory] = useState<ExpenseCategoryItem | null>(
+    null
+  );
+  const [expenseCategoryBusy, setExpenseCategoryBusy] = useState(false);
+  const [expenseCategoryNotice, setExpenseCategoryNotice] = useState<string | null>(null);
+
   const loadData = useCallback(async () => {
     if (!activeOwnerId || !activeBusinessId) {
       setSummary(null);
       setRecentItems([]);
+      setRecentExpenses([]);
       setTotalIncomeCount(0);
+      setTotalExpenseCount(0);
+      setTotalActiveExpensePaise(toMoneyPaise(0));
+      setClosedMonthCount(0);
       setLoading(false);
       return;
     }
@@ -67,12 +96,20 @@ export function MoneyOverviewScreen({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const uc = getAppContainer().incomeUseCases;
-      const [finRec, incRes] = await Promise.all([uc.getFinRecSummary(), uc.listIncome()]);
+      const container = getAppContainer();
+      const [finRec, incRes, expRes] = await Promise.all([
+        container.incomeUseCases.getFinRecSummary(),
+        container.incomeUseCases.listIncome(),
+        container.expenseUseCases.listExpenses(),
+      ]);
       setSummary(finRec);
       setIsArchivedBusiness(incRes.isArchivedBusiness);
       setTotalIncomeCount(incRes.totalActiveCount);
       setRecentItems(incRes.items.slice(0, 6));
+      setTotalExpenseCount(expRes.totalActiveCount);
+      setTotalActiveExpensePaise(expRes.totalActiveAmountPaise);
+      setRecentExpenses(expRes.items.slice(0, 5));
+      setClosedMonthCount(expRes.closedPeriodMonths.length);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load money overview.');
     } finally {
@@ -96,6 +133,65 @@ export function MoneyOverviewScreen({
     setNewCategoryName('');
     await loadCategories();
     setCategoriesOpen(true);
+  };
+
+  const loadExpenseCategories = useCallback(async () => {
+    if (!activeOwnerId || !activeBusinessId) return;
+    const rows = await getAppContainer().expenseUseCases.listExpenseCategories(true);
+    setExpenseCategories(rows);
+  }, [activeOwnerId, activeBusinessId]);
+
+  const handleOpenExpenseCategories = async () => {
+    setExpenseCategoryNotice(null);
+    setEditingExpenseCategory(null);
+    setNewExpenseCategoryName('');
+    await loadExpenseCategories();
+    setExpenseCategoriesOpen(true);
+  };
+
+  const handleSaveExpenseCategory = async () => {
+    if (expenseCategoryBusy) return;
+    setExpenseCategoryBusy(true);
+    setExpenseCategoryNotice(null);
+    try {
+      const uc = getAppContainer().expenseUseCases;
+      if (editingExpenseCategory) {
+        await uc.renameExpenseCategory(editingExpenseCategory.id, newExpenseCategoryName);
+        setEditingExpenseCategory(null);
+        setNewExpenseCategoryName('');
+        setExpenseCategoryNotice('Expense category renamed.');
+      } else {
+        await uc.createExpenseCategory(newExpenseCategoryName);
+        setNewExpenseCategoryName('');
+        setExpenseCategoryNotice('Expense category added.');
+      }
+      await Promise.all([loadExpenseCategories(), loadData()]);
+    } catch (err) {
+      setExpenseCategoryNotice(
+        err instanceof Error ? err.message : 'Unable to update expense category.'
+      );
+    } finally {
+      setExpenseCategoryBusy(false);
+    }
+  };
+
+  const handleToggleExpenseCategory = async (cat: ExpenseCategoryItem) => {
+    if (expenseCategoryBusy) return;
+    setExpenseCategoryBusy(true);
+    setExpenseCategoryNotice(null);
+    try {
+      await getAppContainer().expenseUseCases.setExpenseCategoryStatus(
+        cat.id,
+        cat.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+      );
+      await loadExpenseCategories();
+    } catch (err) {
+      setExpenseCategoryNotice(
+        err instanceof Error ? err.message : 'Unable to change expense category status.'
+      );
+    } finally {
+      setExpenseCategoryBusy(false);
+    }
   };
 
   const handleSaveCategory = async () => {
@@ -314,6 +410,56 @@ export function MoneyOverviewScreen({
               testID="money-manage-categories-btn"
             />
 
+            {/* Expense & Month Closing Controls (Feature 9) */}
+            {onOpenExpenseLedger ? (
+              <View style={{ gap: 10 }}>
+                <View style={styles.rowGap}>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      title="+ Record Expense"
+                      variant="primary"
+                      disabled={isArchivedBusiness}
+                      onPress={() => onOpenExpenseLedger(true)}
+                      testID="money-record-expense-btn"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      title="Expense Ledger"
+                      variant="secondary"
+                      onPress={() => onOpenExpenseLedger(false)}
+                      testID="money-open-expense-ledger-btn"
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.rowGap}>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      title="Expense Categories"
+                      variant="outline"
+                      size="md"
+                      onPress={() => {
+                        handleOpenExpenseCategories().catch(() => undefined);
+                      }}
+                      testID="money-manage-expense-categories-btn"
+                    />
+                  </View>
+                  {onOpenClosedPeriods ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title={closedMonthCount > 0 ? `Month Close (${closedMonthCount})` : 'Month Close'}
+                        variant="outline"
+                        size="md"
+                        onPress={onOpenClosedPeriods}
+                        testID="money-open-closed-periods-btn"
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+
             {/* Recent Income Entries */}
             <ListCard padding="md">
               <View style={{ gap: 10 }}>
@@ -372,6 +518,75 @@ export function MoneyOverviewScreen({
                 )}
               </View>
             </ListCard>
+
+            {/* Recent Expense Entries */}
+            {onOpenExpenseLedger ? (
+              <ListCard padding="md">
+                <View style={{ gap: 10 }}>
+                  <View style={styles.rowBetween}>
+                    <View>
+                      <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                        Recent Expense Entries
+                      </Text>
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+                        {totalExpenseCount} active ·{' '}
+                        {formatMinorUnits(totalActiveExpensePaise, activeCurrency)}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => onOpenExpenseLedger(false)}
+                      style={{
+                        minHeight: tokens.minTouchTargetDp,
+                        justifyContent: 'center',
+                        paddingHorizontal: 8,
+                      }}
+                    >
+                      <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '700' }}>
+                        View All →
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {recentExpenses.length === 0 ? (
+                    <EmptyState
+                      iconGlyph="₹"
+                      title="No Expenses Recorded Yet"
+                      description="Record rent, electricity, supplier bills, or transport outflows offline via Cash, UPI, Bank, or Card."
+                      actionLabel={!isArchivedBusiness ? '+ Record First Expense' : undefined}
+                      onAction={!isArchivedBusiness ? () => onOpenExpenseLedger(true) : undefined}
+                    />
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      {recentExpenses.map((item) => (
+                        <TransactionRow
+                          key={item.id}
+                          title={item.vendorName || item.description || item.categoryName}
+                          categoryName={item.categoryName}
+                          dateIso={item.transactionDate}
+                          amountPaise={item.amountPaise}
+                          currencyCode={activeCurrency}
+                          direction="OUTFLOW"
+                          paymentMethod={item.paymentMethod}
+                          statusBadge={
+                            item.status === 'REVERSED'
+                              ? 'REVERSED'
+                              : item.isSalaryLinked
+                                ? 'SALARY_LINKED'
+                                : item.isClosedMonth
+                                  ? 'CLOSED_MONTH'
+                                  : item.attachment
+                                    ? 'HAS_RECEIPT'
+                                    : undefined
+                          }
+                          onPress={() => onSelectExpense?.(item.id)}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </ListCard>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -505,6 +720,149 @@ export function MoneyOverviewScreen({
               ) : null}
             </View>
           ))}
+        </View>
+      </BottomSheetModal>
+
+      <BottomSheetModal
+        visible={expenseCategoriesOpen}
+        title="Expense Categories"
+        subtitle={`${activeBusinessName ?? 'Business'} · Salary Payments stays protected`}
+        onClose={() => setExpenseCategoriesOpen(false)}
+      >
+        {expenseCategoryNotice ? (
+          <ToastBanner
+            visible
+            tone={
+              expenseCategoryNotice.toLowerCase().includes('unable') ||
+              expenseCategoryNotice.toLowerCase().includes('already') ||
+              expenseCategoryNotice.toLowerCase().includes('archived') ||
+              expenseCategoryNotice.toLowerCase().includes('protected') ||
+              expenseCategoryNotice.toLowerCase().includes('invalid')
+                ? 'error'
+                : 'success'
+            }
+            title="Expense Category Update"
+            message={expenseCategoryNotice}
+            onDismiss={() => setExpenseCategoryNotice(null)}
+          />
+        ) : null}
+
+        {!isArchivedBusiness ? (
+          <View style={{ gap: 8 }}>
+            <AppInput
+              label={
+                editingExpenseCategory
+                  ? `Rename "${editingExpenseCategory.name}"`
+                  : 'New Custom Expense Category'
+              }
+              value={newExpenseCategoryName}
+              onChangeText={setNewExpenseCategoryName}
+              placeholder="e.g. Fuel & Local Transport"
+              testID="expense-category-name-input"
+            />
+            <View style={styles.rowGap}>
+              {editingExpenseCategory ? (
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    title="Cancel"
+                    variant="outline"
+                    size="md"
+                    onPress={() => {
+                      setEditingExpenseCategory(null);
+                      setNewExpenseCategoryName('');
+                    }}
+                  />
+                </View>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  title={editingExpenseCategory ? 'Save Name' : '+ Add Category'}
+                  variant="primary"
+                  size="md"
+                  loading={expenseCategoryBusy}
+                  onPress={() => {
+                    handleSaveExpenseCategory().catch(() => undefined);
+                  }}
+                  testID="save-expense-category-btn"
+                />
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        <View style={{ gap: 8 }}>
+          {expenseCategories.map((cat) => {
+            const isProtected = isProtectedSalaryCategory(cat);
+            return (
+              <View
+                key={cat.id}
+                style={[
+                  styles.catRow,
+                  {
+                    borderColor: tokens.colors.border,
+                    backgroundColor: tokens.colors.surfaceElevated,
+                    borderRadius: tokens.radius.md,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                    {cat.name}
+                  </Text>
+                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                    {isProtected
+                      ? 'System Protected · Payroll Only'
+                      : `${cat.isSystemDefault ? 'System Default' : 'Custom'} · ${cat.status === 'ACTIVE' ? 'Active' : 'Inactive'}`}
+                  </Text>
+                </View>
+
+                {!isArchivedBusiness && !isProtected ? (
+                  <View style={styles.catActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setEditingExpenseCategory(cat);
+                        setNewExpenseCategoryName(cat.name);
+                      }}
+                      style={[
+                        styles.catActionBtn,
+                        { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm },
+                      ]}
+                    >
+                      <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '600' }}>
+                        Rename
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        handleToggleExpenseCategory(cat).catch(() => undefined);
+                      }}
+                      style={[
+                        styles.catActionBtn,
+                        { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            cat.status === 'ACTIVE'
+                              ? tokens.colors.warning
+                              : tokens.colors.success,
+                          fontSize: 12,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : isProtected ? (
+                  <StatusPill label="Protected" tone="info" />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       </BottomSheetModal>
     </>

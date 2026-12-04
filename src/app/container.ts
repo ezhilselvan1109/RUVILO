@@ -45,6 +45,16 @@ import {
 } from '@features/income/repositories/IncomeRepository';
 import { LocalAttachmentStorageService } from '@features/income/services/AttachmentStorageService';
 import { IncomeUseCases } from '@features/income/use-cases/IncomeUseCases';
+import {
+  SQLiteClosedPeriodRepository,
+  type ClosedPeriodRepository,
+} from '@features/expenses/repositories/ClosedPeriodRepository';
+import {
+  SQLiteExpenseRepository,
+  type ExpenseRepository,
+} from '@features/expenses/repositories/ExpenseRepository';
+import { ExpenseUseCases } from '@features/expenses/use-cases/ExpenseUseCases';
+import { PeriodClosingUseCases } from '@features/expenses/use-cases/PeriodClosingUseCases';
 import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
 import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
@@ -64,6 +74,8 @@ export interface AppContainer {
   readonly salaryRepo: SalaryStructureRepository;
   readonly salaryTemplateRepo: SalaryTemplateRepository;
   readonly incomeRepo: IncomeRepository;
+  readonly expenseRepo: ExpenseRepository;
+  readonly closedPeriodRepo: ClosedPeriodRepository;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
@@ -74,6 +86,8 @@ export interface AppContainer {
   readonly salaryUseCases: SalaryUseCases;
   readonly salaryTemplateUseCases: SalaryTemplateUseCases;
   readonly incomeUseCases: IncomeUseCases;
+  readonly expenseUseCases: ExpenseUseCases;
+  readonly periodClosingUseCases: PeriodClosingUseCases;
   readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
@@ -148,6 +162,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const salaryRepo = new SQLiteSalaryStructureRepository(connection, txManager);
   const salaryTemplateRepo = new SQLiteSalaryTemplateRepository(connection, txManager);
   const incomeRepo = new SQLiteIncomeRepository(connection, txManager);
+  const expenseRepo = new SQLiteExpenseRepository(connection, txManager);
+  const closedPeriodRepo = new SQLiteClosedPeriodRepository(connection, txManager);
   const attachmentStorage = new LocalAttachmentStorageService(
     Paths.document.uri,
     fs,
@@ -185,6 +201,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const salaryUseCases = new SalaryUseCases(salaryRepo, random16);
   const salaryTemplateUseCases = new SalaryTemplateUseCases(salaryTemplateRepo, random16);
   const incomeUseCases = new IncomeUseCases(incomeRepo, categoryRepo, attachmentStorage, random16);
+  const expenseUseCases = new ExpenseUseCases(expenseRepo, categoryRepo, attachmentStorage, random16);
+  const periodClosingUseCases = new PeriodClosingUseCases(closedPeriodRepo, random16);
 
   activeContainer = {
     connection,
@@ -199,6 +217,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     salaryRepo,
     salaryTemplateRepo,
     incomeRepo,
+    expenseRepo,
+    closedPeriodRepo,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
@@ -209,6 +229,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     salaryUseCases,
     salaryTemplateUseCases,
     incomeUseCases,
+    expenseUseCases,
+    periodClosingUseCases,
     securityUseCases,
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
