@@ -7,7 +7,7 @@
 - **Branch:** `dev`
 - **Reviewed Baseline Commit (`HEAD` & `origin/dev`):** `31b7ab6cd8ef2735bc388883b8359b4212bf619a` (`feat(wave-3): implement salary advance management (W3-F6)`) *(following pre-implementation baseline `6725251290e21984fa16d7fdcc02e4c765c5dff6`)*
 - **Git Action Taken During Review:** Documentation consistency updates and creation of this review report only; **zero commit or push performed**.
-- **Review Verdict:** **READY FOR OWNER APPROVAL GATE (`W3-F6` remains `REVIEW / APPROVAL_PENDING`, awaiting `F6-T12` explicit Project Owner approval)**
+- **Review & Approval Outcome:** **REVIEW PASSED -> `OWNER_APPROVED` (`2026-12-04`, `F6-T12 COMPLETED`; recorded in [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md))** *(Historical review verdict prior to sign-off: `REVIEW / APPROVAL_PENDING` on baseline `31b7ab6cd8ef2735bc388883b8359b4212bf619a`, review commit `5dbecf06b76556fd54ca7a1e7c497a1108880c53`)*
 
 ---
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | **`WAVE-2`** (`W2-F3`..`W2-F10`) | **`COMPLETED / OWNER_APPROVED`** (`2026-12-04`) | Preserved; all `6` deferred QA items remain explicitly open |
 | **`W3-Q1`–`W3-Q10`** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) | Preserved across requirements, planning, and tracking docs |
-| **`W3-F6` (`Salary Advance`)** | **`REVIEW / APPROVAL_PENDING`** | `F6-T01`–`F6-T11` verified; **`F6-T12` awaits explicit Owner sign-off** |
+| **`W3-F6` (`Salary Advance`)** | **`OWNER_APPROVED` (`2026-12-04`)** | **`F6-T01`–`F6-T12` `COMPLETED`** *(reviewed at `31b7ab6`; approved via [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md))* |
 | **`WAVE-3`** | **`IN_PROGRESS`** | Sequential `W3-F6` review active; `W3-F7` gated |
 | **`W3-F7` (`Payroll & Installments`)** | **`NOT_STARTED / NOT_AUTHORIZED`** | Zero payroll feature files present; blocked on `W3-F6` approval + separate authorization |
 | **`WAVE-4`** | **`NOT_STARTED / NOT_AUTHORIZED`** | Untouched |
@@ -117,8 +117,8 @@ Updated `5` planning/completion documents (leaving code, migrations, `CHANGELOG.
 
 ---
 
-## 8. Final Decision Gate & Next Step
+## 8. Final Decision Gate & Owner Closure Update (`2026-12-04`)
 
-- **`W3-F6` (`Salary Advance`)** passes technical, functional, architectural (`schema v2`), tenant-isolation, offline/atomic transaction, and automated test review with **zero blockers, high, or unresolved medium findings**.
-- Per mandatory Project Owner governance rules, **`W3-F6` remains at `REVIEW / APPROVAL_PENDING` (`F6-T12`)** and **`W3-F7` (`Payroll & Installments`) remains `NOT_STARTED / NOT_AUTHORIZED`**.
-- **Required Next Step:** Explicit **Project Owner approval of `W3-F6`** (`F6-T12`) and separate explicit authorization before any `W3-F7` or planned `schema v3` work begins.
+- **`W3-F6` (`Salary Advance`)** passed technical, functional, architectural (`schema v2`), tenant-isolation, offline/atomic transaction, and automated test review with **zero blockers, high, or unresolved medium findings**.
+- On `2026-12-04`, following this review (`5dbecf06b76556fd54ca7a1e7c497a1108880c53`), the Project Owner explicitly approved **`W3-F6`** (`F6-T12 = COMPLETED`), transitioning `W3-F6` to **`OWNER_APPROVED`** (recorded in [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md)).
+- **`WAVE-3` remains `IN_PROGRESS`**, and **`W3-F7` (`Payroll & Installments`) remains `NOT_STARTED / NOT_AUTHORIZED`** pending separate explicit Project Owner start authorization (including planned `schema v3`).

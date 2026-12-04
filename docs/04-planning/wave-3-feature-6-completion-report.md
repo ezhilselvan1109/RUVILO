@@ -1,16 +1,16 @@
 # RUVILO — Wave 3 Feature 6 (`Salary Advance`) Completion Report (`W3-F6`)
 
-- **Document Type:** Feature Implementation Completion Report (Awaiting Final Project Owner Sign-Off)
+- **Document Type:** Feature Implementation Completion Report (`OWNER_APPROVED — 2026-12-04`)
 - **Feature:** `W3-F6` — Wave 3, Feature 6: **Salary Advance** (`src/features/advances/`)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev` (starting baseline `6725251290e21984fa16d7fdcc02e4c765c5dff6`; implementation committed at `31b7ab6cd8ef2735bc388883b8359b4212bf619a`)
-- **Feature Governance Status:** **`REVIEW / APPROVAL_PENDING`** *(Start authorized `2026-12-04`; final `OWNER_APPROVED` sign-off pending Owner review)*
+- **Feature Governance Status:** **`OWNER_APPROVED` (`2026-12-04`)** *(Start authorized `2026-12-04`; final `OWNER_APPROVED` recorded after [wave-3-feature-6-final-review-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-final-review-report.md) in [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md))*
 - **Wave & Scope Boundaries:** `WAVE-2 = COMPLETED / OWNER_APPROVED` · `WAVE-3 = IN_PROGRESS` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v2` unchanged (`Schema v3` planned for `W3-F7` only; NOT implemented)
 
 ---
 
-## 1. Completed Task IDs (`F6-T01`–`F6-T11`; `F6-T12` Pending Owner Gate)
+## 1. Completed Task IDs (`F6-T01`–`F6-T12` `COMPLETED`)
 
 | Task ID | Scope Summary | Status |
 |---|---|---|
@@ -25,7 +25,7 @@
 | `F6-T09` | Android `arm64-v8a` Release APK (`app-release.apk`, `45,418,685` B) | **Completed** |
 | `F6-T10` | Physical OPPO A16 (`CPH2269`) offline QA + `19` screenshots (`docs/03-ui-ux/device-verification/f6_*.png`) | **Completed** |
 | `F6-T11` | `W3-F6` Completion Report & governance synchronization (`TASKS.md`, `CHANGELOG.md`, `docs/04-planning/*`) | **Completed** |
-| `F6-T12` | Final Project Owner Approval Gate for `W3-F6` | **`APPROVAL_PENDING`** *(Not yet granted)* |
+| `F6-T12` | Final Project Owner Approval Gate for `W3-F6` | **`COMPLETED` (`OWNER_APPROVED — 2026-12-04`)** |
 
 ---
 
@@ -140,5 +140,5 @@ Executed cleanly after the final source edit:
 
 ## 11. Git Branch, `HEAD`, Working-Tree & Boundary Confirmations
 
-- **Branch:** `dev` (`HEAD` & `origin/dev` at `31b7ab6cd8ef2735bc388883b8359b4212bf619a`; subsequent documentation consistency review recorded in [wave-3-feature-6-final-review-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-final-review-report.md) without commit or push)
-- **Wave Boundaries Confirmed:** **`W3-F7 = NOT_STARTED / NOT_AUTHORIZED`**, **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**, **`W3-F6 = REVIEW / APPROVAL_PENDING`** *(awaits separate explicit Project Owner approval before advancing to `W3-F7`)*.
+- **Branch:** `dev` (`HEAD` & `origin/dev` reviewed at `31b7ab6cd8ef2735bc388883b8359b4212bf619a` / `5dbecf06b76556fd54ca7a1e7c497a1108880c53`; formal approval recorded in [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md) without commit or push)
+- **Wave Boundaries Confirmed:** **`W3-F7 = NOT_STARTED / NOT_AUTHORIZED`**, **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**, **`W3-F6 = OWNER_APPROVED` (`2026-12-04`)** *(requires separate explicit Owner authorization before starting `W3-F7`)*.
