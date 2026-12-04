@@ -8,12 +8,16 @@ import { formatMinorUnits, toMoneyPaise, type MoneyPaise } from '@core/domain/Mo
 import { useSessionStore } from '@core/session/SessionStore';
 import {
   DEFAULT_HALF_DAY_RATIO_BPS,
+  DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
   defaultProrationBasisForSalaryType,
   formatBpsAsMultiplierInput,
   formatBpsAsPercentInput,
+  formatStandardWorkMinutesLabel,
   getOvertimeRuleLabel,
   getProrationBasisLabel,
   getSalaryTypeLabel,
+  MAX_STANDARD_WORK_MINUTES_PER_DAY,
+  MIN_STANDARD_WORK_MINUTES_PER_DAY,
   parseMultiplierInputToBps,
   parsePercentInputToBps,
   shiftBusinessDateByDays,
@@ -151,6 +155,9 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
   const [overtimeFixedPaise, setOvertimeFixedPaise] = useState<MoneyPaise | null>(toMoneyPaise(0));
   const [overtimeMultiplierText, setOvertimeMultiplierText] = useState<string>('1.5');
   const [prorationBasis, setProrationBasis] = useState<ProrationBasis>('CALENDAR_DAYS');
+  const [standardWorkMinutesText, setStandardWorkMinutesText] = useState<string>(
+    String(DEFAULT_STANDARD_WORK_MINUTES_PER_DAY)
+  );
   const [effectiveFromDate, setEffectiveFromDate] = useState<string>(todayLocalBusinessDate());
 
   // Historical effective-date check state
@@ -175,6 +182,7 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
       setOvertimeFixedPaise(toMoneyPaise(0));
       setOvertimeMultiplierText('1.5');
       setProrationBasis('CALENDAR_DAYS');
+      setStandardWorkMinutesText(String(DEFAULT_STANDARD_WORK_MINUTES_PER_DAY));
       setEffectiveFromDate(
         loaded.latestFinalizedPeriodEndDate && loaded.latestFinalizedPeriodEndDate >= today
           ? shiftBusinessDateByDays(loaded.latestFinalizedPeriodEndDate, 1)
@@ -200,6 +208,7 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
       setOvertimeMultiplierText('1.5');
     }
     setProrationBasis(cur.prorationBasis);
+    setStandardWorkMinutesText(String(cur.standardWorkMinutesPerDay));
 
     const minAllowedStart =
       loaded.latestFinalizedPeriodEndDate &&
@@ -289,6 +298,24 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
       overtimeRateValue = parsedMult.bps;
     }
 
+    const trimmedStdMin = standardWorkMinutesText.trim();
+    const standardWorkMinutesPerDay =
+      trimmedStdMin.length === 0
+        ? DEFAULT_STANDARD_WORK_MINUTES_PER_DAY
+        : /^\d+$/.test(trimmedStdMin)
+          ? Number(trimmedStdMin)
+          : NaN;
+    if (
+      !Number.isInteger(standardWorkMinutesPerDay) ||
+      standardWorkMinutesPerDay < MIN_STANDARD_WORK_MINUTES_PER_DAY ||
+      standardWorkMinutesPerDay > MAX_STANDARD_WORK_MINUTES_PER_DAY
+    ) {
+      return {
+        ok: false as const,
+        error: `Standard work minutes/day must be a whole number between ${MIN_STANDARD_WORK_MINUTES_PER_DAY} and ${MAX_STANDARD_WORK_MINUTES_PER_DAY}.`,
+      };
+    }
+
     return {
       ok: true as const,
       payload: {
@@ -301,6 +328,7 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
         overtimeRateType,
         overtimeRateValue,
         prorationBasis,
+        standardWorkMinutesPerDay,
         effectiveFromDate,
       },
     };
@@ -315,6 +343,7 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
     overtimeFixedPaise,
     overtimeMultiplierText,
     prorationBasis,
+    standardWorkMinutesText,
     effectiveFromDate,
   ]);
 
@@ -556,6 +585,11 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
                     value={getProrationBasisLabel(current.prorationBasis)}
                   />
                   <SummaryMetric
+                    label="Work Shift / Day"
+                    value={formatStandardWorkMinutesLabel(current.standardWorkMinutesPerDay)}
+                    tabular
+                  />
+                  <SummaryMetric
                     label="Template Provenance"
                     value={
                       current.sourceTemplateName
@@ -659,6 +693,17 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
                   testID="salary-halfday-input"
                 />
               ) : null}
+
+              <AppInput
+                label="Standard Work Minutes / Day"
+                value={standardWorkMinutesText}
+                onChangeText={setStandardWorkMinutesText}
+                keyboardType="number-pad"
+                editable={!isReadOnly && !saving}
+                placeholder={String(DEFAULT_STANDARD_WORK_MINUTES_PER_DAY)}
+                helperText="Daily shift minutes (default 480 min = 8h; used for Hourly & Multiplier OT)."
+                testID="salary-std-work-minutes-input"
+              />
 
               <SelectDropdown
                 label="Overtime Calculation Rule (OD-011)"
@@ -861,7 +906,8 @@ export function SalaryStructureScreen({ route, navigation }: Props) {
                         {formatMinorUnits(rev.standardDeductionsPaise, activeCurrencyCode)}
                       </Text>
                       <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                        Half-Day {formatBpsAsPercentInput(rev.halfDayRatioBps)}% · OT:{' '}
+                        Half-Day {formatBpsAsPercentInput(rev.halfDayRatioBps)}% · Shift{' '}
+                        {formatStandardWorkMinutesLabel(rev.standardWorkMinutesPerDay)} · OT:{' '}
                         {formatOvertimeSummary(
                           rev.overtimeRateType,
                           rev.overtimeRateValue,

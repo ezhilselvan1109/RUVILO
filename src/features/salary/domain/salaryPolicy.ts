@@ -1,5 +1,5 @@
 import { parseBusinessDate, type BusinessDate } from '@core/domain/BusinessDate';
-import { toMoneyPaise, type MoneyPaise } from '@core/domain/MoneyPaise';
+import { roundHalfUpBigInt, toMoneyPaise, type MoneyPaise } from '@core/domain/MoneyPaise';
 import { DomainRuleError, ValidationError } from '@core/errors/AppError';
 import type { EmployeeRecord, EmployeeStatus } from '@features/employees/domain/employeePolicy';
 
@@ -16,6 +16,9 @@ export const DEFAULT_HALF_DAY_RATIO_BPS = 5000;
 export const MIN_HALF_DAY_RATIO_BPS = 0;
 export const MAX_HALF_DAY_RATIO_BPS = 10000;
 export const MAX_MULTIPLIER_BPS = 100000; // 10.00x upper sanity cap
+export const DEFAULT_STANDARD_WORK_MINUTES_PER_DAY = 480;
+export const MIN_STANDARD_WORK_MINUTES_PER_DAY = 1;
+export const MAX_STANDARD_WORK_MINUTES_PER_DAY = 1440;
 
 export interface SalaryStructureRecord {
   id: string;
@@ -29,6 +32,7 @@ export interface SalaryStructureRecord {
   overtimeRateType: OvertimeRateType;
   overtimeRateValue: number;
   prorationBasis: ProrationBasis;
+  standardWorkMinutesPerDay: number;
   effectiveFromDate: BusinessDate;
   currentVersion: number;
   sourceTemplateId: string | null;
@@ -53,6 +57,7 @@ export interface SalaryStructureHistoryRecord {
   overtimeRateType: OvertimeRateType;
   overtimeRateValue: number;
   prorationBasis: ProrationBasis;
+  standardWorkMinutesPerDay: number;
   effectiveFromDate: BusinessDate;
   effectiveToDate: BusinessDate | null;
   sourceTemplateId: string | null;
@@ -100,6 +105,7 @@ export interface CompensationConfigInput {
   overtimeRateType?: OvertimeRateType;
   overtimeRateValue?: number;
   prorationBasis?: ProrationBasis;
+  standardWorkMinutesPerDay?: number;
 }
 
 export interface NormalizedCompensationConfig {
@@ -111,6 +117,7 @@ export interface NormalizedCompensationConfig {
   overtimeRateType: OvertimeRateType;
   overtimeRateValue: number;
   prorationBasis: ProrationBasis;
+  standardWorkMinutesPerDay: number;
 }
 
 export interface SalaryStructureInput extends CompensationConfigInput {
@@ -194,6 +201,72 @@ export function resolveAndValidateProrationBasis(
   return normalized;
 }
 
+export function validateStandardWorkMinutesPerDay(rawMinutes?: number | null): number {
+  const value = rawMinutes ?? DEFAULT_STANDARD_WORK_MINUTES_PER_DAY;
+  if (
+    !Number.isInteger(value) ||
+    value < MIN_STANDARD_WORK_MINUTES_PER_DAY ||
+    value > MAX_STANDARD_WORK_MINUTES_PER_DAY
+  ) {
+    throw new ValidationError(
+      `Standard working minutes per day must be an integer between ${MIN_STANDARD_WORK_MINUTES_PER_DAY} and ${MAX_STANDARD_WORK_MINUTES_PER_DAY} (default ${DEFAULT_STANDARD_WORK_MINUTES_PER_DAY}).`
+    );
+  }
+  return value;
+}
+
+export function formatStandardWorkMinutesLabel(minutes: number): string {
+  const safe =
+    Number.isInteger(minutes) && minutes > 0 ? minutes : DEFAULT_STANDARD_WORK_MINUTES_PER_DAY;
+  const hrs = Math.floor(safe / 60);
+  const mins = safe % 60;
+  if (mins === 0) {
+    return `${safe} min (${hrs}h)`;
+  }
+  return `${safe} min (${hrs}h ${mins}m)`;
+}
+
+/**
+ * Computes overtime pay in minor units (signed allowed for attendance correction deltas)
+ * using exact BigInt arithmetic and W3-Q5 standard work-minutes hourly parity.
+ */
+export function computeOvertimePayPaise(params: {
+  overtimeMinutes: number;
+  salaryType: SalaryType;
+  baseAmountPaise: number;
+  overtimeRateType: OvertimeRateType;
+  overtimeRateValue: number;
+  standardWorkMinutesPerDay: number;
+  daysInMonth: number;
+}): number {
+  const { overtimeMinutes, overtimeRateType, overtimeRateValue } = params;
+  if (overtimeMinutes === 0 || overtimeRateType === 'NONE' || overtimeRateType === 'MANUAL') {
+    return 0;
+  }
+
+  const stdMinutes =
+    params.standardWorkMinutesPerDay > 0
+      ? params.standardWorkMinutesPerDay
+      : DEFAULT_STANDARD_WORK_MINUTES_PER_DAY;
+
+  if (overtimeRateType === 'FIXED_HOURLY') {
+    return roundHalfUpBigInt(BigInt(overtimeMinutes) * BigInt(overtimeRateValue), 60n);
+  }
+
+  // MULTIPLIER (overtimeRateValue in basis points, e.g. 15000 = 1.50x)
+  const otNum =
+    BigInt(overtimeMinutes) * BigInt(params.baseAmountPaise) * BigInt(overtimeRateValue);
+  switch (params.salaryType) {
+    case 'HOURLY':
+      return roundHalfUpBigInt(otNum, 60n * 10000n);
+    case 'DAILY':
+      return roundHalfUpBigInt(otNum, BigInt(stdMinutes) * 10000n);
+    case 'MONTHLY':
+    case 'FIXED':
+      return roundHalfUpBigInt(otNum, BigInt(params.daysInMonth) * BigInt(stdMinutes) * 10000n);
+  }
+}
+
 export function validateHalfDayRatioBps(
   salaryType: SalaryType,
   rawBps?: number | null
@@ -270,6 +343,9 @@ export function validateCompensationFields(
     input.overtimeRateValue
   );
   const prorationBasis = resolveAndValidateProrationBasis(salaryType, input.prorationBasis);
+  const standardWorkMinutesPerDay = validateStandardWorkMinutesPerDay(
+    input.standardWorkMinutesPerDay
+  );
 
   return {
     salaryType,
@@ -280,6 +356,7 @@ export function validateCompensationFields(
     overtimeRateType,
     overtimeRateValue,
     prorationBasis,
+    standardWorkMinutesPerDay,
   };
 }
 

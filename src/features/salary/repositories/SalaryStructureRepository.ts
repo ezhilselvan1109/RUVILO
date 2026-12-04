@@ -7,6 +7,7 @@ import type { SQLiteConnection } from '@database/types';
 import type { EmployeeStatus } from '@features/employees/domain/employeePolicy';
 import {
   assertSalaryMutationAllowed,
+  DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
   shiftBusinessDateByDays,
   type EmployeeSalaryDirectoryEntry,
   type EmployeeSalaryDirectoryResult,
@@ -32,6 +33,7 @@ export interface SalaryStructureDbRow {
   overtime_rate_type: OvertimeRateType;
   overtime_rate_value: number;
   proration_basis: ProrationBasis;
+  standard_work_minutes_per_day: number;
   effective_from_date: string;
   current_version: number;
   source_template_id: string | null;
@@ -56,6 +58,7 @@ export interface SalaryHistoryDbRow {
   overtime_rate_type: OvertimeRateType;
   overtime_rate_value: number;
   proration_basis: ProrationBasis;
+  standard_work_minutes_per_day: number;
   effective_from_date: string;
   effective_to_date: string | null;
   source_template_id: string | null;
@@ -117,6 +120,8 @@ export function mapSalaryStructureRow(row: SalaryStructureDbRow): SalaryStructur
     overtimeRateType: row.overtime_rate_type,
     overtimeRateValue: row.overtime_rate_value,
     prorationBasis: row.proration_basis,
+    standardWorkMinutesPerDay:
+      row.standard_work_minutes_per_day ?? DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
     effectiveFromDate: row.effective_from_date as BusinessDate,
     currentVersion: row.current_version,
     sourceTemplateId: row.source_template_id ?? null,
@@ -143,6 +148,8 @@ export function mapSalaryHistoryRow(row: SalaryHistoryDbRow): SalaryStructureHis
     overtimeRateType: row.overtime_rate_type,
     overtimeRateValue: row.overtime_rate_value,
     prorationBasis: row.proration_basis,
+    standardWorkMinutesPerDay:
+      row.standard_work_minutes_per_day ?? DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
     effectiveFromDate: row.effective_from_date as BusinessDate,
     effectiveToDate: (row.effective_to_date ?? null) as BusinessDate | null,
     sourceTemplateId: row.source_template_id ?? null,
@@ -220,11 +227,11 @@ export async function applySalaryStructureMutationInTx(
       `INSERT INTO salary_structures (
         id, business_id, employee_id, salary_type, base_amount_paise,
         allowances_paise, standard_deductions_paise, half_day_ratio_bps,
-        overtime_rate_type, overtime_rate_value, proration_basis,
+        overtime_rate_type, overtime_rate_value, proration_basis, standard_work_minutes_per_day,
         effective_from_date, current_version,
         source_template_id, source_template_version, source_template_name_snapshot, applied_from_template_at_utc,
         created_at_utc, updated_at_utc
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?);`,
       [
         params.salaryStructureId,
         scope.businessId,
@@ -237,6 +244,7 @@ export async function applySalaryStructureMutationInTx(
         params.input.overtimeRateType,
         params.input.overtimeRateValue,
         params.input.prorationBasis,
+        params.input.standardWorkMinutesPerDay,
         params.input.effectiveFromDate,
         params.input.sourceTemplateId,
         params.input.sourceTemplateVersion,
@@ -252,10 +260,10 @@ export async function applySalaryStructureMutationInTx(
         id, business_id, employee_id, salary_structure_id, version_number,
         salary_type, base_amount_paise, allowances_paise, standard_deductions_paise,
         half_day_ratio_bps, overtime_rate_type, overtime_rate_value, proration_basis,
-        effective_from_date, effective_to_date,
+        standard_work_minutes_per_day, effective_from_date, effective_to_date,
         source_template_id, source_template_version, source_template_name_snapshot, applied_from_template_at_utc,
         recorded_at_utc
-      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?);`,
       [
         params.historyId,
         scope.businessId,
@@ -269,6 +277,7 @@ export async function applySalaryStructureMutationInTx(
         params.input.overtimeRateType,
         params.input.overtimeRateValue,
         params.input.prorationBasis,
+        params.input.standardWorkMinutesPerDay,
         params.input.effectiveFromDate,
         params.input.sourceTemplateId,
         params.input.sourceTemplateVersion,
@@ -316,10 +325,10 @@ export async function applySalaryStructureMutationInTx(
       id, business_id, employee_id, salary_structure_id, version_number,
       salary_type, base_amount_paise, allowances_paise, standard_deductions_paise,
       half_day_ratio_bps, overtime_rate_type, overtime_rate_value, proration_basis,
-      effective_from_date, effective_to_date,
+      standard_work_minutes_per_day, effective_from_date, effective_to_date,
       source_template_id, source_template_version, source_template_name_snapshot, applied_from_template_at_utc,
       recorded_at_utc
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?);`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?);`,
     [
       params.historyId,
       scope.businessId,
@@ -334,6 +343,7 @@ export async function applySalaryStructureMutationInTx(
       params.input.overtimeRateType,
       params.input.overtimeRateValue,
       params.input.prorationBasis,
+      params.input.standardWorkMinutesPerDay,
       params.input.effectiveFromDate,
       params.input.sourceTemplateId,
       params.input.sourceTemplateVersion,
@@ -353,6 +363,7 @@ export async function applySalaryStructureMutationInTx(
          overtime_rate_type = ?,
          overtime_rate_value = ?,
          proration_basis = ?,
+         standard_work_minutes_per_day = ?,
          effective_from_date = ?,
          current_version = ?,
          source_template_id = ?,
@@ -370,6 +381,7 @@ export async function applySalaryStructureMutationInTx(
       params.input.overtimeRateType,
       params.input.overtimeRateValue,
       params.input.prorationBasis,
+      params.input.standardWorkMinutesPerDay,
       params.input.effectiveFromDate,
       nextVersion,
       params.input.sourceTemplateId,

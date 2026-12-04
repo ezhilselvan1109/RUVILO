@@ -15,6 +15,7 @@ import {
   validateHalfDayRatioBps,
   validateOvertimeConfig,
   validateSalaryStructureInput,
+  validateStandardWorkMinutesPerDay,
 } from '@features/salary/domain/salaryPolicy';
 
 describe('Feature 5 — Salary Domain Policy (OD-003, OD-011, FR-SALARY-001/002)', () => {
@@ -159,6 +160,15 @@ describe('Feature 5 — Salary Domain Policy (OD-003, OD-011, FR-SALARY-001/002)
     expect(parseMultiplierInputToBps('1.5')).toEqual({ ok: true, bps: 15000 });
     expect(formatBpsAsMultiplierInput(15000)).toBe('1.5');
     expect(formatBpsAsMultiplierInput(20000)).toBe('2');
+
+    // Standard work minutes per day (W3-Q5 / F7-T03)
+    expect(validateStandardWorkMinutesPerDay(undefined)).toBe(480);
+    expect(validateStandardWorkMinutesPerDay(540)).toBe(540);
+    expect(validateStandardWorkMinutesPerDay(1)).toBe(1);
+    expect(validateStandardWorkMinutesPerDay(1440)).toBe(1440);
+    expect(() => validateStandardWorkMinutesPerDay(0)).toThrow(ValidationError);
+    expect(() => validateStandardWorkMinutesPerDay(1441)).toThrow(ValidationError);
+    expect(() => validateStandardWorkMinutesPerDay(480.5)).toThrow(ValidationError);
   });
 
   test('shifts calendar dates cleanly across month & leap boundaries and enforces revision guards', () => {

@@ -8,7 +8,7 @@ import {
 import { useSessionStore } from '@core/session/SessionStore';
 import { MigrationRunner } from '@database/MigrationRunner';
 import { TransactionManager } from '@database/TransactionManager';
-import { APP_MIGRATIONS } from '@database/migrations';
+import { APP_MIGRATIONS, LATEST_SCHEMA_VERSION } from '@database/migrations';
 import { MIGRATION_0001_INITIAL_MVP_SCHEMA } from '@database/migrations/0001_initial_mvp_schema';
 import { SQLiteBusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository } from '@database/repositories/OwnerRepository';
@@ -196,7 +196,7 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
         joiningDate: '2026-01-01',
       });
 
-      // 1. Create Cashier template = Rs 18,000 Monthly
+      // 1. Create Cashier template = Rs 18,000 Monthly (510 std work min/day)
       const cashierV1 = await templateUseCases.createSalaryTemplate({
         templateName: 'Cashier',
         salaryType: 'MONTHLY',
@@ -204,7 +204,9 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
         halfDayRatioBps: 5000,
         overtimeRateType: 'FIXED_HOURLY',
         overtimeRateValue: 10000,
+        standardWorkMinutesPerDay: 510,
       });
+      expect(cashierV1.standardWorkMinutesPerDay).toBe(510);
 
       // 2. Assign Cashier to Kumar, Ravi, Suresh effective 2026-01-01
       const assignRes = await templateUseCases.assignSalaryTemplate({
@@ -217,6 +219,7 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
       for (const empId of [kumar.id, ravi.id, suresh.id]) {
         const overview = await salaryUseCases.getEmployeeSalaryOverview(empId);
         expect(overview.currentStructure?.baseAmountPaise).toBe(toMoneyPaise(1800000));
+        expect(overview.currentStructure?.standardWorkMinutesPerDay).toBe(510);
         expect(overview.currentStructure?.sourceTemplateId).toBe(cashierV1.id);
         expect(overview.currentStructure?.sourceTemplateVersion).toBe(1);
         expect(overview.currentStructure?.sourceTemplateName).toBe('Cashier');
@@ -434,13 +437,20 @@ describe('Feature 5 Extension — Salary Templates Integration (SQLite, Migratio
     );
 
     const upgradedVersion = await new MigrationRunner(migConn, migTx, APP_MIGRATIONS).runPendingMigrations();
-    expect(upgradedVersion).toBe(2);
+    expect(upgradedVersion).toBe(LATEST_SCHEMA_VERSION);
 
     const migratedRow = await migConn.getFirstAsync<{
       base_amount_paise: number;
       source_template_id: string | null;
-    }>(`SELECT base_amount_paise, source_template_id FROM salary_structures WHERE id = 'ss1';`);
-    expect(migratedRow).toEqual({ base_amount_paise: 1500000, source_template_id: null });
+      standard_work_minutes_per_day: number;
+    }>(
+      `SELECT base_amount_paise, source_template_id, standard_work_minutes_per_day FROM salary_structures WHERE id = 'ss1';`
+    );
+    expect(migratedRow).toEqual({
+      base_amount_paise: 1500000,
+      source_template_id: null,
+      standard_work_minutes_per_day: 480,
+    });
     await migConn.closeAsync();
 
     // B. Tenant isolation, inactive batch rollback, DB trigger check, and Danger Zone reset cleanup

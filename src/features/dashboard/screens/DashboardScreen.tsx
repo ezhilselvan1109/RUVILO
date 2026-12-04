@@ -31,6 +31,7 @@ export function DashboardScreen({
   onRecordExpense,
   onOpenCashDrawer,
   onOpenAdvances,
+  onOpenPayroll,
   onOpenMoneyTab,
 }: {
   refreshTrigger?: number;
@@ -43,6 +44,7 @@ export function DashboardScreen({
   onRecordExpense?: () => void;
   onOpenCashDrawer?: () => void;
   onOpenAdvances?: () => void;
+  onOpenPayroll?: () => void;
   onOpenMoneyTab?: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -306,13 +308,29 @@ export function DashboardScreen({
                   ) : null}
                 </View>
               ) : null}
-              {onOpenAdvances ? (
-                <AppButton
-                  title="Salary Advances"
-                  variant="outline"
-                  onPress={onOpenAdvances}
-                  testID="home-salary-advances-btn"
-                />
+              {onOpenAdvances || onOpenPayroll ? (
+                <View style={styles.btnPair}>
+                  {onOpenAdvances ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="Salary Advances"
+                        variant="outline"
+                        onPress={onOpenAdvances}
+                        testID="home-salary-advances-btn"
+                      />
+                    </View>
+                  ) : null}
+                  {onOpenPayroll ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="Payroll Runs"
+                        variant="secondary"
+                        onPress={onOpenPayroll}
+                        testID="home-payroll-runs-btn"
+                      />
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
             </View>
           ) : null}

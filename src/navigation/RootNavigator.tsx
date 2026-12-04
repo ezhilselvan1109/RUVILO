@@ -4,12 +4,16 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
+import { syncFlagSecurePreference } from '@infra/security/FlagSecureService';
 import { BusinessFormScreen } from '@features/business/screens/BusinessFormScreen';
 import { AttendanceBoardScreen } from '@features/attendance/screens/AttendanceBoardScreen';
 import { AttendanceHistoryScreen } from '@features/attendance/screens/AttendanceHistoryScreen';
 import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfileScreen';
 import { AssignSalaryTemplateScreen } from '@features/salary/screens/AssignSalaryTemplateScreen';
 import { SalaryAdvanceLedgerScreen } from '@features/advances/screens/SalaryAdvanceLedgerScreen';
+import { PayrollPeriodDetailScreen } from '@features/payroll/screens/PayrollPeriodDetailScreen';
+import { PayrollPeriodsScreen } from '@features/payroll/screens/PayrollPeriodsScreen';
+import { SalarySlipScreen } from '@features/payroll/screens/SalarySlipScreen';
 import { SalaryManagementScreen } from '@features/salary/screens/SalaryManagementScreen';
 import { SalaryStructureScreen } from '@features/salary/screens/SalaryStructureScreen';
 import { SalaryTemplateDetailsScreen } from '@features/salary/screens/SalaryTemplateDetailsScreen';
@@ -44,6 +48,10 @@ export function RootNavigator() {
 
   useEffect(() => {
     checkOwners().catch(() => setHasOwners(false));
+    getAppContainer()
+      .securityUseCases.loadPreferences()
+      .then((prefs) => syncFlagSecurePreference(prefs.security.flagSecureEnabled))
+      .catch(() => undefined);
   }, [checkOwners, activeOwnerId]);
 
   if (hasOwners === null) {
@@ -89,6 +97,9 @@ export function RootNavigator() {
               <Stack.Screen name="SalaryTemplateDetails" component={SalaryTemplateDetailsScreen} />
               <Stack.Screen name="AssignSalaryTemplate" component={AssignSalaryTemplateScreen} />
               <Stack.Screen name="SalaryAdvanceLedger" component={SalaryAdvanceLedgerScreen} />
+              <Stack.Screen name="PayrollPeriods" component={PayrollPeriodsScreen} />
+              <Stack.Screen name="PayrollPeriodDetail" component={PayrollPeriodDetailScreen} />
+              <Stack.Screen name="SalarySlip" component={SalarySlipScreen} />
               <Stack.Screen name="IncomeLedger" component={IncomeLedgerScreen} />
               <Stack.Screen name="IncomeDetail" component={IncomeDetailScreen} />
               <Stack.Screen name="ExpenseLedger" component={ExpenseLedgerScreen} />

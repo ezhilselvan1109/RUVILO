@@ -172,6 +172,7 @@ export function WorkspaceShellScreen({
             onRecordExpense={() => navigation.navigate('ExpenseLedger', { initialOpenAdd: true })}
             onOpenCashDrawer={() => navigation.navigate('CashAdjustment')}
             onOpenAdvances={() => navigation.navigate('SalaryAdvanceLedger', {})}
+            onOpenPayroll={() => navigation.navigate('PayrollPeriods', {})}
             onOpenMoneyTab={() => setActiveTab('Money')}
           />
         ) : activeTab === 'Money' ? (
@@ -210,6 +211,7 @@ export function WorkspaceShellScreen({
             onOpenAttendanceHistory={() => navigation.navigate('AttendanceHistory', {})}
             onOpenSalaryManagement={() => navigation.navigate('SalaryManagement')}
             onOpenSalaryAdvances={() => navigation.navigate('SalaryAdvanceLedger', {})}
+            onOpenPayroll={() => navigation.navigate('PayrollPeriods', {})}
             onManageBusinesses={handleOpenBusinessSwitcher}
           />
         ) : (

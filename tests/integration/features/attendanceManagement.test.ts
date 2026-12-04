@@ -729,4 +729,65 @@ describe('Feature 4 — Attendance Management Integration (SQLite, OD-002, OD-01
       await conn.closeAsync();
     }
   });
+
+  test('reads pi.standard_work_minutes_snapshot from SQLite for W3-Q5 HOURLY & MULTIPLIER OT delta parity', async () => {
+    const { conn, ownerUseCases, businessUseCases, employeeUseCases, attendanceUseCases } =
+      await setupHarness();
+    try {
+      const owner = await ownerUseCases.createOwner({ displayName: 'Owner Shift' });
+      const biz = await businessUseCases.createBusiness({
+        name: 'Shift Mfg Co',
+        businessType: 'Small Manufacturing',
+      });
+      const hourlyEmp = await employeeUseCases.createEmployee({
+        fullName: 'Vikram Hourly',
+        employeeCode: 'HR-09',
+        joiningDate: '2026-04-01',
+      });
+
+      await attendanceUseCases.markSingleAttendance({
+        employeeId: hourlyEmp.id,
+        attendanceDate: '2026-04-05',
+        status: 'ABSENT',
+      });
+
+      await conn.runAsync(
+        `INSERT INTO payroll_periods (
+          id, business_id, owner_id, period_label, period_start_date, period_end_date, status, finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES ('pp-apr26', ?, ?, 'Apr 2026', '2026-04-01', '2026-04-30', 'FINALIZED', '2026-05-01T00:00:00Z', '2026-05-01T00:00:00Z', '2026-05-01T00:00:00Z');`,
+        [biz.id, owner.id]
+      );
+      await conn.runAsync(
+        `INSERT INTO payroll_items (
+          id, business_id, payroll_period_id, employee_id, employee_name_snapshot, employee_code_snapshot,
+          salary_type_snapshot, base_amount_snapshot_paise, allowances_snapshot_paise, standard_deductions_snapshot_paise,
+          half_day_ratio_bps_snapshot, overtime_rate_type_snapshot, overtime_rate_value_snapshot, proration_basis_snapshot,
+          standard_work_minutes_snapshot,
+          present_days, absent_days, half_days, paid_leave_days, unpaid_leave_days, holiday_days,
+          overtime_minutes, basic_earned_paise, overtime_pay_paise, gross_pay_paise,
+          unpaid_deduction_paise, standard_deduction_paise, controlled_adjustment_paise,
+          manual_adjustment_paise, advance_deduction_paise, net_payable_paise, paid_paise, status,
+          finalized_at_utc, created_at_utc, updated_at_utc
+        ) VALUES (
+          'pi-apr26', ?, 'pp-apr26', ?, 'Vikram Hourly', 'HR-09',
+          'HOURLY', 20000, 0, 0, 5000, 'MULTIPLIER', 15000, 'NONE', 540,
+          20, 1, 0, 0, 0, 0, 0, 3600000, 0, 3600000, 0, 0, 0, 0, 0, 3600000, 0, 'FINALIZED',
+          '2026-05-01T00:00:00Z', '2026-05-01T00:00:00Z', '2026-05-01T00:00:00Z'
+        );`,
+        [biz.id, hourlyEmp.id]
+      );
+
+      // Flipping ABSENT -> PRESENT (9h * ₹200 = ₹1,800) + 60 OT min (1h * ₹200 * 1.5x = ₹300) = ₹2,100
+      const corrected = await attendanceUseCases.correctAttendanceWithAudit({
+        employeeId: hourlyEmp.id,
+        attendanceDate: '2026-04-05',
+        status: 'PRESENT',
+        overtimeMinutes: 60,
+        reason: 'Punch log sync after closing payroll',
+      });
+      expect(corrected.adjustmentPaise).toBe(210000);
+    } finally {
+      await conn.closeAsync();
+    }
+  });
 });

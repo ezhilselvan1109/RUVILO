@@ -114,11 +114,14 @@ describe('Feature 5 — Salary Configuration & Revision History Integration (SQL
         baseAmountPaise: 25000,
         overtimeRateType: 'MULTIPLIER',
         overtimeRateValue: 15000,
+        standardWorkMinutesPerDay: 540,
         effectiveFromDate: '2026-01-01',
       });
       expect(hourly.structure.salaryType).toBe('HOURLY');
       expect(hourly.structure.prorationBasis).toBe('NONE');
       expect(hourly.structure.overtimeRateValue).toBe(15000);
+      expect(hourly.structure.standardWorkMinutesPerDay).toBe(540);
+      expect(hourly.revision.standardWorkMinutesPerDay).toBe(540);
 
       const fixed = await salaryUseCases.upsertSalaryStructure({
         employeeId: empFixed.id,
@@ -126,10 +129,11 @@ describe('Feature 5 — Salary Configuration & Revision History Integration (SQL
         baseAmountPaise: 2500000,
         effectiveFromDate: '2026-01-01',
       });
-      // OD-003: Fixed defaults to NONE (no automatic absence proration)
+      // OD-003: Fixed defaults to NONE (no automatic absence proration) & 480 standard min/day
       expect(fixed.structure.prorationBasis).toBe('NONE');
       expect(fixed.structure.halfDayRatioBps).toBe(5000);
       expect(fixed.structure.overtimeRateType).toBe('NONE');
+      expect(fixed.structure.standardWorkMinutesPerDay).toBe(480);
 
       // Employee detail reflects initial revision count cleanly
       const empDetail = await employeeUseCases.getEmployeeDetail(empMonthly.id);

@@ -8,6 +8,7 @@ import { useSessionStore } from '@core/session/SessionStore';
 import { formatOvertimeSummary } from '@features/salary/components/CompensationFieldsSection';
 import {
   formatBpsAsPercentInput,
+  formatStandardWorkMinutesLabel,
   getProrationBasisLabel,
   getSalaryTypeLabel,
 } from '@features/salary/domain/salaryPolicy';
@@ -244,6 +245,11 @@ export function SalaryTemplateDetailsScreen({ route, navigation }: Props) {
                   )}
                 />
                 <SpecCell label="Proration Policy" value={getProrationBasisLabel(tpl.prorationMethod)} />
+                <SpecCell
+                  label="Work Shift / Day"
+                  value={formatStandardWorkMinutesLabel(tpl.standardWorkMinutesPerDay)}
+                  tabular
+                />
                 <SpecCell
                   label="Currently Assigned"
                   value={`${details.assignedEmployeeCount} employee${details.assignedEmployeeCount === 1 ? '' : 's'}${details.outdatedAssignmentCount > 0 ? ` (${details.outdatedAssignmentCount} older version)` : ''}`}

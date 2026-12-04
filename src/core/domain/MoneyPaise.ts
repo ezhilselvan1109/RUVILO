@@ -45,6 +45,25 @@ export function sumPaise(values: readonly MoneyPaise[]): MoneyPaise {
   return toMoneyPaise(total);
 }
 
+/**
+ * Exact signed integer half-up rounding using BigInt arithmetic so intermediate
+ * products (e.g. baseAmountPaise * minutes * multiplierBps) never overflow
+ * IEEE-754 Number.MAX_SAFE_INTEGER or lose fractional half-up precision.
+ */
+export function roundHalfUpBigInt(numerator: bigint, denominator: bigint): number {
+  if (denominator <= 0n || numerator === 0n) {
+    return 0;
+  }
+  const sign = numerator < 0n ? -1n : 1n;
+  const absNum = numerator < 0n ? -numerator : numerator;
+  const rounded = sign * ((absNum * 2n + denominator) / (denominator * 2n));
+  const result = Number(rounded);
+  if (!Number.isSafeInteger(result)) {
+    throw new ValidationError('Calculated monetary amount exceeds safe integer precision.');
+  }
+  return result;
+}
+
 export function formatMinorUnits(
   amountMinorUnits: number,
   currencyCode = 'INR',

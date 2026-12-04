@@ -11,6 +11,7 @@ import {
   type CompensationFormValues,
 } from '@features/salary/components/CompensationFieldsSection';
 import {
+  DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
   formatBpsAsMultiplierInput,
   formatBpsAsPercentInput,
 } from '@features/salary/domain/salaryPolicy';
@@ -39,6 +40,7 @@ const INITIAL_COMPENSATION: CompensationFormValues = {
   overtimeFixedPaise: toMoneyPaise(0),
   overtimeMultiplierText: '1.5',
   prorationBasis: 'CALENDAR_DAYS',
+  standardWorkMinutesText: String(DEFAULT_STANDARD_WORK_MINUTES_PER_DAY),
 };
 
 export function SalaryTemplateFormScreen({ route, navigation }: Props) {
@@ -106,6 +108,7 @@ export function SalaryTemplateFormScreen({ route, navigation }: Props) {
             ? formatBpsAsMultiplierInput(tpl.overtimeRateValue)
             : '1.5',
         prorationBasis: tpl.prorationMethod,
+        standardWorkMinutesText: String(tpl.standardWorkMinutesPerDay),
       });
     } catch (err) {
       setLoadFailed(true);

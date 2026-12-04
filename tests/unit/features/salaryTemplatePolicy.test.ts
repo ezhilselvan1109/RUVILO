@@ -165,6 +165,7 @@ describe('Feature 5 Extension — Salary Template Domain Policy', () => {
         overtimeRateType: 'NONE',
         overtimeRateValue: 0,
         prorationBasis: 'CALENDAR_DAYS',
+        standardWorkMinutesPerDay: 480,
         effectiveFromDate: parseBusinessDate('2026-02-01'),
         currentVersion: 1,
         sourceTemplateId: 'tpl-1',

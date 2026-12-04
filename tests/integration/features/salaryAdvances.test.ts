@@ -12,7 +12,7 @@ import {
 import { useSessionStore } from '@core/session/SessionStore';
 import { MigrationRunner } from '@database/MigrationRunner';
 import { TransactionManager } from '@database/TransactionManager';
-import { APP_MIGRATIONS } from '@database/migrations';
+import { APP_MIGRATIONS, LATEST_SCHEMA_VERSION } from '@database/migrations';
 import { SQLiteBusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository } from '@database/repositories/OwnerRepository';
 import { allocateAdvanceDeductionsFifo } from '@features/advances/domain/advancePolicy';
@@ -135,7 +135,7 @@ describe('Wave 3 Feature 6 — Salary Advance SQLite Integration Tests', () => {
   test('AC-ADVANCE-001 & AC-ADVANCE-002: multiple advances, partial/full repayments, FIN-REC-001 & Employee profile parity', async () => {
     const h = await setupHarness();
     try {
-      expect(h.schemaVersion).toBe(2);
+      expect(h.schemaVersion).toBe(LATEST_SCHEMA_VERSION);
 
       const owner = await h.ownerUseCases.createOwner({ displayName: 'Selvan Owner' });
       const biz = await h.businessUseCases.createBusiness({

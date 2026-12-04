@@ -16,6 +16,9 @@ export type RootStackParamList = {
   SalaryTemplateDetails: { templateId: string };
   AssignSalaryTemplate: { templateId: string; mode: 'assign' | 'apply_update' };
   SalaryAdvanceLedger: { employeeId?: string; initialOpenIssue?: boolean } | undefined;
+  PayrollPeriods: { employeeId?: string } | undefined;
+  PayrollPeriodDetail: { periodId: string };
+  SalarySlip: { payrollItemId: string };
   IncomeLedger: { initialOpenAdd?: boolean; filterCategoryId?: string } | undefined;
   IncomeDetail: { incomeId: string };
   ExpenseLedger: { initialOpenAdd?: boolean; filterCategoryId?: string } | undefined;

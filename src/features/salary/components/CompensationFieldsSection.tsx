@@ -2,10 +2,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatMinorUnits, toMoneyPaise, type MoneyPaise } from '@core/domain/MoneyPaise';
 import {
   DEFAULT_HALF_DAY_RATIO_BPS,
+  DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
   defaultProrationBasisForSalaryType,
   formatBpsAsMultiplierInput,
   getProrationBasisLabel,
   getSalaryTypeLabel,
+  MAX_STANDARD_WORK_MINUTES_PER_DAY,
+  MIN_STANDARD_WORK_MINUTES_PER_DAY,
   parseMultiplierInputToBps,
   parsePercentInputToBps,
   type CompensationConfigInput,
@@ -111,6 +114,7 @@ export interface CompensationFormValues {
   overtimeFixedPaise: MoneyPaise | null;
   overtimeMultiplierText: string;
   prorationBasis: ProrationBasis;
+  standardWorkMinutesText: string;
 }
 
 export function buildValidatedCompensationPayload(
@@ -146,6 +150,24 @@ export function buildValidatedCompensationPayload(
     overtimeRateValue = parsedMult.bps;
   }
 
+  const trimmedStdMinutes = values.standardWorkMinutesText.trim();
+  const standardWorkMinutesPerDay =
+    trimmedStdMinutes.length === 0
+      ? DEFAULT_STANDARD_WORK_MINUTES_PER_DAY
+      : /^\d+$/.test(trimmedStdMinutes)
+        ? Number(trimmedStdMinutes)
+        : NaN;
+  if (
+    !Number.isInteger(standardWorkMinutesPerDay) ||
+    standardWorkMinutesPerDay < MIN_STANDARD_WORK_MINUTES_PER_DAY ||
+    standardWorkMinutesPerDay > MAX_STANDARD_WORK_MINUTES_PER_DAY
+  ) {
+    return {
+      ok: false,
+      error: `Standard work minutes/day must be a whole number between ${MIN_STANDARD_WORK_MINUTES_PER_DAY} and ${MAX_STANDARD_WORK_MINUTES_PER_DAY}.`,
+    };
+  }
+
   return {
     ok: true,
     payload: {
@@ -157,6 +179,7 @@ export function buildValidatedCompensationPayload(
       overtimeRateType: values.overtimeRateType,
       overtimeRateValue,
       prorationBasis: values.prorationBasis,
+      standardWorkMinutesPerDay,
     },
   };
 }
@@ -258,6 +281,19 @@ export function CompensationFieldsSection({
           testID={`${testIdPrefix}-halfday-input`}
         />
       ) : null}
+
+      <AppInput
+        label="Standard Work Minutes / Day"
+        value={values.standardWorkMinutesText}
+        onChangeText={(text) =>
+          onChange((prev) => ({ ...prev, standardWorkMinutesText: text }))
+        }
+        keyboardType="number-pad"
+        editable={!disabled}
+        placeholder={String(DEFAULT_STANDARD_WORK_MINUTES_PER_DAY)}
+        helperText="Daily shift minutes (default 480 min = 8h; used for Hourly & Multiplier OT)."
+        testID={`${testIdPrefix}-std-work-minutes-input`}
+      />
 
       <SelectDropdown
         label="Overtime Calculation Rule (OD-011)"

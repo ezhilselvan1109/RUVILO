@@ -47,6 +47,7 @@ interface FinalizedSnapshotRow {
   overtime_rate_type_snapshot: 'NONE' | 'FIXED_HOURLY' | 'MULTIPLIER' | 'MANUAL';
   overtime_rate_value_snapshot: number;
   proration_basis_snapshot: 'CALENDAR_DAYS' | 'NONE';
+  standard_work_minutes_snapshot: number;
 }
 
 interface CorrectionDbRow {
@@ -220,6 +221,7 @@ function mapFinalizedSnapshot(row: FinalizedSnapshotRow): FinalizedPayrollSnapsh
     overtimeRateType: row.overtime_rate_type_snapshot,
     overtimeRateValue: row.overtime_rate_value_snapshot,
     prorationBasis: row.proration_basis_snapshot,
+    standardWorkMinutesPerDay: row.standard_work_minutes_snapshot ?? 480,
   };
 }
 
@@ -288,7 +290,8 @@ export class SQLiteAttendanceRepository implements AttendanceRepository {
               pi.half_day_ratio_bps_snapshot,
               pi.overtime_rate_type_snapshot,
               pi.overtime_rate_value_snapshot,
-              pi.proration_basis_snapshot
+              pi.proration_basis_snapshot,
+              pi.standard_work_minutes_snapshot
        FROM payroll_items pi
        INNER JOIN payroll_periods pp
          ON pp.id = pi.payroll_period_id AND pp.business_id = pi.business_id

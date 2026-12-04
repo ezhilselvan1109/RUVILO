@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
+import {
+  syncFlagSecurePreference,
+  useFlagSecureScreen,
+} from '@infra/security/FlagSecureService';
 import { AppButton, ToastBanner } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
 
@@ -23,6 +27,8 @@ export function AppLockScreen({
   const { tokens } = useAppTheme();
   const activeOwnerName = useSessionStore((s) => s.activeOwnerName);
 
+  useFlagSecureScreen('app-lock', visible);
+
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -39,6 +45,7 @@ export function AppLockScreen({
       ]);
       setLockoutSeconds(Math.ceil(lockState.remainingLockoutMs / 1000));
       setBiometricAvailable(prefs.security.biometricEnabled && bioCap.available);
+      await syncFlagSecurePreference(prefs.security.flagSecureEnabled);
     } catch {
       setBiometricAvailable(false);
     }
@@ -127,8 +134,23 @@ export function AppLockScreen({
     }
   };
 
+  if (!visible) {
+    return null;
+  }
+
   return (
-    <Modal visible={visible} animationType="fade" statusBarTranslucent>
+    <View
+      accessibilityViewIsModal
+      importantForAccessibility="yes"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          zIndex: 9999,
+          elevation: 9999,
+          backgroundColor: tokens.colors.background,
+        },
+      ]}
+    >
       <SafeAreaView style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
         <View style={[styles.content, { padding: tokens.spacing.lg }]}>
           <View style={styles.topHeader}>
@@ -235,7 +257,7 @@ export function AppLockScreen({
           />
         </View>
       </SafeAreaView>
-    </Modal>
+    </View>
   );
 }
 

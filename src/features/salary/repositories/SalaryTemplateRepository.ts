@@ -36,6 +36,7 @@ interface SalaryTemplateDbRow {
   half_day_ratio_bps: number;
   overtime_rate_type: OvertimeRateType;
   overtime_rate_value: number;
+  standard_work_minutes_per_day: number;
   status: SalaryTemplateStatus;
   created_at_utc: string;
   updated_at_utc: string;
@@ -94,6 +95,7 @@ function mapTemplateRow(row: SalaryTemplateDbRow): SalaryTemplateRecord {
     halfDayRatioBps: row.half_day_ratio_bps,
     overtimeRateType: row.overtime_rate_type,
     overtimeRateValue: row.overtime_rate_value,
+    standardWorkMinutesPerDay: row.standard_work_minutes_per_day ?? 480,
     status: row.status,
     createdAtUtc: row.created_at_utc,
     updatedAtUtc: row.updated_at_utc,
@@ -353,8 +355,8 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
           id, business_id, owner_id, template_name, description, current_version,
           salary_type, base_salary_paise, allowances_paise, standard_deductions_paise,
           proration_method, half_day_ratio_bps, overtime_rate_type, overtime_rate_value,
-          status, created_at_utc, updated_at_utc, archived_at_utc
-        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, NULL);`,
+          standard_work_minutes_per_day, status, created_at_utc, updated_at_utc, archived_at_utc
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, NULL);`,
         [
           params.templateId,
           scope.businessId,
@@ -369,6 +371,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
           params.input.halfDayRatioBps,
           params.input.overtimeRateType,
           params.input.overtimeRateValue,
+          params.input.standardWorkMinutesPerDay,
           now,
           now,
         ]
@@ -433,6 +436,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
              half_day_ratio_bps = ?,
              overtime_rate_type = ?,
              overtime_rate_value = ?,
+             standard_work_minutes_per_day = ?,
              updated_at_utc = ?
          WHERE id = ? AND business_id = ? AND owner_id = ?;`,
         [
@@ -447,6 +451,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
           params.input.halfDayRatioBps,
           params.input.overtimeRateType,
           params.input.overtimeRateValue,
+          params.input.standardWorkMinutesPerDay,
           now,
           params.templateId,
           scope.businessId,
@@ -575,6 +580,7 @@ export class SQLiteSalaryTemplateRepository implements SalaryTemplateRepository 
               overtimeRateType: template.overtimeRateType,
               overtimeRateValue: template.overtimeRateValue,
               prorationBasis: template.prorationMethod,
+              standardWorkMinutesPerDay: template.standardWorkMinutesPerDay,
               effectiveFromDate: params.effectiveFromDate,
               sourceTemplateId: template.id,
               sourceTemplateVersion: template.currentVersion,

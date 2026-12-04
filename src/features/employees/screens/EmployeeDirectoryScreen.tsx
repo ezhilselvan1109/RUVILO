@@ -42,6 +42,7 @@ export function EmployeeDirectoryScreen({
   onOpenAttendanceHistory,
   onOpenSalaryManagement,
   onOpenSalaryAdvances,
+  onOpenPayroll,
   onManageBusinesses,
 }: {
   refreshTrigger?: number;
@@ -51,6 +52,7 @@ export function EmployeeDirectoryScreen({
   onOpenAttendanceHistory: () => void;
   onOpenSalaryManagement: () => void;
   onOpenSalaryAdvances: () => void;
+  onOpenPayroll: () => void;
   onManageBusinesses: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -246,6 +248,13 @@ export function EmployeeDirectoryScreen({
             />
           </View>
         </View>
+        <AppButton
+          title="Payroll & Salary Slips"
+          variant="secondary"
+          size="md"
+          onPress={onOpenPayroll}
+          testID="open-payroll-periods-btn"
+        />
       </View>
 
       {loading ? (

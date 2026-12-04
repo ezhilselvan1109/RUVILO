@@ -134,6 +134,72 @@ describe('Feature 4 — Attendance Domain Policy & Calculators (Unit)', () => {
       newOvertimeMinutes: 0,
     });
     expect(fixedDelta).toBe(0);
+
+    // W3-Q5 HOURLY base delta & standardWorkMinutesPerDay = 540 (9h): ₹200/hr
+    const hourlyDelta = computeControlledPayrollDeltaPaise({
+      snapshot: {
+        payrollItemId: 'pi-3',
+        salaryType: 'HOURLY',
+        baseAmountPaise: 20000,
+        halfDayRatioBps: 5000,
+        overtimeRateType: 'MULTIPLIER',
+        overtimeRateValue: 15000, // 1.5x = ₹300/hr OT
+        prorationBasis: 'NONE',
+        standardWorkMinutesPerDay: 540, // 9h/day -> ₹1,800/day, ₹900 half-day
+      },
+      attendanceDate: parseBusinessDate('2026-01-15'),
+      previousStatus: 'ABSENT',
+      previousIsPaid: false,
+      previousOvertimeMinutes: 0,
+      newStatus: 'HALF_DAY',
+      newIsPaid: true,
+      newOvertimeMinutes: 60, // +₹900 half-day + ₹300 1h OT = ₹1,200
+    });
+    expect(hourlyDelta).toBe(90000 + 30000);
+
+    // W3-Q5 MONTHLY MULTIPLIER OT parity: ₹30,000 in 30-day Apr with 480 min (8h) => ₹125/hr * 2.0x = ₹250/hr
+    const monthlyMultiplierOtDelta = computeControlledPayrollDeltaPaise({
+      snapshot: {
+        payrollItemId: 'pi-4',
+        salaryType: 'MONTHLY',
+        baseAmountPaise: 3000000,
+        halfDayRatioBps: 5000,
+        overtimeRateType: 'MULTIPLIER',
+        overtimeRateValue: 20000,
+        prorationBasis: 'CALENDAR_DAYS',
+        standardWorkMinutesPerDay: 480,
+      },
+      attendanceDate: parseBusinessDate('2026-04-10'),
+      previousStatus: 'PRESENT',
+      previousIsPaid: true,
+      previousOvertimeMinutes: 0,
+      newStatus: 'PRESENT',
+      newIsPaid: true,
+      newOvertimeMinutes: 90, // 1.5 hrs * ₹250 = ₹375
+    });
+    expect(monthlyMultiplierOtDelta).toBe(37500);
+
+    // W3-Q5 DAILY MULTIPLIER OT parity: ₹900/day with 540 min (9h) => ₹100/hr * 1.5x = ₹150/hr
+    const dailyMultiplierOtDelta = computeControlledPayrollDeltaPaise({
+      snapshot: {
+        payrollItemId: 'pi-5',
+        salaryType: 'DAILY',
+        baseAmountPaise: 90000,
+        halfDayRatioBps: 5000,
+        overtimeRateType: 'MULTIPLIER',
+        overtimeRateValue: 15000,
+        prorationBasis: 'NONE',
+        standardWorkMinutesPerDay: 540,
+      },
+      attendanceDate: parseBusinessDate('2026-04-10'),
+      previousStatus: 'PRESENT',
+      previousIsPaid: true,
+      previousOvertimeMinutes: 0,
+      newStatus: 'PRESENT',
+      newIsPaid: true,
+      newOvertimeMinutes: 120, // 2h * ₹150 = ₹300
+    });
+    expect(dailyMultiplierOtDelta).toBe(30000);
   });
 
   test('summarizes monthly attendance accurately with unmarked days separated (AC-ATTENDANCE-004)', () => {

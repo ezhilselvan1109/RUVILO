@@ -32,6 +32,7 @@ export interface SalaryTemplateRecord {
   halfDayRatioBps: number;
   overtimeRateType: OvertimeRateType;
   overtimeRateValue: number;
+  standardWorkMinutesPerDay: number;
   status: SalaryTemplateStatus;
   createdAtUtc: string;
   updatedAtUtc: string;

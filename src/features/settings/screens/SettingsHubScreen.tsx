@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
+import { syncFlagSecurePreference } from '@infra/security/FlagSecureService';
 import {
   AppButton,
   AppInput,
@@ -92,6 +93,7 @@ export function SettingsHubScreen({
     setBiometricAvailable(bioCap.available);
     setAutoLockSeconds(String(prefs.security.autoLockSeconds));
     setFlagSecure(prefs.security.flagSecureEnabled);
+    await syncFlagSecurePreference(prefs.security.flagSecureEnabled);
   }, []);
 
   useEffect(() => {
@@ -193,6 +195,7 @@ export function SettingsHubScreen({
       flagSecureEnabled: next,
     });
     setFlagSecure(updated.flagSecureEnabled);
+    await syncFlagSecurePreference(updated.flagSecureEnabled);
   };
 
   const handleToggleTheme = async (light: boolean) => {

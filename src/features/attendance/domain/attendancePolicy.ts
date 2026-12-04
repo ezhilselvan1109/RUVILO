@@ -1,6 +1,11 @@
 import { parseBusinessDate, parsePeriodMonth, type BusinessDate, type PeriodMonth } from '@core/domain/BusinessDate';
+import { roundHalfUpBigInt } from '@core/domain/MoneyPaise';
 import { ValidationError } from '@core/errors/AppError';
 import type { EmployeeStatus } from '@features/employees/domain/employeePolicy';
+import {
+  computeOvertimePayPaise,
+  DEFAULT_STANDARD_WORK_MINUTES_PER_DAY,
+} from '@features/salary/domain/salaryPolicy';
 
 export const ATTENDANCE_STATUSES = [
   'PRESENT',
@@ -93,6 +98,7 @@ export interface FinalizedPayrollSnapshotForDelta {
   overtimeRateType: 'NONE' | 'FIXED_HOURLY' | 'MULTIPLIER' | 'MANUAL';
   overtimeRateValue: number;
   prorationBasis: 'CALENDAR_DAYS' | 'NONE';
+  standardWorkMinutesPerDay?: number;
 }
 
 export interface AttendanceHistoryEntry {
@@ -215,13 +221,6 @@ export function getCalendarDaysInMonth(dateOrMonth: BusinessDate | PeriodMonth):
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function roundHalfUpSigned(numerator: number, denominator: number): number {
-  if (denominator <= 0 || numerator === 0) return 0;
-  const sign = numerator < 0 ? -1 : 1;
-  const absNum = Math.abs(numerator);
-  return sign * Math.floor((absNum + denominator / 2) / denominator);
-}
-
 function attendancePayFactorBps(
   status: AttendanceStatus | 'UNMARKED',
   isPaid: boolean,
@@ -257,6 +256,12 @@ export function computeControlledPayrollDeltaPaise(params: {
   newOvertimeMinutes: number;
 }): number {
   const { snapshot, attendanceDate } = params;
+  const stdMinutes =
+    snapshot.standardWorkMinutesPerDay && snapshot.standardWorkMinutesPerDay > 0
+      ? snapshot.standardWorkMinutesPerDay
+      : DEFAULT_STANDARD_WORK_MINUTES_PER_DAY;
+  const daysInMonth = getCalendarDaysInMonth(attendanceDate);
+
   const prevBps = attendancePayFactorBps(
     params.previousStatus,
     params.previousIsPaid,
@@ -268,35 +273,42 @@ export function computeControlledPayrollDeltaPaise(params: {
     snapshot.halfDayRatioBps
   );
 
-  let baseDelta = 0;
-  if (prevBps !== nextBps) {
+  const computeBasePayForBps = (bps: number): number => {
+    if (bps === 0) return 0;
     if (snapshot.salaryType === 'DAILY') {
-      const prevPay = roundHalfUpSigned(snapshot.baseAmountPaise * prevBps, 10000);
-      const nextPay = roundHalfUpSigned(snapshot.baseAmountPaise * nextBps, 10000);
-      baseDelta = nextPay - prevPay;
-    } else if (
+      return roundHalfUpBigInt(BigInt(snapshot.baseAmountPaise) * BigInt(bps), 10000n);
+    }
+    if (snapshot.salaryType === 'HOURLY') {
+      return roundHalfUpBigInt(
+        BigInt(snapshot.baseAmountPaise) * BigInt(stdMinutes) * BigInt(bps),
+        60n * 10000n
+      );
+    }
+    if (
       (snapshot.salaryType === 'MONTHLY' || snapshot.salaryType === 'FIXED') &&
       snapshot.prorationBasis === 'CALENDAR_DAYS'
     ) {
-      const daysInMonth = getCalendarDaysInMonth(attendanceDate);
-      const prevPay = roundHalfUpSigned(snapshot.baseAmountPaise * prevBps, daysInMonth * 10000);
-      const nextPay = roundHalfUpSigned(snapshot.baseAmountPaise * nextBps, daysInMonth * 10000);
-      baseDelta = nextPay - prevPay;
-    }
-  }
-
-  let otDelta = 0;
-  const diffOtMinutes = params.newOvertimeMinutes - params.previousOvertimeMinutes;
-  if (diffOtMinutes !== 0) {
-    if (snapshot.overtimeRateType === 'FIXED_HOURLY') {
-      otDelta = roundHalfUpSigned(diffOtMinutes * snapshot.overtimeRateValue, 60);
-    } else if (snapshot.overtimeRateType === 'MULTIPLIER' && snapshot.salaryType === 'HOURLY') {
-      otDelta = roundHalfUpSigned(
-        diffOtMinutes * snapshot.baseAmountPaise * snapshot.overtimeRateValue,
-        60 * 10000
+      return roundHalfUpBigInt(
+        BigInt(snapshot.baseAmountPaise) * BigInt(bps),
+        BigInt(daysInMonth) * 10000n
       );
     }
-  }
+    return 0;
+  };
+
+  const baseDelta =
+    prevBps !== nextBps ? computeBasePayForBps(nextBps) - computeBasePayForBps(prevBps) : 0;
+
+  const diffOtMinutes = params.newOvertimeMinutes - params.previousOvertimeMinutes;
+  const otDelta = computeOvertimePayPaise({
+    overtimeMinutes: diffOtMinutes,
+    salaryType: snapshot.salaryType,
+    baseAmountPaise: snapshot.baseAmountPaise,
+    overtimeRateType: snapshot.overtimeRateType,
+    overtimeRateValue: snapshot.overtimeRateValue,
+    standardWorkMinutesPerDay: stdMinutes,
+    daysInMonth,
+  });
 
   return baseDelta + otDelta;
 }

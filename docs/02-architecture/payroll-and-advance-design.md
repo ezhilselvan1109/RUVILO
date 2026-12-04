@@ -74,6 +74,18 @@ Per `FR-PAYROLL-002`, `DR-002`, and `ADR-008`, finalized payroll records never c
     2. Prior and new attendance values, reason, and timestamp are appended to `attendance_correction_history`.
     3. The computed pay delta is recorded in `payroll_adjustments` (`PENDING`) and automatically surfaced in `controlled_adjustment_paise` on that employee's next open payroll draft (`APPLIED` upon finalization).
 
+### 3.1 Ratified Wave 3 Payroll Calculation, Proration, Closed-Month & Slip Additions (`W3-Q5`–`Q10`, `W3-F7-Q1`–`Q4` Option A, `2026-12-04`)
+
+1. **`W3-Q5` (`HOURLY` Base & `MULTIPLIER` OT + `standard_work_minutes_per_day = 480`, active `schema v3`):**
+   - `standard_work_minutes_per_day` (default `480` min = `8h`, range `1..1440`) configures regular daily working minutes on salary structures/templates and snapshots onto `payroll_items.standard_work_minutes_snapshot` (protected by recreated `trg_payroll_items_immutable_snapshot`).
+   - `HOURLY` employees earn `standard_work_minutes_per_day` on Paid `LEAVE` (`is_paid = 1`) and Paid `HOLIDAY` (`is_paid = 1`), `half_day_ratio_bps` on `HALF_DAY`, and `0` on Unpaid `LEAVE`/`ABSENT` (`OD-012`), parity-matched in `computeControlledPayrollDeltaPaise`.
+   - `MULTIPLIER` OT hourly base rate: `MONTHLY`/`FIXED` = `base_amount_paise / (D_m × standard_hours_per_day)`; `DAILY` = `base_amount_paise / standard_hours_per_day`; `HOURLY` = `base_amount_paise`, using `BigInt` overflow-safe integer `round_half_up`.
+2. **`W3-F7-Q1` (Mid-Period Salary Revisions):** Split `[period_start_date, period_end_date]` at each `salary_structure_history` effective date, calculate earnings/OT per segment using `BigInt` `round_half_up`, sum into `payroll_items`, persist period-end effective salary snapshot, and show segment breakdown details on `SCR-15`/`SCR-16`.
+3. **`W3-F7-Q2` (Partial-Month Allowance & Standard Deduction Proration):** For mid-month joiners/exits (`active_days < D_m`), prorate `allowances_paise` and `standard_deductions_paise` via `round_half_up(configured × active_days / D_m)` (`BigInt`); full-month staff receive 100% (`unpaid_deduction_paise` deducts base only).
+4. **`W3-Q6` (`UNMARKED` Gate) & `W3-Q7` (FIFO Advances & Negative Net):** Prorate outside `[joining_date, exit_date]` cleanly; visibly highlight active `UNMARKED` days and block `FINALIZED` for `MONTHLY` staff until resolved; allocate open advances FIFO (`allocateAdvanceDeductionsFifo`) capped at `min(outstanding, max(0, available_net))`; block `FINALIZED` if `net_payable_paise < 0`.
+5. **`W3-Q8`, `W3-Q9` & `W3-F7-Q3` (Drafts, Payouts & Closed Months):** Cleanly delete discarded unfinalized `DRAFT`/`CALCULATED` periods; block overlapping non-cancelled periods; allow non-cash `FinalizePayroll` accrual even in `CLOSED` months; enforce `OD-007` `closed_periods` on `salary_payments.payment_date` and block `REVERSED` payroll reversal when linked `COMPLETED` `salary_payments` fall in a `CLOSED` month (`SCR-21` reopen required).
+6. **`W3-Q10` & `W3-F7-Q4` (`SCR-16` Slip & `FLAG_SECURE`):** Render offline finalized snapshot slip + `Share.share` text summary; enforce native Android `WindowManager.LayoutParams.FLAG_SECURE` on `SCR-16` & `SCR-03` honoring `ApplicationSettingsRepository.flagSecureEnabled`.
+
 ---
 
 ## 4. Salary Advance Lifecycle Architecture (`OD-004`)

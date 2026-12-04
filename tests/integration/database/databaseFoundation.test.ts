@@ -11,6 +11,7 @@ import { MigrationRunner } from '@database/MigrationRunner';
 import { TransactionManager } from '@database/TransactionManager';
 import { APP_MIGRATIONS, LATEST_SCHEMA_VERSION, type DatabaseMigration } from '@database/migrations';
 import { MIGRATION_0001_INITIAL_MVP_SCHEMA } from '@database/migrations/0001_initial_mvp_schema';
+import { MIGRATION_0002_SALARY_TEMPLATES } from '@database/migrations/0002_salary_templates';
 import { SQLiteBusinessRepository } from '@database/repositories/BusinessRepository';
 import { SQLiteOwnerRepository } from '@database/repositories/OwnerRepository';
 import type { SafetyBackupHandler, SecureKeyStorePort } from '@database/types';
@@ -93,10 +94,12 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
     expect(v1TableNames).toContain('schema_migrations');
     expect(v1TableNames).toHaveLength(26); // 25 MVP tables + schema_migrations
 
-    // Upgrade incrementally v1 -> v2 via APP_MIGRATIONS
-    const v2Runner = new MigrationRunner(conn, tx, APP_MIGRATIONS);
+    // Upgrade incrementally v1 -> v2 via [v1, v2], then v2 -> v3 via APP_MIGRATIONS
+    const v2Runner = new MigrationRunner(conn, tx, [
+      MIGRATION_0001_INITIAL_MVP_SCHEMA,
+      MIGRATION_0002_SALARY_TEMPLATES,
+    ]);
     const v2Version = await v2Runner.runPendingMigrations();
-    expect(v2Version).toBe(LATEST_SCHEMA_VERSION);
     expect(v2Version).toBe(2);
 
     const v2Tables = await conn.getAllAsync<{ name: string }>(
@@ -104,6 +107,21 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
     );
     expect(v2Tables.map((t) => t.name)).toContain('salary_templates');
     expect(v2Tables).toHaveLength(27);
+
+    const v3Runner = new MigrationRunner(conn, tx, APP_MIGRATIONS);
+    const v3Version = await v3Runner.runPendingMigrations();
+    expect(v3Version).toBe(LATEST_SCHEMA_VERSION);
+    expect(v3Version).toBe(3);
+
+    const payrollCols = await conn.getAllAsync<{ name: string }>(
+      `PRAGMA table_info('payroll_items');`
+    );
+    expect(payrollCols.map((c) => c.name)).toContain('standard_work_minutes_snapshot');
+
+    const salCols = await conn.getAllAsync<{ name: string }>(
+      `PRAGMA table_info('salary_structures');`
+    );
+    expect(salCols.map((c) => c.name)).toContain('standard_work_minutes_per_day');
 
     await conn.closeAsync();
   });
@@ -269,9 +287,14 @@ describe('Database Foundation (25 Tables, Keys, Migrations, Isolation & Payroll 
       [ts, ts, ts]
     );
 
-    // Attempting to tamper net_payable_paise after FINALIZED must trigger SQLite RAISE(ABORT)
+    // Attempting to tamper net_payable_paise or standard_work_minutes_snapshot after FINALIZED must trigger SQLite RAISE(ABORT)
     await expect(
       conn.runAsync(`UPDATE payroll_items SET net_payable_paise = 9999999 WHERE id = 'pi1';`)
+    ).rejects.toThrow(/Finalized payroll snapshot is immutable/);
+    await expect(
+      conn.runAsync(
+        `UPDATE payroll_items SET standard_work_minutes_snapshot = 420 WHERE id = 'pi1';`
+      )
     ).rejects.toThrow(/Finalized payroll snapshot is immutable/);
 
     // Legitimate payment progress update MUST be allowed by trigger

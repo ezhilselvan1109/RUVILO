@@ -387,6 +387,17 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                     }
                     testID="emp-manage-advances-btn"
                   />
+                  <AppButton
+                    title={`View Payroll Slips (${detail.history.finalizedPayrollCount})`}
+                    variant="outline"
+                    size="md"
+                    onPress={() =>
+                      navigation.navigate('PayrollPeriods', {
+                        employeeId: detail.employee.id,
+                      })
+                    }
+                    testID="emp-view-payslips-btn"
+                  />
                 </View>
               </ListCard>
 
