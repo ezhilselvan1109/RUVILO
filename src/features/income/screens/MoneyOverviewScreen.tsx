@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
+import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import type {
-  FinRecMetricsSummary,
+  CashAndChannelSummary,
+  CashPeriodPreset,
+  ChannelFlowBreakdown,
+} from '@features/cash/domain/cashPolicy';
+import type {
   IncomeCategoryItem,
   IncomeListItem,
 } from '@features/income/domain/incomePolicy';
@@ -17,6 +22,7 @@ import {
   AppButton,
   AppInput,
   BottomSheetModal,
+  DatePickerField,
   EmptyState,
   ListCard,
   LoadingSkeleton,
@@ -25,7 +31,19 @@ import {
   ToastBanner,
   TransactionRow,
 } from '@shared/components';
+import { formatSignedCurrency } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
+
+const PERIOD_FILTERS: ReadonlyArray<{
+  key: CashPeriodPreset;
+  label: string;
+  testID: string;
+}> = [
+  { key: 'TODAY', label: 'Today', testID: 'money-filter-today' },
+  { key: 'THIS_MONTH', label: 'This Month', testID: 'money-filter-month' },
+  { key: 'ALL_TIME', label: 'All Time', testID: 'money-filter-all' },
+  { key: 'CUSTOM', label: 'Custom', testID: 'money-filter-custom' },
+];
 
 export function MoneyOverviewScreen({
   refreshTrigger,
@@ -34,6 +52,7 @@ export function MoneyOverviewScreen({
   onOpenExpenseLedger,
   onSelectExpense,
   onOpenClosedPeriods,
+  onOpenCashAdjustments,
   onManageBusinesses,
 }: {
   refreshTrigger: number;
@@ -42,6 +61,7 @@ export function MoneyOverviewScreen({
   onOpenExpenseLedger?: (openAddImmediately: boolean) => void;
   onSelectExpense?: (expenseId: string) => void;
   onOpenClosedPeriods?: () => void;
+  onOpenCashAdjustments?: () => void;
   onManageBusinesses: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -50,15 +70,20 @@ export function MoneyOverviewScreen({
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
 
+  const [periodPreset, setPeriodPreset] = useState<CashPeriodPreset>('TODAY');
+  const [customStartDate, setCustomStartDate] = useState<string>(todayLocalBusinessDate());
+  const [customEndDate, setCustomEndDate] = useState<string>(todayLocalBusinessDate());
+
   const [loading, setLoading] = useState(true);
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
-  const [summary, setSummary] = useState<FinRecMetricsSummary | null>(null);
+  const [summary, setSummary] = useState<CashAndChannelSummary | null>(null);
   const [recentItems, setRecentItems] = useState<IncomeListItem[]>([]);
   const [recentExpenses, setRecentExpenses] = useState<ExpenseListItem[]>([]);
   const [totalIncomeCount, setTotalIncomeCount] = useState(0);
   const [totalExpenseCount, setTotalExpenseCount] = useState(0);
   const [totalActiveExpensePaise, setTotalActiveExpensePaise] = useState(toMoneyPaise(0));
   const [closedMonthCount, setClosedMonthCount] = useState(0);
+  const [cashAdjustmentCount, setCashAdjustmentCount] = useState(0);
   const [showFinRecInfo, setShowFinRecInfo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -89,6 +114,7 @@ export function MoneyOverviewScreen({
       setTotalExpenseCount(0);
       setTotalActiveExpensePaise(toMoneyPaise(0));
       setClosedMonthCount(0);
+      setCashAdjustmentCount(0);
       setLoading(false);
       return;
     }
@@ -97,12 +123,18 @@ export function MoneyOverviewScreen({
     setErrorMsg(null);
     try {
       const container = getAppContainer();
-      const [finRec, incRes, expRes] = await Promise.all([
-        container.incomeUseCases.getFinRecSummary(),
+      const [cashRes, cashAdjList, incRes, expRes] = await Promise.all([
+        container.cashUseCases.getCashAndChannelSummary({
+          preset: periodPreset,
+          startDate: periodPreset === 'CUSTOM' ? customStartDate : undefined,
+          endDate: periodPreset === 'CUSTOM' ? customEndDate : undefined,
+        }),
+        container.cashUseCases.listCashAdjustments({ includeReversed: false }),
         container.incomeUseCases.listIncome(),
         container.expenseUseCases.listExpenses(),
       ]);
-      setSummary(finRec);
+      setSummary(cashRes);
+      setCashAdjustmentCount(cashAdjList.activeCount);
       setIsArchivedBusiness(incRes.isArchivedBusiness);
       setTotalIncomeCount(incRes.totalActiveCount);
       setRecentItems(incRes.items.slice(0, 6));
@@ -115,7 +147,7 @@ export function MoneyOverviewScreen({
     } finally {
       setLoading(false);
     }
-  }, [activeOwnerId, activeBusinessId]);
+  }, [activeOwnerId, activeBusinessId, periodPreset, customStartDate, customEndDate]);
 
   useEffect(() => {
     loadData().catch(() => undefined);
@@ -279,62 +311,182 @@ export function MoneyOverviewScreen({
           <LoadingSkeleton variant="detail" count={2} />
         ) : (
           <>
+            {/* Period Filter (FR-CASH-001, FR-CASH-002, Owner Q4: default Today) */}
+            <ListCard padding="sm">
+              <View style={{ gap: 8 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                    Daily Cash & Channel Period
+                  </Text>
+                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                    {summary?.startDate && summary?.endDate
+                      ? summary.startDate === summary.endDate
+                        ? summary.startDate
+                        : `${summary.startDate} → ${summary.endDate}`
+                      : 'All Recorded Dates'}
+                  </Text>
+                </View>
+
+                <View style={styles.filterChipRow}>
+                  {PERIOD_FILTERS.map((opt) => {
+                    const selected = periodPreset === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        testID={opt.testID}
+                        onPress={() => setPeriodPreset(opt.key)}
+                        style={[
+                          styles.periodChip,
+                          {
+                            minHeight: tokens.minTouchTargetDp,
+                            borderRadius: tokens.radius.pill,
+                            borderColor: selected ? tokens.colors.primary : tokens.colors.border,
+                            backgroundColor: selected
+                              ? tokens.colors.surfaceElevated
+                              : tokens.colors.surface,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? tokens.colors.primary : tokens.colors.textPrimary,
+                            fontSize: 12,
+                            fontWeight: selected ? '700' : '600',
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {periodPreset === 'CUSTOM' ? (
+                  <View style={styles.rowGap}>
+                    <View style={{ flex: 1 }}>
+                      <DatePickerField
+                        label="From"
+                        valueIsoDate={customStartDate}
+                        onChangeIsoDate={setCustomStartDate}
+                        testID="money-custom-start-date"
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <DatePickerField
+                        label="To"
+                        valueIsoDate={customEndDate}
+                        onChangeIsoDate={setCustomEndDate}
+                        testID="money-custom-end-date"
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </ListCard>
+
             <MetricCard
               title="Physical Cash Balance"
               formattedAmount={formatMinorUnits(
                 summary?.physicalCashBalancePaise ?? toMoneyPaise(0),
                 activeCurrency
               )}
-              subtitle={`${activeBusinessName ?? 'Business'} · Strictly CASH drawer inflows minus CASH outflows`}
-              badgeText="Cash Drawer"
-              badgeTone="info"
-              accentColor={tokens.colors.channels.cash}
+              subtitle={`${activeBusinessName ?? 'Business'} · Cumulative CASH drawer${summary?.asOfDate && summary.asOfDate !== '9999-12-31' ? ` as of ${summary.asOfDate}` : ''}`}
+              badgeText={summary?.hasNegativeCashBalance ? 'Negative Cash' : 'Cash Drawer'}
+              badgeTone={summary?.hasNegativeCashBalance ? 'warning' : 'info'}
+              accentColor={
+                summary?.hasNegativeCashBalance
+                  ? tokens.colors.warning
+                  : tokens.colors.channels.cash
+              }
               onInfoPress={() => setShowFinRecInfo(true)}
             />
 
-            {/* Channel Inflows Summary */}
+            {summary?.hasNegativeCashBalance ? (
+              <ToastBanner
+                visible
+                tone="warning"
+                title="Negative Physical Cash Balance"
+                message="Cash outflows exceed recorded cash drawer inflows. Open Cash Adjustments (SCR-20) to set Opening Cash or log an Owner Deposit."
+              />
+            ) : null}
+
+            {/* Cash Drawer Action CTA (SCR-20) */}
+            {onOpenCashAdjustments ? (
+              <AppButton
+                title={
+                  cashAdjustmentCount > 0
+                    ? `Cash Drawer & Opening Cash (${cashAdjustmentCount} active)`
+                    : 'Cash Drawer & Opening Cash (OD-014)'
+                }
+                variant="outline"
+                onPress={onOpenCashAdjustments}
+                testID="money-open-cash-adjustments-btn"
+              />
+            ) : null}
+
+            {/* Payment Channels Summary (Cash, UPI, Bank, Card — In / Out / Net) */}
             <ListCard padding="md">
               <View style={{ gap: 10 }}>
                 <View style={styles.rowBetween}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Income Channels Summary
-                  </Text>
-                  <StatusPill label={`${totalIncomeCount} active`} tone="info" />
+                  <View>
+                    <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                      Payment Channels Summary
+                    </Text>
+                    <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                      All inflows & outflows across Cash, UPI, Bank & Card
+                    </Text>
+                  </View>
+                  <StatusPill label={`${totalIncomeCount} inc · ${totalExpenseCount} exp`} tone="info" />
                 </View>
 
                 <View style={styles.channelGrid}>
                   <ChannelCell
                     label="Cash"
                     dotColor={tokens.colors.channels.cash}
-                    value={formatMinorUnits(
-                      summary?.channelInflowsPaise.cashPaise ?? toMoneyPaise(0),
-                      activeCurrency
-                    )}
+                    flow={summary?.channels.CASH}
+                    currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="UPI"
                     dotColor={tokens.colors.channels.upi}
-                    value={formatMinorUnits(
-                      summary?.channelInflowsPaise.upiPaise ?? toMoneyPaise(0),
-                      activeCurrency
-                    )}
+                    flow={summary?.channels.UPI}
+                    currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="Bank"
                     dotColor={tokens.colors.channels.bank}
-                    value={formatMinorUnits(
-                      summary?.channelInflowsPaise.bankPaise ?? toMoneyPaise(0),
-                      activeCurrency
-                    )}
+                    flow={summary?.channels.BANK}
+                    currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="Card"
                     dotColor={tokens.colors.channels.card}
-                    value={formatMinorUnits(
-                      summary?.channelInflowsPaise.cardPaise ?? toMoneyPaise(0),
-                      activeCurrency
-                    )}
+                    flow={summary?.channels.CARD}
+                    currencyCode={activeCurrency}
                   />
+                </View>
+
+                <View
+                  style={[
+                    styles.cashBreakdownStrip,
+                    {
+                      borderColor: tokens.colors.border,
+                      backgroundColor: tokens.colors.surfaceElevated,
+                      borderRadius: tokens.radius.md,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                    Period Cash Drawer Movement: Received{' '}
+                    {formatMinorUnits(summary?.cashBreakdown.cashReceivedPaise ?? toMoneyPaise(0), activeCurrency)}
+                    {' · '}Paid{' '}
+                    {formatMinorUnits(summary?.cashBreakdown.cashPaidPaise ?? toMoneyPaise(0), activeCurrency)}
+                  </Text>
+                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                    Operating Cash +{formatMinorUnits(summary?.cashBreakdown.operatingCashInflowsPaise ?? toMoneyPaise(0), activeCurrency)} / −{formatMinorUnits(summary?.cashBreakdown.operatingCashOutflowsPaise ?? toMoneyPaise(0), activeCurrency)} · Drawer Adjustments (Non-P&L) +{formatMinorUnits(summary?.cashBreakdown.openingAndDrawerInflowsPaise ?? toMoneyPaise(0), activeCurrency)} / −{formatMinorUnits(summary?.cashBreakdown.drawerOutflowsPaise ?? toMoneyPaise(0), activeCurrency)}
+                  </Text>
                 </View>
               </View>
             </ListCard>
@@ -346,7 +498,7 @@ export function MoneyOverviewScreen({
                   compact
                   title="Operating Surplus"
                   formattedAmount={formatMinorUnits(
-                    summary?.operatingSurplusPaise ?? toMoneyPaise(0),
+                    summary?.finRec.operatingSurplusPaise ?? toMoneyPaise(0),
                     activeCurrency
                   )}
                   subtitle="Active income minus expenses"
@@ -357,7 +509,7 @@ export function MoneyOverviewScreen({
                   compact
                   title="Cash-Basis Net Profit"
                   formattedAmount={formatMinorUnits(
-                    summary?.cashBasisNetProfitPaise ?? toMoneyPaise(0),
+                    summary?.finRec.cashBasisNetProfitPaise ?? toMoneyPaise(0),
                     activeCurrency
                   )}
                   subtitle="Cash-basis mgmt metric"
@@ -370,7 +522,7 @@ export function MoneyOverviewScreen({
               compact
               title="Payable Salaries (Shown Separately)"
               formattedAmount={formatMinorUnits(
-                summary?.payableSalariesPaise ?? toMoneyPaise(0),
+                summary?.finRec.payableSalariesPaise ?? toMoneyPaise(0),
                 activeCurrency
               )}
               subtitle="Excluded from Cash-Basis Net Profit until paid (FIN-REC-001)"
@@ -871,14 +1023,20 @@ export function MoneyOverviewScreen({
 
 function ChannelCell({
   label,
-  value,
   dotColor,
+  flow,
+  currencyCode,
 }: {
   label: string;
-  value: string;
   dotColor: string;
+  flow?: ChannelFlowBreakdown;
+  currencyCode: string;
 }) {
   const { tokens } = useAppTheme();
+  const net = flow?.netPaise ?? toMoneyPaise(0);
+  const inflows = flow?.inflowsPaise ?? toMoneyPaise(0);
+  const outflows = flow?.outflowsPaise ?? toMoneyPaise(0);
+
   return (
     <View
       style={[
@@ -904,7 +1062,16 @@ function ChannelCell({
           fontVariant: ['tabular-nums'],
         }}
       >
-        {value}
+        {formatSignedCurrency(net, 'NET', currencyCode)}
+      </Text>
+      <Text
+        style={{
+          color: tokens.colors.textMuted,
+          fontSize: 11,
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        In {formatMinorUnits(inflows, currencyCode)} · Out {formatMinorUnits(outflows, currencyCode)}
       </Text>
     </View>
   );
@@ -921,6 +1088,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  filterChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  periodChip: {
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+  },
   channelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -928,6 +1105,11 @@ const styles = StyleSheet.create({
   },
   channelCell: {
     width: '48%',
+    borderWidth: 1,
+    padding: 10,
+    gap: 4,
+  },
+  cashBreakdownStrip: {
     borderWidth: 1,
     padding: 10,
     gap: 4,

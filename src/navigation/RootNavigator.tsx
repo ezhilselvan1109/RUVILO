@@ -19,6 +19,7 @@ import { IncomeLedgerScreen } from '@features/income/screens/IncomeLedgerScreen'
 import { ClosedPeriodsScreen } from '@features/expenses/screens/ClosedPeriodsScreen';
 import { ExpenseDetailScreen } from '@features/expenses/screens/ExpenseDetailScreen';
 import { ExpenseLedgerScreen } from '@features/expenses/screens/ExpenseLedgerScreen';
+import { CashAdjustmentScreen } from '@features/cash/screens/CashAdjustmentScreen';
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
@@ -91,6 +92,7 @@ export function RootNavigator() {
               <Stack.Screen name="ExpenseLedger" component={ExpenseLedgerScreen} />
               <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
               <Stack.Screen name="ClosedPeriods" component={ClosedPeriodsScreen} />
+              <Stack.Screen name="CashAdjustment" component={CashAdjustmentScreen} />
             </Stack.Navigator>
           </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />

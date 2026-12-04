@@ -1,3 +1,5 @@
+import type { CashAdjustmentType } from '@features/cash/domain/cashPolicy';
+
 export type MainTabKey = 'Home' | 'Money' | 'Team' | 'Reports' | 'More';
 
 export type RootStackParamList = {
@@ -18,4 +20,5 @@ export type RootStackParamList = {
   ExpenseLedger: { initialOpenAdd?: boolean; filterCategoryId?: string } | undefined;
   ExpenseDetail: { expenseId: string };
   ClosedPeriods: undefined;
+  CashAdjustment: { initialType?: CashAdjustmentType } | undefined;
 };

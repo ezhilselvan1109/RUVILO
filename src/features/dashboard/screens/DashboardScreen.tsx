@@ -29,6 +29,7 @@ export function DashboardScreen({
   onOpenSecuritySettings,
   onRecordIncome,
   onRecordExpense,
+  onOpenCashDrawer,
   onOpenMoneyTab,
 }: {
   refreshTrigger?: number;
@@ -39,6 +40,7 @@ export function DashboardScreen({
   onOpenSecuritySettings: () => void;
   onRecordIncome?: () => void;
   onRecordExpense?: () => void;
+  onOpenCashDrawer?: () => void;
   onOpenMoneyTab?: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -192,11 +194,26 @@ export function DashboardScreen({
               activeCurrency
             )}
             subtitle="Strictly CASH drawer inflows minus outflows (FIN-REC-001)"
-            badgeText="Cash Drawer"
-            badgeTone="info"
-            accentColor={tokens.colors.channels.cash}
+            badgeText={
+              (finRec?.physicalCashBalancePaise ?? 0) < 0 ? 'Negative Cash' : 'Cash Drawer'
+            }
+            badgeTone={(finRec?.physicalCashBalancePaise ?? 0) < 0 ? 'warning' : 'info'}
+            accentColor={
+              (finRec?.physicalCashBalancePaise ?? 0) < 0
+                ? tokens.colors.warning
+                : tokens.colors.channels.cash
+            }
             onInfoPress={() => setShowFinRecInfo(true)}
           />
+
+          {(finRec?.physicalCashBalancePaise ?? 0) < 0 ? (
+            <ToastBanner
+              visible
+              tone="warning"
+              title="Negative Physical Cash Balance"
+              message="Cash outflows exceed recorded cash inflows. Record Opening Cash or Owner Deposit in Cash Drawer if cash is on hand."
+            />
+          ) : null}
 
           <View style={styles.btnPair}>
             <View style={{ flex: 1 }}>
@@ -237,7 +254,7 @@ export function DashboardScreen({
             accentColor={tokens.colors.warning}
           />
 
-          {onRecordIncome || onRecordExpense || onOpenMoneyTab ? (
+          {onRecordIncome || onRecordExpense || onOpenCashDrawer || onOpenMoneyTab ? (
             <View style={{ gap: 10 }}>
               {onRecordIncome || onRecordExpense ? (
                 <View style={styles.btnPair}>
@@ -263,13 +280,29 @@ export function DashboardScreen({
                   ) : null}
                 </View>
               ) : null}
-              {onOpenMoneyTab ? (
-                <AppButton
-                  title="Money & Cash Drawer"
-                  variant="secondary"
-                  onPress={onOpenMoneyTab}
-                  testID="home-open-money-btn"
-                />
+              {onOpenCashDrawer || onOpenMoneyTab ? (
+                <View style={styles.btnPair}>
+                  {onOpenCashDrawer ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="Cash Drawer"
+                        variant="outline"
+                        onPress={onOpenCashDrawer}
+                        testID="home-cash-drawer-btn"
+                      />
+                    </View>
+                  ) : null}
+                  {onOpenMoneyTab ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        title="Money & Cash"
+                        variant="secondary"
+                        onPress={onOpenMoneyTab}
+                        testID="home-open-money-btn"
+                      />
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
             </View>
           ) : null}
