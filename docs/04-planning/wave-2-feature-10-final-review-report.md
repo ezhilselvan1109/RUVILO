@@ -4,8 +4,8 @@
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
 - **Feature:** `W2-F10` — Cash Management (`SCR-17`, `SCR-20`, `SCR-07` Quick Action)
-- **Governance Status:** **`APPROVAL_PENDING`** *(awaiting explicit Owner approval; `W2-F8 = OWNER_APPROVED`, `W2-F9 = OWNER_APPROVED`, `WAVE-2 = IN_PROGRESS`)*
-- **Review Recommendation:** **`APPROVE`**
+- **Governance Status:** **`OWNER_APPROVED`** (`2026-12-04`; `W2-F8 = OWNER_APPROVED`, `W2-F9 = OWNER_APPROVED`, `WAVE-2 = IN_PROGRESS`, `WAVE-3` & `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`)
+- **Review Recommendation & Owner Decision:** Recommended `APPROVE` — **Owner Approved (`2026-12-04`)** on commit `19a5ba48e07235864d04434cc175fd6e21086b14` (`F10-T01`–`F10-T12` completed, `schema v2`, zero migrations)
 
 ---
 
@@ -29,13 +29,13 @@
 
 ## 2. Automated Verification Results
 
-*(Pending post-report re-run check — see execution below and exact counts verified cleanly.)*
+Verified post-completion on commit `19a5ba48e07235864d04434cc175fd6e21086b14` (`27.687 s`):
 
 | Command | Result | Scope & Details |
 |---|---|---|
 | `npm run typecheck` (`tsc --noEmit`) | **PASS (`exit 0`)** | Full strict TypeScript check across `src/` and `tests/` |
 | `npm run lint` (`eslint`) | **PASS (`exit 0`)** | `0` errors / warnings across `src/**/*.{ts,tsx}` and `tests/**/*.{ts,tsx}` |
-| `npm test` (`jest`) | **PASS (`exit 0`)** | **`22/22` suites passed, `93/93` tests passed** (`0` skipped, `0` failed): `cashPolicy.test.ts`, `cashManagement.test.ts`, plus all W1, Employee, Attendance, Salary, Salary Template, Income (`W2-F8`), Expense/Month-Close (`W2-F9`), DB, Crypto & UI regression suites |
+| `npm test` (`jest`) | **PASS (`exit 0`)** | **`22/22` suites passed, `93/93` tests passed** (`27.687 s`, `0` skipped, `0` failed): `cashPolicy.test.ts`, `cashManagement.test.ts`, plus all W1, Employee, Attendance, Salary, Salary Template, Income (`W2-F8`), Expense/Month-Close (`W2-F9`), DB, Crypto & UI regression suites |
 | `git diff --check` | **PASS (`exit 0`)** | Clean working tree formatting (`0` conflict markers or whitespace errors) |
 
 ---
@@ -74,5 +74,5 @@
   - `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 hardware biometric check).
   - `STEP-7.7` (`DEFERRED`): Physical 2-device Device A -> Device B backup/restore test awaiting Device B hardware (`single physical OPPO A16 available`).
   - `Windows Build Host Note`: Gradle Release CMake build uses `ANDROID_HOME=R:\` junction cleanly.
-- **Wave 3 / Wave 4 Status:** Untouched (`NOT_STARTED`).
-- **Final Review Recommendation:** **`APPROVE`** `W2-F10` (`Cash Management`) for transition to `OWNER_APPROVED` and Wave 2 closure upon explicit owner sign-off.
+- **Wave 3 / Wave 4 Status:** Untouched (`NOT_STARTED` / `NOT_AUTHORIZED`).
+- **Final Review Recommendation & Decision:** Recommended **`APPROVE`** — **`W2-F10` (`Cash Management`) recorded as `OWNER_APPROVED` (`2026-12-04`)** (`F10-T12` complete; Wave 3 & Wave 4 remain `NOT_STARTED` / `NOT_AUTHORIZED`).

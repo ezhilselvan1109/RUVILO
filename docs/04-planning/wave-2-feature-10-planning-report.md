@@ -1,20 +1,19 @@
 # RUVILO — Wave 2 Feature 10 (`W2-F10`) Feature Planning & Readiness Assessment
 
-- **Document Type:** Planning, Decision Record & Execution Baseline (`OWNER AUTHORIZED IMPLEMENTATION — 2026-12-04`)
+- **Document Type:** Planning, Decision Record & Final Approved Baseline (`OWNER_APPROVED — 2026-12-04`)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
-- **Verified Baseline Commit:** `ad0a69c90bdb397fb63514eb29bfe6bc854e8a97` (`docs: add planning and readiness assessment report for Wave 2 Feature 10 Cash Management`)
-- **Prior Governance Commit:** `a0fa182e71f3b8edd8145f23447f2eafb36f1eff` (`docs(wave-2): record W2-F9 Owner Approval governance updates`)
-- **Parent Implementation Commit:** `2b92f5312b941d3f22d17e4923953c9cb69b42df` (`feat(wave-2): implement expense management and month closing (W2-F9)`)
+- **Implementation Commit:** `19a5ba48e07235864d04434cc175fd6e21086b14` (`feat(wave-2): implement cash management (W2-F10)`)
+- **Planning Baseline Commit:** `ad0a69c90bdb397fb63514eb29bfe6bc854e8a97` (`docs: add planning and readiness assessment report for Wave 2 Feature 10 Cash Management`)
 - **Governance Snapshot:**
   - `W2-F8` (Income Management): `OWNER_APPROVED` (`2026-12-04`)
   - `W2-F9` (Expense Management & Month Closing): `OWNER_APPROVED` (`2026-12-04`)
-  - `W2-F10` (Cash Management): **`APPROVAL_PENDING`** *(Owner authorized `Q1`–`Q6` & implementation `F10-T01`–`F10-T10` on `2026-12-04`; `F10-T01`–`F10-T11` completed, final `OWNER_APPROVED` gate `F10-T12` pending Owner review)*
-  - `WAVE-2`: `IN_PROGRESS`
+  - `W2-F10` (Cash Management): **`OWNER_APPROVED`** (`2026-12-04`; `F10-T01`–`F10-T12` completed, `schema v2`, zero migrations)
+  - `WAVE-2`: `IN_PROGRESS` (`WAVE-3` & `WAVE-4`: `NOT_STARTED` / `NOT_AUTHORIZED`)
 
-> [!IMPORTANT]
-> **Authorization Status (`2026-12-04`):** The Project Owner explicitly approved decisions `Q1`–`Q6` and authorized executing `W2-F10` (`F10-T01`–`F10-T10`) plus automated verification, Release APK packaging, OPPO A16 QA, and completion/final-review reporting (`APPROVAL_PENDING`). `W2-F10` must not be marked `OWNER_APPROVED` until final evidence is reviewed and explicitly approved by the Project Owner.
+> [!NOTE]
+> **Owner Approval Recorded (`2026-12-04`):** The Project Owner approved decisions `Q1`–`Q6`, authorized execution of `F10-T01`–`F10-T11`, and granted final approval (`W2-F10 = OWNER_APPROVED`, `F10-T12`) on `2026-12-04`. **Wave 3 and Wave 4 remain `NOT_STARTED` and `NOT_AUTHORIZED`.**
 
 ---
 
@@ -345,9 +344,9 @@ Every test layer below must pass with **zero skipped assertions** before `W2-F10
 
 ---
 
-## 15. Owner Approval & Authorization Checklist (`2026-12-04`)
+## 15. Owner Approval & Authorization Checklist (`OWNER_APPROVED — 2026-12-04`)
 
-Design decisions `Q1`–`Q6` and implementation authorization were granted by the Project Owner on `2026-12-04`:
+Design decisions `Q1`–`Q6`, implementation authorization, and final feature approval (`F10-T12`) were granted by the Project Owner on `2026-12-04`:
 
 - [x] **Q1 (`adjustment_type` Direction & `OPENING_BALANCE` Cardinality):** Lock `OPENING_BALANCE`/`OWNER_DEPOSIT` -> `INFLOW`, `OWNER_WITHDRAWAL` -> `OUTFLOW`, bidirectional `DRAWER_CORRECTION`, and max `1` active `OPENING_BALANCE` per business (reversible/replaceable).
 - [x] **Q2 (`cash_adjustments` Mutability):** Controlled reversal / reverse & replace only (matches v1 schema `ACTIVE`/`REVERSED`; zero DB migration, stays on `schema v2`).
@@ -355,5 +354,5 @@ Design decisions `Q1`–`Q6` and implementation authorization were granted by th
 - [x] **Q4 (`SCR-17` Period Filter & Channel Summary Upgrade):** Default to `Today` (`FR-CASH-002`) with `Today` / `This Month` / `All Time` / `Custom` pills, upgrading `"Income Channels Summary"` to all-source `"Payment Channels Summary"` (In / Out / Net).
 - [x] **Q5 (Negative Physical Cash Balance):** Allow negative Physical Cash Balance with a visible warning indicator/banner.
 - [x] **Q6 (`DashboardScreen` Quick Action):** Add `Cash Drawer` quick-action button on `SCR-07` in addition to `SCR-17` -> `SCR-20`.
-- [x] **Authorization Grant (`2026-12-04`):** Owner authorized marking `W2-F10 = IN_PROGRESS` in [TASKS.md](file:///d:/learning/RUVILO/TASKS.md) and executing `F10-T01`–`F10-T10` plus final review (`APPROVAL_PENDING`).
-- [ ] **Final Feature Sign-Off (`F10-T12`):** Explicit owner sign-off transitioning `W2-F10` from `APPROVAL_PENDING` to `OWNER_APPROVED` after evidence review.
+- [x] **Authorization Grant (`2026-12-04`):** Owner authorized marking `W2-F10 = IN_PROGRESS` in [TASKS.md](file:///d:/learning/RUVILO/TASKS.md) and executing `F10-T01`–`F10-T11`.
+- [x] **Final Feature Sign-Off (`F10-T12`, `2026-12-04`):** Project Owner approved `W2-F10 = OWNER_APPROVED` on commit `19a5ba48e07235864d04434cc175fd6e21086b14` (`Wave 3` & `Wave 4` remain `NOT_STARTED` / `NOT_AUTHORIZED`).
