@@ -6,7 +6,7 @@
 - **Repository & Branch:** `https://github.com/ezhilselvan1109/RUVILO` (`dev`)
 - **Verified `HEAD` & `origin/dev`:** `63aa7a43008d1e3b840396909b17d17400c5e8ff`
 - **Official `W3-F7` Governance Status:** **`NOT_STARTED / NOT_AUTHORIZED`** *(must NOT be altered without separate explicit Project Owner authorization)*
-- **Readiness Verdict:** **`CONDITIONALLY READY`** *(core specs and upstream modules verified; `4` edge policy/security clarifications `W3-F7-Q1`–`W3-F7-Q4` and coordinated `v3`/`W2-F4` alignment scoped before/at authorization)*
+- **Readiness Verdict:** **`CONDITIONALLY READY`** *(`W3-F7-Q1`–`W3-F7-Q4` selected **Option A** on `2026-12-04` per [wave-3-feature-7-owner-decision-review.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-owner-decision-review.md); awaits separate explicit Owner Start Authorization & future execution of `schema v3` / `W2-F4` / `FLAG_SECURE` work)*
 
 ---
 
@@ -129,9 +129,9 @@ Aligned with `ADR-006` (5-layer feature isolation) and existing Wave 2/3 modules
 
 ---
 
-## 7. Phase 8 — Owner Decision Register (`W3-F7-Q1`–`W3-F7-Q4`)
+## 7. Phase 8 — Owner Decision Register (`W3-F7-Q1`–`W3-F7-Q4` — `OWNER_APPROVED — Option A` on `2026-12-04`)
 
-*(Note: `W3-Q1`–`W3-Q10` are already `OWNER_APPROVED — Option A`. The `4` decisions below are newly surfaced implementation edge questions awaiting explicit Project Owner choice — **no option is approved here**.)*
+*(Note: `W3-Q1`–`W3-Q10` and `W3-F7-Q1`–`W3-F7-Q4` are **`OWNER_APPROVED — Option A`** as of `2026-12-04`. Detailed option analyses, rationales, and formal decision history are recorded in [wave-3-feature-7-owner-decision-review.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-owner-decision-review.md). These selections do **NOT** authorize starting `W3-F7` implementation.)*
 
 ### `W3-F7-Q1` — Mid-Period Salary Revision Split vs. Single `payroll_items` Snapshot
 - **Question:** When an employee has a salary revision `effective_from_date` strictly inside `(period_start_date, period_end_date)` (e.g., `₹15,000` for `1–15 Dec` and `₹18,000` for `16–31 Dec`), how should `PayrollCalculator` compute earnings given `payroll_items` stores one rate snapshot tuple?
@@ -190,9 +190,9 @@ Aligned with `ADR-006` (5-layer feature isolation) and existing Wave 2/3 modules
 
 ### Rationale & Remaining Blockers Before Execution
 `W3-F7` is **architecturally and functionally well-founded** (`FR-PAYROLL-001`–`004`, `AC-PAYROLL-001`–`004`, all 10 `W3-Q1`–`W3-Q10` Option A rules, finalized schema tables & `trg_payroll_items_immutable_snapshot`, and all Wave 2 + `W3-F6` (`OWNER_APPROVED`) integration hooks are verified). It is **not `NOT READY`**, because zero fundamental missing modules exist. However, it is **`CONDITIONALLY READY`** rather than unconditionally ready due to **four explicit conditions** identified by this review:
-1. Project Owner confirmation of the `4` newly surfaced edge decisions (**`W3-F7-Q1`–`W3-F7-Q4`**).
-2. Explicit start authorization to add **forward-only `schema v3` migration** (`0003_standard_work_minutes.ts` + recreated `trg_payroll_items_immutable_snapshot`) and update `W2-F5` Salary/Template screens & `W2-F4` `computeControlledPayrollDeltaPaise` together with `W3-F7`.
-3. Native Android `FLAG_SECURE` scope confirmation (`W3-F7-Q4`) to align [SettingsHubScreen.tsx](file:///d:/learning/RUVILO/src/features/settings/screens/SettingsHubScreen.tsx) & `SCR-16` behavior.
-4. Separate **explicit Project Owner Start Authorization** transitioning `W3-F7` from **`NOT_STARTED / NOT_AUTHORIZED`**.
+1. **Resolved Decision Prerequisite (`2026-12-04`):** Project Owner explicitly selected **Option A** across **`W3-F7-Q1`–`W3-F7-Q4`** ([wave-3-feature-7-owner-decision-review.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-owner-decision-review.md)); rationale not separately provided.
+2. **Planned Schema & Formula Updates (Not Started):** Requires authorization to implement **forward-only `schema v3` migration** (`0003_standard_work_minutes.ts` + recreated `trg_payroll_items_immutable_snapshot`) and update `W2-F5` Salary/Template screens & `W2-F4` `computeControlledPayrollDeltaPaise` together with `W3-F7`.
+3. **Planned Native `FLAG_SECURE` Scope (Not Started):** Per `W3-F7-Q4` Option A, native Android `FLAG_SECURE` wiring (`SCR-16`, `SCR-03`, `flagSecureEnabled`) is scoped inside future `W3-F7` implementation & OPPO A16 QA.
+4. **Remaining Primary Blocker:** Separate **explicit Project Owner Start Authorization** is required before transitioning `W3-F7` from **`NOT_STARTED / NOT_AUTHORIZED`**.
 
 **No source code, schema migration, APK, `TASKS.md`, `CHANGELOG.md`, or authorization state was modified.**

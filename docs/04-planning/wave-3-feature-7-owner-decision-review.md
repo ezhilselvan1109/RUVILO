@@ -1,6 +1,6 @@
 # RUVILO — Wave 3 Feature 7 (`W3-F7` Payroll) Project Owner Decision Review
 
-- **Document Type:** Formal Project Owner Decision Review Packet (**Governance Review Only — Zero Options Approved; Zero Implementation Authorized**)
+- **Document Type:** Formal Project Owner Decision Review & Recorded Selections (`W3-F7-Q1`–`W3-F7-Q4` Selected **Option A** on `2026-12-04` — **Documentation Only; Zero Implementation Authorized**)
 - **Feature:** `W3-F7` — Wave 3, Feature 7: **Payroll & Installment Payments** (`src/features/payroll/`, `SCR-14`, `SCR-15`, `SCR-16`)
 - **Date:** `2026-12-04`
 - **Repository & Branch:** `https://github.com/ezhilselvan1109/RUVILO` (`dev`)
@@ -13,8 +13,8 @@
 
 This document packages the four open implementation-edge decisions (**`W3-F7-Q1`–`W3-F7-Q4`**) surfaced in [wave-3-feature-7-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-readiness-assessment.md) for formal **Project Owner** decision.
 
-- **Decision Authority Boundary:** Existing assessment recommendations (Option A on `W3-F7-Q1`–`W3-F7-Q4`) are presented strictly as advisory engineering recommendations. **No option has been selected or approved**, and **all four decisions remain `PENDING`**.
-- **Scope Boundary:** Documentation-only packet. No requirements were altered, no code or migrations were written, no native Android configuration or `package.json` changes were made, and **`W3-F7` remains `NOT_STARTED / NOT_AUTHORIZED`**.
+- **Decision Authority Boundary:** On **`2026-12-04`**, the Project Owner explicitly selected **Option A** for **`W3-F7-Q1`**, **`W3-F7-Q2`**, **`W3-F7-Q3`**, and **`W3-F7-Q4`**. These selections resolve the four specification choices only and **do NOT authorize starting `W3-F7` implementation**.
+- **Scope Boundary:** Documentation-only update. Existing question text and options are preserved intact, no code or migrations were written, no native Android configuration or `package.json` changes were made, and **`W3-F7` remains `NOT_STARTED / NOT_AUTHORIZED`**.
 
 ---
 
@@ -27,7 +27,7 @@ This document packages the four open implementation-edge decisions (**`W3-F7-Q1`
 | **`W3-F6` (`Salary Advance`)** | **`OWNER_APPROVED`** (`2026-12-04`) | `F6-T01`–`F6-T12 COMPLETED` ([wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md)). |
 | **`WAVE-3`** | **`IN_PROGRESS`** | Sequential `W3-F7` execution gated behind Owner decisions + separate authorization. |
 | **`W3-F7` (`Payroll & Installments`)** | **`NOT_STARTED / NOT_AUTHORIZED`** | Assessment verdict: `CONDITIONALLY READY`; `0` source files present. |
-| **`W3-F7-Q1`–`W3-F7-Q4`** | **`PENDING`** | All `4` edge decisions await explicit Project Owner selection. |
+| **`W3-F7-Q1`–`W3-F7-Q4`** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) | Project Owner selected **Option A** across all `4` decisions (`2026-12-04`); implementation remains **`NOT_AUTHORIZED`**. |
 | **`WAVE-4`** | **`NOT_STARTED / NOT_AUTHORIZED`** | Out of scope until Wave 3 closure. |
 | **`Database Schema v2`** | **`ACTIVE`** | [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts), [0002_salary_templates.ts](file:///d:/learning/RUVILO/src/database/migrations/0002_salary_templates.ts). |
 | **`Database Schema v3`** | **`PLANNED — NOT IMPLEMENTED`** | Approved under `W3-Q5` Option A for future `W3-F7`; zero migrations added yet. |
@@ -39,7 +39,7 @@ This document packages the four open implementation-edge decisions (**`W3-F7-Q1`
 ### 3.1 `W3-F7-Q1` — Mid-Period Salary Revision Handling
 
 - **Question:** When an employee has a salary revision `effective_from_date` strictly inside a generated payroll period `(period_start_date, period_end_date)` (for example, `₹15,000/month` for `1–15 Dec` and `₹18,000/month` for `16–31 Dec`), how should `PayrollCalculator` compute earnings given `payroll_items` holds one set of rate snapshot columns?
-- **Existing Assessment Recommendation:** **Option A** *(Advisory only — Status: `PENDING`)*
+- **Existing Assessment Recommendation:** **Option A** *(Selected by Project Owner on `2026-12-04` -> `OWNER_APPROVED — Option A`; implementation remains NOT authorized)*
 
 #### Option A — Segment-by-Segment Calculation
 Split `[period_start_date, period_end_date]` at each `salary_structure_history` boundary, compute earnings and OT independently per date segment, sum segment totals into `payroll_items`, record segment breakdown explanation on the slip, and store the period-end effective salary tuple on `payroll_items.*_snapshot`.
@@ -66,7 +66,7 @@ Disallow generating a `payroll_periods` row spanning a mid-period salary `effect
 ### 3.2 `W3-F7-Q2` — Allowance and Standard Deduction Proration
 
 - **Question:** When an employee joins or exits mid-month under `W3-Q6` (`active_days < D_m`), should configured `allowances_paise` and `standard_deductions_paise` be prorated by `active_days / D_m`, or applied as flat full-period amounts? *(Note: full-month employed staff continue using [payroll-and-advance-design.md](file:///d:/learning/RUVILO/docs/02-architecture/payroll-and-advance-design.md#L64-L66), where absence/unpaid leave deducts solely from `base_amount_paise`.)*
-- **Existing Assessment Recommendation:** **Option A** *(Advisory only — Status: `PENDING`)*
+- **Existing Assessment Recommendation:** **Option A** *(Selected by Project Owner on `2026-12-04` -> `OWNER_APPROVED — Option A`; implementation remains NOT authorized)*
 
 #### Option A — Prorate Allowances & Standard Deductions for Partial-Month Employment
 Prorate both `allowances_paise` and `standard_deductions_paise` strictly when an employee has non-employed calendar days in the period (`< joining_date` or `> exit_date`): `prorated = round_half_up(configured * active_days / D_m)`.
@@ -93,7 +93,7 @@ Always pay 100% of `allowances_paise` and deduct 100% of `standard_deductions_pa
 ### 3.3 `W3-F7-Q3` — `OD-007` Closed-Month Interaction with Payroll Finalization and Reversal
 
 - **Question:** `W3-Q9` Option A already locks `salary_payments.payment_date` against `closed_periods` (`OD-007`). Should `OD-007` also restrict non-cash `FinalizePayroll` (`FINALIZED`), and how should `closed_periods` restrict administrative reversal (`REVERSED`) of a `FINALIZED`/`PARTIALLY_PAID` payroll item?
-- **Existing Assessment Recommendation:** **Option A** *(Advisory only — Status: `PENDING`)*
+- **Existing Assessment Recommendation:** **Option A** *(Selected by Project Owner on `2026-12-04` -> `OWNER_APPROVED — Option A`; implementation remains NOT authorized)*
 
 #### Option A — Protect Closed Cash and Expense Periods (Accrual Finalization Allowed)
 Allow `FinalizePayroll` (`CALCULATED -> FINALIZED`) even if the payroll period falls in a `CLOSED` month (because finalization is strictly non-cash liability recognition accruing `Payable Salaries`), **while** strictly blocking both (1) recording `salary_payments` dated in a `CLOSED` month (`W3-Q9`), and (2) reversing (`REVERSED`) a payroll item whose linked active `salary_payments.payment_date` falls in a `CLOSED` month unless that month is first reopened in `SCR-21` ([ClosedPeriodRepository](file:///d:/learning/RUVILO/src/features/expenses/repositories/ClosedPeriodRepository.ts)).
@@ -120,7 +120,7 @@ Block `FinalizePayroll` (and `REVERSED`) whenever the payroll period's `period_e
 ### 3.4 `W3-F7-Q4` — Native Android `FLAG_SECURE` Enforcement Scope (`SCR-16`)
 
 - **Question:** [ApplicationSettingsRepository.ts](file:///d:/learning/RUVILO/src/features/settings/repositories/ApplicationSettingsRepository.ts#L9) (`flagSecureEnabled`, default `true`) and [SettingsHubScreen.tsx](file:///d:/learning/RUVILO/src/features/settings/screens/SettingsHubScreen.tsx#L191) already store and toggle screenshot privacy, and [screen-inventory.md](file:///d:/learning/RUVILO/docs/03-ui-ux/screen-inventory.md#L13-L26) specifies `FLAG_SECURE` on `SCR-16` Salary Slip & `SCR-03` App Lock—yet zero native `FLAG_SECURE` implementation exists in `src/`, `package.json`, or `android/`. Should native `FLAG_SECURE` enforcement be implemented during `W3-F7` or deferred to Phase 6 hardening?
-- **Existing Assessment Recommendation:** **Option A** *(Advisory only — Status: `PENDING`)*
+- **Existing Assessment Recommendation:** **Option A** *(Selected by Project Owner on `2026-12-04` -> `OWNER_APPROVED — Option A`; implementation remains NOT authorized)*
 
 #### Option A — Implement Native `FLAG_SECURE` During `W3-F7`
 Add lightweight native Android `FLAG_SECURE` control (`WindowManager.LayoutParams.FLAG_SECURE` via custom Expo config plugin / Kotlin bridge, or approved Expo screen-capture module) honoring `flagSecureEnabled` on `SCR-16` (`SalarySlip`) and `SCR-03` (`AppLock`).
@@ -150,10 +150,10 @@ Retain `flagSecureEnabled` in `ApplicationSettingsRepository` and `SettingsHubSc
 
 | Decision ID | Option A | Option B | Existing Recommendation | Owner Decision |
 |---|---|---|---|---|
-| **`W3-F7-Q1`** | Segment calculation (`effective_from_date` split + period-end snapshot) | Block/split periods across mid-period revisions | **A** *(advisory)* | **`PENDING`** |
-| **`W3-F7-Q2`** | Prorate `allowances` & `standard_deductions` by `active_days / D_m` | Flat amounts (prorate base salary only) | **A** *(advisory)* | **`PENDING`** |
-| **`W3-F7-Q3`** | Protect closed cash/expense periods (`PaySalary` + paid `REVERSED`); allow non-cash `FINALIZED` accrual | Strict period lock (`FinalizePayroll`, `PaySalary`, & `REVERSED` blocked on closed period) | **A** *(advisory)* | **`PENDING`** |
-| **`W3-F7-Q4`** | Implement native Android `FLAG_SECURE` during `W3-F7` | Defer native `FLAG_SECURE` to Phase 6 hardening | **A** *(advisory)* | **`PENDING`** |
+| **`W3-F7-Q1`** | Segment calculation (`effective_from_date` split + period-end snapshot) | Block/split periods across mid-period revisions | **A** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) |
+| **`W3-F7-Q2`** | Prorate `allowances` & `standard_deductions` by `active_days / D_m` | Flat amounts (prorate base salary only) | **A** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) |
+| **`W3-F7-Q3`** | Protect closed cash/expense periods (`PaySalary` + paid `REVERSED`); allow non-cash `FINALIZED` accrual | Strict period lock (`FinalizePayroll`, `PaySalary`, & `REVERSED` blocked on closed period) | **A** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) |
+| **`W3-F7-Q4`** | Implement native Android `FLAG_SECURE` during `W3-F7` | Defer native `FLAG_SECURE` to Phase 6 hardening | **A** | **`OWNER_APPROVED — Option A`** (`2026-12-04`) |
 
 ### 4.2 Engineering Trade-Off Dimensions (`Option A` vs `Option B`)
 
@@ -183,16 +183,21 @@ Retain `flagSecureEnabled` in `ApplicationSettingsRepository` and `SettingsHubSc
 
 ---
 
-## 6. Owner Decision Recording Section (All `PENDING`)
+## 6. Owner Decision Recording Section (`OWNER_APPROVED — Option A` on `2026-12-04`)
 
-Project Owner: specify your selection (`A` or `B`), rationale, and approval date for each decision below.
+Recorded Project Owner explicit selections (`W3-F7-Q1`–`W3-F7-Q4`):
 
 | Decision ID | Topic | Selected Option (`A / B / PENDING`) | Owner Rationale | Date Approved | Approval Status |
 |---|---|---|---|---|---|
-| **`W3-F7-Q1`** | Mid-Period Salary Revision (`Segment calculation` vs `Block/split periods`) | `PENDING` | *(Awaiting Owner input)* | *(Pending)* | **`PENDING`** |
-| **`W3-F7-Q2`** | Allowance & Standard Deduction Proration (`Prorate` vs `Flat amounts`) | `PENDING` | *(Awaiting Owner input)* | *(Pending)* | **`PENDING`** |
-| **`W3-F7-Q3`** | Closed-Month Payroll Finalization & Reversal (`Protect closed cash` vs `Strict period lock`) | `PENDING` | *(Awaiting Owner input)* | *(Pending)* | **`PENDING`** |
-| **`W3-F7-Q4`** | Native Android `FLAG_SECURE` Scope (`Implement in W3-F7` vs `Defer to Phase 6`) | `PENDING` | *(Awaiting Owner input)* | *(Pending)* | **`PENDING`** |
+| **`W3-F7-Q1`** | Mid-Period Salary Revision (`Segment calculation` vs `Block/split periods`) | **A** | Owner rationale not separately provided | `2026-12-04` | **`OWNER_APPROVED — Option A`** *(Decision only; implementation NOT authorized)* |
+| **`W3-F7-Q2`** | Allowance & Standard Deduction Proration (`Prorate` vs `Flat amounts`) | **A** | Owner rationale not separately provided | `2026-12-04` | **`OWNER_APPROVED — Option A`** *(Decision only; implementation NOT authorized)* |
+| **`W3-F7-Q3`** | Closed-Month Payroll Finalization & Reversal (`Protect closed cash` vs `Strict period lock`) | **A** | Owner rationale not separately provided | `2026-12-04` | **`OWNER_APPROVED — Option A`** *(Decision only; implementation NOT authorized)* |
+| **`W3-F7-Q4`** | Native Android `FLAG_SECURE` Scope (`Implement in W3-F7` vs `Defer to Phase 6`) | **A** | Owner rationale not separately provided | `2026-12-04` | **`OWNER_APPROVED — Option A`** *(Decision only; implementation NOT authorized)* |
+
+### 6.1 Decision History
+- **`2026-12-04` (Initial Review Packet):** Surfaced `W3-F7-Q1`–`W3-F7-Q4` from [wave-3-feature-7-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-readiness-assessment.md) with all four questions initially `PENDING`.
+- **`2026-12-04` (Project Owner Decision Selection):** The Project Owner explicitly selected **Option A** for all four decisions (`W3-F7-Q1 = A`, `W3-F7-Q2 = A`, `W3-F7-Q3 = A`, `W3-F7-Q4 = A`), locking segment-by-segment mid-period calculation + period-end snapshot (`W3-F7-Q1`), integer/`BigInt` `round_half_up` proration of allowances and standard deductions for partial-month employment (`W3-F7-Q2`), non-cash accrual finalization with `OD-007` closed-month payout/paid-reversal locks via `SCR-21` (`W3-F7-Q3`), and native Android `FLAG_SECURE` enforcement on `SCR-16`/`SCR-03` during `W3-F7` with Release APK + OPPO A16 QA (`W3-F7-Q4`).
+- **Governance Authorization Lock:** Recording these selections does **not** authorize `W3-F7` implementation; **`W3-F7` remains `NOT_STARTED / NOT_AUTHORIZED`** and all `F7-T01`–`F7-T16` tasks remain `PROPOSED — NOT AUTHORIZED`.
 
 ---
 
@@ -206,6 +211,6 @@ Project Owner: specify your selection (`A` or `B`), rationale, and approval date
 - **Performance & Backup Risk (`MEDIUM`):** Per-employee SQLite query loops risk breaching `1.5s` (`100` staff, `NFR-PERF-002`), and `v3` `.rvbak` archives require app `>= v3` upon restore.
 
 ### 7.2 Explicit Authorization Requirements Before `W3-F7` Starts
-1. Project Owner completes and approves **`W3-F7-Q1`–`W3-F7-Q4`** in Section 6 above.
-2. Project Owner issues **separate explicit implementation authorization** transitioning **`W3-F7`** from **`NOT_STARTED / NOT_AUTHORIZED`** to **`IN_PROGRESS`** (authorizing `schema v3`, `W2-F4`/`W2-F5` aligned updates, and `src/features/payroll/*` tasks `F7-T01`–`F7-T15`).
-3. Until both prerequisites occur, **`W3-F7`** and **`WAVE-4`** remain strictly **`NOT_STARTED / NOT_AUTHORIZED`**, and **`schema v2`** remains active.
+1. **`W3-F7-Q1`–`W3-F7-Q4` Decision Prerequisite (Satisfied `2026-12-04`):** Project Owner explicitly selected **Option A** for all four decisions in Section 6 above.
+2. **Remaining Start Authorization Gate (`PENDING`):** Project Owner must issue **separate explicit implementation authorization** transitioning **`W3-F7`** from **`NOT_STARTED / NOT_AUTHORIZED`** to **`IN_PROGRESS`** (authorizing `schema v3`, `W2-F4`/`W2-F5` aligned updates, `FLAG_SECURE` Android integration, and `src/features/payroll/*` tasks `F7-T01`–`F7-T15`).
+3. Until explicit Start Authorization is granted, **`W3-F7`** and **`WAVE-4`** remain strictly **`NOT_STARTED / NOT_AUTHORIZED`**, **`W3-F7`** is not `OWNER_APPROVED`, and **`schema v2`** remains active (`schema v3` remains `PLANNED — NOT IMPLEMENTED`).
