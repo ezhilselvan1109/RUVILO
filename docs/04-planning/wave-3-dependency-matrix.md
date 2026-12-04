@@ -3,7 +3,7 @@
 - **Document Type:** Cross-Module & Infrastructure Dependency Matrix (Planning Only)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`5dbecf06b76556fd54ca7a1e7c497a1108880c53`, reviewed `W3-F6` implementation `31b7ab6cd8ef2735bc388883b8359b4212bf619a`)
+- **Branch:** `dev` (`72f7ed0c36bee2336286fc9f4d37d65f2e97cf37`; reviewed `W3-F6` implementation `31b7ab6cd8ef2735bc388883b8359b4212bf619a`, final review `5dbecf06b76556fd54ca7a1e7c497a1108880c53`)
 - **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-Q1`–`W3-Q10 = OWNER_APPROVED — Option A (2026-12-04)` · `W3-F6 = OWNER_APPROVED (2026-12-04)` *(`F6-T01`–`F6-T12 COMPLETED` per [wave-3-feature-6-final-review-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-final-review-report.md) & [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md))* · `WAVE-3 = IN_PROGRESS` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v3 = Planned for W3-F7 only; not implemented`
 
 ---

@@ -140,5 +140,5 @@ Executed cleanly after the final source edit:
 
 ## 11. Git Branch, `HEAD`, Working-Tree & Boundary Confirmations
 
-- **Branch:** `dev` (`HEAD` & `origin/dev` reviewed at `31b7ab6cd8ef2735bc388883b8359b4212bf619a` / `5dbecf06b76556fd54ca7a1e7c497a1108880c53`; formal approval recorded in [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md) without commit or push)
+- **Branch:** `dev` (`HEAD` & `origin/dev` at `72f7ed0c36bee2336286fc9f4d37d65f2e97cf37`; `W3-F6` implementation `31b7ab6cd8ef2735bc388883b8359b4212bf619a`, final review `5dbecf06b76556fd54ca7a1e7c497a1108880c53`, approval record [wave-3-feature-6-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-approval-record.md))
 - **Wave Boundaries Confirmed:** **`W3-F7 = NOT_STARTED / NOT_AUTHORIZED`**, **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**, **`W3-F6 = OWNER_APPROVED` (`2026-12-04`)** *(requires separate explicit Owner authorization before starting `W3-F7`)*.
