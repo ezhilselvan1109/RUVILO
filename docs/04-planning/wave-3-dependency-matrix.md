@@ -1,0 +1,81 @@
+# RUVILO — Wave 3 Dependency Matrix (`W3-F6` & `W3-F7`)
+
+- **Document Type:** Cross-Module & Infrastructure Dependency Matrix (Planning Only)
+- **Date:** `2026-12-04`
+- **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
+- **Branch:** `dev` (`f72520da27f848a75925567f57080aed06bcc3dc`)
+- **Governance Status:** `WAVE-2 = IN_PROGRESS` · `WAVE-3 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`
+
+---
+
+## 1. End-to-End Dependency Topology
+
+```text
+Wave 1 (OWNER_APPROVED)
+  ├── Owners / Businesses / Default Categories (incl. protected SALARY_PAYMENTS)
+  ├── SQLCipher + TransactionManager + MigrationRunner (schema v2)
+  └── SessionGuard / TenantScope / QuickCryptoProvider / Step 24 UI Library
+        │
+        ▼
+Wave 2 (All 6 Features OWNER_APPROVED; Formal WAVE-2 Closure Pending Owner Sign-Off)
+  ├── W2-F3 Employees ───────────────────────────────────────┐
+  ├── W2-F4 Attendance (OD-002 adjustments, OD-012 paid/unpaid) ──┐
+  ├── W2-F5 / W2-F5-EXT Salary Config & Templates (OD-003/011) ───┤
+  ├── W2-F9 Expenses & Month Closing (SALARY_PAYMENTS, closed_periods) ──┐
+  └── W2-F10 Cash Mgmt (payment_records, FIN-REC-001 Payable Salaries) ──┤
+                                                                         ▼
+Wave 3 (NOT_STARTED / NOT_AUTHORIZED)
+  ├── W3-F6 Salary Advances (depends on: W1, W2-F3, W2-F10, + optional W2-F9 OD-007)
+  │     │
+  │     ▼ (Sequential FR-ADVANCE-003 dependency)
+  └── W3-F7 Payroll & Installments (depends on: W1, W2-F3, W2-F4, W2-F5, W2-F9, W2-F10, W3-F6)
+        │
+        ▼
+Wave 4 (NOT_STARTED / NOT_AUTHORIZED)
+  ├── W4-F2  Full Dashboard Metrics (consumes Open Advances + Payable Salaries + Payroll Feed)
+  ├── W4-F11 Business & Owner Consolidated Reports (consumes Advances, Payroll, Expense, Cash)
+  └── W4-F12 Google Drive Backup & Restore UI (snapshots all tables automatically)
+```
+
+---
+
+## 2. Feature-Level Dependency Matrix
+
+| Target Feature | Upstream Dependency | Dependency Type | Upstream Status | Integration Contract / Schema / Code Anchor | Blocks Wave 3? |
+|---|---|---|---|---|---|
+| **`W3-F6` Salary Advances** | `WAVE-1` (Owner/Business, DB, Crypto, UI) | Hard Technical | `OWNER_APPROVED` | [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L317-L357), [TransactionManager.ts](file:///d:/learning/RUVILO/src/database/TransactionManager.ts), [SessionGuard.ts](file:///d:/learning/RUVILO/src/core/session/SessionGuard.ts) | **No** |
+| **`W3-F6` Salary Advances** | `W2-F3` (Employee Management) | Hard Functional / FK | `OWNER_APPROVED` | `employees(id, business_id)` composite FK; [EmployeeRepository.ts](file:///d:/learning/RUVILO/src/features/employees/repositories/EmployeeRepository.ts#L432-L441) open-advance summary query | **No** *(Employee profile already reads `salary_advances`)* |
+| **`W3-F6` Salary Advances** | `W2-F10` (Cash Management / `payment_records`) | Hard Financial (`ADR-009`) | `OWNER_APPROVED` | `payment_records` (`SALARY_ADVANCE` `OUTFLOW`, `ADVANCE_REPAYMENT` `INFLOW`); [CashRepository.ts](file:///d:/learning/RUVILO/src/features/cash/repositories/CashRepository.ts#L571-L645) already aggregates advance cash flows separately | **No** |
+| **`W3-F6` Salary Advances** | `W2-F9` (`closed_periods` / `OD-007`) | Conditional Policy | `OWNER_APPROVED` | [ClosedPeriodRepository.ts](file:///d:/learning/RUVILO/src/features/expenses/repositories/ClosedPeriodRepository.ts) — required if `W3-Q1` enforces closed-month locks on advances/repayments | **Pending `W3-Q1`** *(Clarification, not code gap)* |
+| **`W3-F6` Salary Advances** | Wave 2 Formal Closure & Owner `W3-Q1..Q4` Sign-Off | Governance Gate | `IN_PROGRESS` / Pending | [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md), [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) | **Yes — Governance & Clarification** |
+| **`W3-F7` Payroll & Installments** | **`W3-F6` (Salary Advances)** | **Hard Intra-Wave Dependency** | **`NOT_STARTED`** | `FR-ADVANCE-003` (`advance_repayments` `PAYROLL_DEDUCTION`, `uq_adv_rep_payroll_applied`, `salary_advances.outstanding_paise`) | **YES — `BLOCKED_BY_DEPENDENCY` (`W3-F6`)** |
+| **`W3-F7` Payroll & Installments** | `W2-F3` (Employees) | Hard Functional / FK | `OWNER_APPROVED` | `employees` identity snapshot, joining/exit dates, `EmployeeRepository.getEmployeeDetail` finalized slip counters ([line 442](file:///d:/learning/RUVILO/src/features/employees/repositories/EmployeeRepository.ts#L442-L450)) | **No** |
+| **`W3-F7` Payroll & Installments** | `W2-F4` (Attendance & `OD-002` Adjustments) | Hard Functional / Bidirectional | `OWNER_APPROVED` | `attendance` (`is_paid`, `overtime_minutes`), `'PENDING'` `payroll_adjustments` -> `'APPLIED'`; [AttendanceRepository.ts](file:///d:/learning/RUVILO/src/features/attendance/repositories/AttendanceRepository.ts#L277-L307) reads finalized `payroll_periods` + `payroll_items` | **No** |
+| **`W3-F7` Payroll & Installments** | `W2-F5` & `W2-F5-EXT` (Salary Config & Templates) | Hard Functional / Bidirectional | `OWNER_APPROVED` | `salary_structure_history` (`getSalaryEffectiveOnDate`), `OD-003`/`OD-011` snapshot fields; [SalaryStructureRepository.ts](file:///d:/learning/RUVILO/src/features/salary/repositories/SalaryStructureRepository.ts#L195-L207) checks finalized `payroll_items` to block backdated salary revisions | **No** |
+| **`W3-F7` Payroll & Installments** | `W2-F9` (`SALARY_PAYMENTS` Expense & `closed_periods`) | Hard Financial / FK | `OWNER_APPROVED` | `salary_payments` -> `1:1` `expense_transactions` (`system_code = 'SALARY_PAYMENTS'`, `uq_exp_salary_payment_active`), read-only protection ([ExpenseRepository.ts](file:///d:/learning/RUVILO/src/features/expenses/repositories/ExpenseRepository.ts)), `OD-007` check per `W3-Q9` | **No** |
+| **`W3-F7` Payroll & Installments** | `W2-F10` (`payment_records` & `FIN-REC-001`) | Hard Financial | `OWNER_APPROVED` | `OUTFLOW` channel posting via linked salary expense; `CashRepository` & `IncomeRepository.getFinRecSummary` read `payroll_items` (`Payable Salaries`) automatically ([CashRepository.ts](file:///d:/learning/RUVILO/src/features/cash/repositories/CashRepository.ts#L609-L620)) | **No** |
+| **`W3-F7` Payroll & Installments** | Owner Formula & Scope Decisions (`W3-Q5..Q10`) | Governance & Spec Clarity | **Open** | `HOURLY`/OT multiplier hours (`W3-Q5`), unmarked/join-exit proration (`W3-Q6`), negative net/cap (`W3-Q7`), `CANCELLED` draft reuse (`W3-Q8`), payout `OD-007`/reversal (`W3-Q9`), `SCR-16` PDF dependency (`W3-Q10`) | **Yes — Requires Owner Decision** |
+
+---
+
+## 3. Existing Wave 2 Code Hooks Already Reading Wave 3 Tables
+
+Verified directly in `src/` that Wave 2 modules already query Wave 3 SQLite tables (`0001_initial_mvp_schema.ts`) and will activate seamlessly once Wave 3 writes real rows:
+
+| File & Symbol | Wave 3 Table(s) Queried | Contract Expected From Wave 3 |
+|---|---|---|
+| [EmployeeRepository.ts](file:///d:/learning/RUVILO/src/features/employees/repositories/EmployeeRepository.ts#L225-L237) (`joining_date` guard) & [#L432-L460](file:///d:/learning/RUVILO/src/features/employees/repositories/EmployeeRepository.ts#L432-L460) | `salary_advances`, `payroll_items`, `payroll_periods` | Open advances use `status IN ('CREATED', 'PARTIALLY_REPAID') AND outstanding_paise > 0`; finalized periods use `pp.status IN ('FINALIZED', 'PARTIALLY_PAID', 'FULLY_PAID')`. |
+| [AttendanceRepository.ts](file:///d:/learning/RUVILO/src/features/attendance/repositories/AttendanceRepository.ts#L277-L307) (`findCoveringFinalizedSnapshot`) | `payroll_items`, `payroll_periods`, `payroll_adjustments` | Both `pp.status` and `pi.status` must match `'FINALIZED' \| 'PARTIALLY_PAID' \| 'FULLY_PAID'`; `payroll_adjustments` expects `'PENDING'` -> `'APPLIED'` when consumed. |
+| [SalaryStructureRepository.ts](file:///d:/learning/RUVILO/src/features/salary/repositories/SalaryStructureRepository.ts#L195-L207) & [SalaryTemplateRepository.ts](file:///d:/learning/RUVILO/src/features/salary/repositories/SalaryTemplateRepository.ts#L247-L258) | `payroll_items`, `payroll_periods` | Backdating check reads `MAX(pp.period_end_date)` for finalized payroll items (`FINALIZED`, `PARTIALLY_PAID`, `FULLY_PAID`). |
+| [ExpenseRepository.ts](file:///d:/learning/RUVILO/src/features/expenses/repositories/ExpenseRepository.ts) | `expense_transactions.salary_payment_id`, `salary_payments` | Salary payout must write `1:1` `expense_transactions` with `category_id` resolved by `system_code = 'SALARY_PAYMENTS'` and non-null `salary_payment_id` matching `salary_payments.id`. |
+| [CashRepository.ts](file:///d:/learning/RUVILO/src/features/cash/repositories/CashRepository.ts#L571-L645) & [IncomeRepository.ts](file:///d:/learning/RUVILO/src/features/income/repositories/IncomeRepository.ts#L909-L925) | `payment_records`, `payroll_items`, `payroll_periods` | Advances post `SALARY_ADVANCE`/`ADVANCE_REPAYMENT` to `payment_records`; salary payouts post via `EXPENSE` (`payment_records`); `Payable Salaries` sums `MAX(pi.net_payable_paise - pi.paid_paise, 0)` where period & item status are `'FINALIZED' \| 'PARTIALLY_PAID'`. |
+| [BusinessRepository.ts](file:///d:/learning/RUVILO/src/database/repositories/BusinessRepository.ts#L119-L129) (`HISTORICAL_CHILD_TABLES`) | `employees`, `payroll_periods`, `expense_transactions`, `payment_records` | Already blocks empty-business hard deletion (`OD-001`) if any `payroll_periods`, `employees`, or `payment_records` exist. |
+| [SecurityAndSettingsUseCases.ts](file:///d:/learning/RUVILO/src/features/settings/use-cases/SecurityAndSettingsUseCases.ts#L326-L355) | `advance_repayments`, `salary_advances`, `salary_payments`, `payroll_adjustments`, `payroll_items`, `payroll_periods` | Danger Zone reset already deletes all 6 Wave 3 tables in topological FK order cleanly. |
+
+---
+
+## 4. Schema Migration, Package & Non-Blocking Deferred Dependencies
+
+1. **Database Schema (`PRAGMA user_version = 2`):** All `6` primary Wave 3 tables (`salary_advances`, `advance_repayments`, `payroll_periods`, `payroll_items`, `payroll_adjustments`, `salary_payments`) plus `trg_payroll_items_immutable_snapshot`, `uq_adv_rep_payroll_applied`, and `uq_exp_salary_payment_active` already exist in [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts). Whether a `v3` migration is needed depends strictly on Owner answers to **`W3-Q2`** (reversal audit columns on `salary_advances`) and **`W3-Q8`** (retaining `CANCELLED` `payroll_periods` rows vs partial unique index / `'REVERSED'` period status).
+2. **NPM Dependencies ([package.json](file:///d:/learning/RUVILO/package.json)):** Core Wave 3 functionality requires **zero new native dependencies** unless **`W3-Q10`** chooses native Android PDF file export for Salary Slips (`expo-print` / `expo-sharing`, which are currently not installed).
+3. **Non-Blocking Deferred Trackers (Do NOT block Wave 3):** `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 QA), timed foreground relock sweep (Phase 6 QA), and `STEP-7.7` 2-device restore (`DEFERRED` until Device B is available for Wave 4 Backup & Restore QA).
