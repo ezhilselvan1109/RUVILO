@@ -376,6 +376,17 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       })
                     }
                   />
+                  <AppButton
+                    title={`Manage Salary Advances (${detail.history.openAdvanceCount} Open)`}
+                    variant="outline"
+                    size="md"
+                    onPress={() =>
+                      navigation.navigate('SalaryAdvanceLedger', {
+                        employeeId: detail.employee.id,
+                      })
+                    }
+                    testID="emp-manage-advances-btn"
+                  />
                 </View>
               </ListCard>
 

@@ -41,6 +41,7 @@ export function EmployeeDirectoryScreen({
   onOpenDailyAttendance,
   onOpenAttendanceHistory,
   onOpenSalaryManagement,
+  onOpenSalaryAdvances,
   onManageBusinesses,
 }: {
   refreshTrigger?: number;
@@ -49,6 +50,7 @@ export function EmployeeDirectoryScreen({
   onOpenDailyAttendance: () => void;
   onOpenAttendanceHistory: () => void;
   onOpenSalaryManagement: () => void;
+  onOpenSalaryAdvances: () => void;
   onManageBusinesses: () => void;
 }) {
   const { tokens } = useAppTheme();
@@ -224,13 +226,26 @@ export function EmployeeDirectoryScreen({
           </View>
         </View>
 
-        <AppButton
-          title="Salary Management · Templates & Pay"
-          variant="secondary"
-          size="md"
-          onPress={onOpenSalaryManagement}
-          testID="open-salary-management-btn"
-        />
+        <View style={styles.filterRow}>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title="Salary & Templates"
+              variant="secondary"
+              size="md"
+              onPress={onOpenSalaryManagement}
+              testID="open-salary-management-btn"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title="Salary Advances"
+              variant="outline"
+              size="md"
+              onPress={onOpenSalaryAdvances}
+              testID="open-salary-advances-btn"
+            />
+          </View>
+        </View>
       </View>
 
       {loading ? (

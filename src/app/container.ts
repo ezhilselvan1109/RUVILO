@@ -60,6 +60,11 @@ import {
   type CashRepository,
 } from '@features/cash/repositories/CashRepository';
 import { CashUseCases } from '@features/cash/use-cases/CashUseCases';
+import {
+  SQLiteAdvanceRepository,
+  type AdvanceRepository,
+} from '@features/advances/repositories/AdvanceRepository';
+import { AdvanceUseCases } from '@features/advances/use-cases/AdvanceUseCases';
 import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
 import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
@@ -82,6 +87,7 @@ export interface AppContainer {
   readonly expenseRepo: ExpenseRepository;
   readonly closedPeriodRepo: ClosedPeriodRepository;
   readonly cashRepo: CashRepository;
+  readonly advanceRepo: AdvanceRepository;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
@@ -95,6 +101,7 @@ export interface AppContainer {
   readonly expenseUseCases: ExpenseUseCases;
   readonly periodClosingUseCases: PeriodClosingUseCases;
   readonly cashUseCases: CashUseCases;
+  readonly advanceUseCases: AdvanceUseCases;
   readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
@@ -172,6 +179,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const expenseRepo = new SQLiteExpenseRepository(connection, txManager);
   const closedPeriodRepo = new SQLiteClosedPeriodRepository(connection, txManager);
   const cashRepo = new SQLiteCashRepository(connection, txManager);
+  const advanceRepo = new SQLiteAdvanceRepository(connection, txManager);
   const attachmentStorage = new LocalAttachmentStorageService(
     Paths.document.uri,
     fs,
@@ -212,6 +220,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const expenseUseCases = new ExpenseUseCases(expenseRepo, categoryRepo, attachmentStorage, random16);
   const periodClosingUseCases = new PeriodClosingUseCases(closedPeriodRepo, random16);
   const cashUseCases = new CashUseCases(cashRepo, random16);
+  const advanceUseCases = new AdvanceUseCases(advanceRepo, random16);
 
   activeContainer = {
     connection,
@@ -229,6 +238,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     expenseRepo,
     closedPeriodRepo,
     cashRepo,
+    advanceRepo,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
@@ -242,6 +252,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     expenseUseCases,
     periodClosingUseCases,
     cashUseCases,
+    advanceUseCases,
     securityUseCases,
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),

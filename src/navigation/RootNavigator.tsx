@@ -9,6 +9,7 @@ import { AttendanceBoardScreen } from '@features/attendance/screens/AttendanceBo
 import { AttendanceHistoryScreen } from '@features/attendance/screens/AttendanceHistoryScreen';
 import { EmployeeProfileScreen } from '@features/employees/screens/EmployeeProfileScreen';
 import { AssignSalaryTemplateScreen } from '@features/salary/screens/AssignSalaryTemplateScreen';
+import { SalaryAdvanceLedgerScreen } from '@features/advances/screens/SalaryAdvanceLedgerScreen';
 import { SalaryManagementScreen } from '@features/salary/screens/SalaryManagementScreen';
 import { SalaryStructureScreen } from '@features/salary/screens/SalaryStructureScreen';
 import { SalaryTemplateDetailsScreen } from '@features/salary/screens/SalaryTemplateDetailsScreen';
@@ -87,6 +88,7 @@ export function RootNavigator() {
               <Stack.Screen name="SalaryTemplateForm" component={SalaryTemplateFormScreen} />
               <Stack.Screen name="SalaryTemplateDetails" component={SalaryTemplateDetailsScreen} />
               <Stack.Screen name="AssignSalaryTemplate" component={AssignSalaryTemplateScreen} />
+              <Stack.Screen name="SalaryAdvanceLedger" component={SalaryAdvanceLedgerScreen} />
               <Stack.Screen name="IncomeLedger" component={IncomeLedgerScreen} />
               <Stack.Screen name="IncomeDetail" component={IncomeDetailScreen} />
               <Stack.Screen name="ExpenseLedger" component={ExpenseLedgerScreen} />
