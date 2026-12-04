@@ -83,6 +83,7 @@ async function setupHarness() {
   } as unknown as NativeCryptoProvider;
 
   const fsPort = new NodeFsAdapter();
+  const existsSpy = jest.spyOn(fsPort, 'exists');
   const attachmentStorage = new LocalAttachmentStorageService(
     tmpDir,
     fsPort,
@@ -92,6 +93,7 @@ async function setupHarness() {
     fs.mkdirSync(path.dirname(targetUri), { recursive: true });
     fs.writeFileSync(targetUri, bytes);
   });
+  const verifyAttachmentSpy = jest.spyOn(attachmentStorage, 'verifyAttachment');
 
   const ownerRepo = new SQLiteOwnerRepository(conn, txManager);
   const businessRepo = new SQLiteBusinessRepository(conn, txManager, random16);
@@ -130,6 +132,8 @@ async function setupHarness() {
     conn,
     txManager,
     incomeRepo,
+    existsSpy,
+    verifyAttachmentSpy,
     ownerUseCases,
     businessUseCases,
     employeeUseCases,
@@ -626,22 +630,60 @@ describe('Feature 8 — Income Management Integration (SQLite, Attachments, OD-0
 
       const withAtt = await h.incomeUseCases.getIncomeDetail(cardId);
       expect(withAtt.attachment).not.toBeNull();
-      const verified = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      const verified = await h.incomeUseCases.verifyIncomeAttachment({
+        incomeId: cardId,
+        attachmentId: withAtt.attachment!.id,
+      });
       expect(verified.status).toBe('VERIFIED');
-
-      // Path traversal rejection
-      expect(() => h.incomeUseCases.resolveAttachmentUri('../secret.db')).toThrow(ValidationError);
-
-      // Simulate file tampering -> CORRUPTED, yet income transaction remains readable & totals intact
       const storedAttPath = h.incomeUseCases.resolveAttachmentUri(withAtt.attachment!.relativePath);
+      expect(fs.existsSync(storedAttPath)).toBe(true);
+      expect(fs.readFileSync(storedAttPath, 'utf8')).toBe('original-png-payload-v1');
+
+      // Path traversal & cross-tenant relative path rejection
+      expect(() => h.incomeUseCases.resolveAttachmentUri('../secret.db')).toThrow(TenantIsolationError);
+      expect(() =>
+        h.incomeUseCases.resolveAttachmentUri(`attachments/${bizA.id}/../secret.db`)
+      ).toThrow(ValidationError);
+
+      // Same-owner cross-business attachment verification MUST reject before ANY filesystem access
+      const bizA2 = await h.businessUseCases.createBusiness({
+        name: 'Review Sister Store',
+        businessType: 'Grocery',
+        activateImmediately: true,
+      });
+      h.existsSpy.mockClear();
+      h.verifyAttachmentSpy.mockClear();
+      await expect(
+        h.incomeUseCases.verifyIncomeAttachment({
+          incomeId: cardId,
+          attachmentId: withAtt.attachment!.id,
+        })
+      ).rejects.toThrow(TenantIsolationError);
+      expect(h.existsSpy).not.toHaveBeenCalled();
+      expect(h.verifyAttachmentSpy).not.toHaveBeenCalled();
+      expect(() =>
+        h.incomeUseCases.resolveAttachmentUri(withAtt.attachment!.relativePath)
+      ).toThrow(TenantIsolationError);
+
+      // Switch back to bizA -> verify corrupted & missing attachment resilience (non-destructive)
+      await h.businessUseCases.switchActiveBusiness(bizA.id);
       fs.writeFileSync(storedAttPath, Buffer.from('corrupted-bytes'));
-      const corrupted = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      const corrupted = await h.incomeUseCases.verifyIncomeAttachment({
+        incomeId: cardId,
+        attachmentId: withAtt.attachment!.id,
+      });
       expect(corrupted.status).toBe('CORRUPTED');
+      // Verify verification did NOT delete or modify the file or the income record
+      expect(fs.existsSync(storedAttPath)).toBe(true);
+      expect(fs.readFileSync(storedAttPath, 'utf8')).toBe('corrupted-bytes');
       expect((await h.incomeUseCases.getIncomeDetail(cardId)).amountPaise).toBe(toMoneyPaise(400000));
 
       // Simulate missing file on disk -> MISSING, yet income transaction remains intact
       fs.unlinkSync(storedAttPath);
-      const missing = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      const missing = await h.incomeUseCases.verifyIncomeAttachment({
+        incomeId: cardId,
+        attachmentId: withAtt.attachment!.id,
+      });
       expect(missing.status).toBe('MISSING');
 
       // Staged attachment file cleanup when DB transaction aborts (recordIncome into closed month 2026-10)
@@ -690,12 +732,23 @@ describe('Feature 8 — Income Management Integration (SQLite, Attachments, OD-0
         })
       ).rejects.toThrow(ValidationError);
 
-      // Cross-owner attachment verification blocked
+      // Cross-owner attachment verification MUST reject BEFORE any filesystem access
       await h.ownerUseCases.createOwner({ displayName: 'Owner Two' });
-      await h.businessUseCases.createBusiness({ name: 'Biz Two', businessType: 'Bakery' });
-      await expect(h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!)).rejects.toThrow(
-        TenantIsolationError
-      );
+      const bizTwo = await h.businessUseCases.createBusiness({
+        name: 'Biz Two',
+        businessType: 'Bakery',
+      });
+      expect(bizTwo.id).not.toBe(bizA2.id);
+      h.existsSpy.mockClear();
+      h.verifyAttachmentSpy.mockClear();
+      await expect(
+        h.incomeUseCases.verifyIncomeAttachment({
+          incomeId: cardId,
+          attachmentId: withAtt.attachment!.id,
+        })
+      ).rejects.toThrow(TenantIsolationError);
+      expect(h.existsSpy).not.toHaveBeenCalled();
+      expect(h.verifyAttachmentSpy).not.toHaveBeenCalled();
 
       // Switch back & archive Biz A -> edit, delete, and reverse are all blocked under OD-001
       await h.ownerUseCases.switchActiveOwner(ownerA.id);

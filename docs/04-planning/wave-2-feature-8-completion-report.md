@@ -72,12 +72,12 @@ Implemented offline-first **Feature 8 — Income Management (`SCR-17`, `SCR-18`,
 ## 5. Verification Summary
 
 - **TypeScript & Lint:** `npm run typecheck` (`exit 0`) and `npm run lint` (`exit 0`).
-- **Automated Jest Suite:** `npm test` passed **`18/18` test suites, `75/75` tests** (`incomePolicy.test.ts` + `incomeManagement.test.ts` + full regression across Wave 1 and Wave 2 Features 3–5).
-- **Android Build:** Clean Expo prebuild (`npx expo prebuild --platform android --clean --no-install`) + `assembleRelease --no-daemon "-PreactNativeArchitectures=arm64-v8a"` -> `BUILD SUCCESSFUL`, APK output `android/app/build/outputs/apk/release/app-release.apk` (**`45,236,417` bytes**).
-- **Physical Device QA (`OPPO A16 CPH2269`, `LRDYR8SKTW6HFE4D`, Android `12`):**
-  - Verified custom category creation (`Catering Orders`) + duplicate rejection (`A category named "Catering orders" already exists in this business.`).
-  - Verified soft numeric keyboard layout over `IncomeFormModal` without obscuring fields (`f8_income_form_keyboard.png`).
-  - Verified `₹3,500.00` `UPI` updates `UPI` channel & `Operating Surplus` / `Cash-Basis Net Profit` while keeping `Physical Cash Balance` at `₹0.00` (`f8_upi_channel_cash_zero.png`).
-  - Verified `₹1,000.00` `Cash` edit to `₹1,250.00` (`f8_income_detail.png`) updates live Dashboard `FIN-REC-001` cards (`Physical Cash Balance ₹1,250.00`, `Operating Surplus ₹4,750.00`, `Cash-Basis Net Profit ₹4,750.00` in `f8_dashboard_live.png`).
-  - Verified `₹200.00` `Cash` open-period Delete confirmation (`ConfirmationModal`), `₹500.00` `Bank` audit reversal (`Reversed` badge + strikethrough in `f8_income_ledger_reversed.png`), and `Daylight Light` + `Dark Ledger` theme rendering (`f8_money_dark.png`).
-  - Temporary `ui.xml` and device screenshots in `/data/local/tmp/` were cleaned up.
+- **Automated Jest Suite:** `npm test` passed **`18/18` test suites, `76/76` tests** (`35.105 s` in final review run — covering `incomePolicy.test.ts`, expanded `incomeManagement.test.ts` including tenant-authorized attachment verification, `uq_payrec_source_posted`, closed-month replacement rollback, `CORRUPTED`/`MISSING` receipt handling, `FIN-REC-001` date-window parity, plus all Feature 1, 3, 4, and 5 regression suites).
+- **Android Build:** Clean Expo prebuild (`npx expo prebuild --platform android --clean --no-install`) + `assembleRelease --no-daemon "-PreactNativeArchitectures=arm64-v8a"` -> `BUILD SUCCESSFUL`, APK output `android/app/build/outputs/apk/release/app-release.apk` (**`45,241,813` bytes**; `libexpo-sqlite.so`, `libcrypto.so`, `libQuickCrypto.so`, `libNitroModules.so` verified packaged).
+- **Physical Device QA (`OPPO A16 CPH2269`, `LRDYR8SKTW6HFE4D`, Android `12` / API `31`):**
+  - Fresh Release APK (`45,241,813` B) verified live (`f8_rev_*.png` screenshots + initial `f8_*.png` suite):
+    - Inline custom category creation (`Quick Dine-In`) preserves entered amount (`₹750`) and selects immediately (`f8_rev_quick_category.png`), plus case-insensitive duplicate rejection.
+    - All 4 channels (`Cash`, `UPI`, `Bank`, `Card`) recorded offline with strict `FIN-REC-001` separation (`Physical Cash Balance ₹2,000.00` vs `UPI ₹3,500.00`, `Bank ₹1,500.00`, `Card ₹500.00`; `Operating Surplus ₹7,500.00`; `Cash-Basis Net Profit ₹7,500.00` in `f8_rev_all_channels.png` and `f8_rev_dashboard.png`).
+    - Real Android SAF receipt image (`image/png`, `136.1 KB`) staged to app-private sandbox, previewed in `IncomeDetailScreen`, and verified with **`SHA-256 Verified`** status pill (`f8_rev_receipt_verified.png`).
+    - Cross-business tenant isolation (`Beta Store` workspace cleanly isolated at `₹0.00` / `0 active` in `f8_rev_tenant_isolation.png`), `48dp` interactive targets (`81px–82px` at `272` override density), hardware Back navigation, Daylight Light & Dark Ledger themes (`f8_rev_dark_money.png`), open-period edit/delete & standalone reversal verified.
+  - Full security audit and detailed final review recorded in [wave-2-feature-8-final-review-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-feature-8-final-review-report.md). Temporary `ui.xml` and `/data/local/tmp/` / sample download files cleaned up.

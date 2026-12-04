@@ -10,7 +10,6 @@ import {
   validateIncomeInput,
   validateReversalReason,
   type FinRecMetricsSummary,
-  type IncomeAttachmentRecord,
   type IncomeDetailRecord,
   type RawIncomeInput,
 } from '../domain/incomePolicy';
@@ -245,22 +244,36 @@ export class IncomeUseCases {
     }
   }
 
-  async verifyIncomeAttachment(
-    attachment: Pick<
-      IncomeAttachmentRecord,
-      'ownerId' | 'businessId' | 'relativePath' | 'fileSizeBytes' | 'sha256Hex'
-    >
-  ): Promise<AttachmentIntegrityResult> {
+  async verifyIncomeAttachment(params: {
+    incomeId: string;
+    attachmentId?: string;
+  }): Promise<AttachmentIntegrityResult> {
     const scope = SessionGuard.requireTenantScope();
-    if (attachment.ownerId !== scope.ownerId || attachment.businessId !== scope.businessId) {
+    const record = await this.incomeRepo.getIncomeAttachmentForVerification(scope, {
+      incomeId: params.incomeId,
+      attachmentId: params.attachmentId,
+    });
+    const normalizedPath = record.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!normalizedPath.startsWith(`attachments/${scope.businessId}/`)) {
       throw new TenantIsolationError(
-        'Receipt attachment does not belong to the active business workspace.'
+        'Receipt attachment storage path does not belong to the active business workspace.'
       );
     }
-    return this.attachmentStorage.verifyAttachment(attachment);
+    return this.attachmentStorage.verifyAttachment({
+      relativePath: record.relativePath,
+      fileSizeBytes: record.fileSizeBytes,
+      sha256Hex: record.sha256Hex,
+    });
   }
 
   resolveAttachmentUri(relativePath: string): string {
+    const scope = SessionGuard.requireTenantScope();
+    const normalizedPath = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!normalizedPath.startsWith(`attachments/${scope.businessId}/`)) {
+      throw new TenantIsolationError(
+        'Receipt attachment URI does not belong to the active business workspace.'
+      );
+    }
     return this.attachmentStorage.resolveAbsolutePath(relativePath);
   }
 }

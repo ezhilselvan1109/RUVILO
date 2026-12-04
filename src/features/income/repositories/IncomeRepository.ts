@@ -1,7 +1,7 @@
 import type { BusinessDate, PeriodMonth } from '@core/domain/BusinessDate';
 import { toMoneyPaise, type MoneyPaise } from '@core/domain/MoneyPaise';
 import { assertValidTenantScope, type TenantScope } from '@core/domain/TenantScope';
-import { DomainRuleError, ValidationError } from '@core/errors/AppError';
+import { DomainRuleError, TenantIsolationError, ValidationError } from '@core/errors/AppError';
 import type { TransactionManager } from '@database/TransactionManager';
 import type { SQLiteConnection } from '@database/types';
 import {
@@ -85,6 +85,10 @@ export type IncomeAttachmentUpdateMode =
 export interface IncomeRepository {
   listIncome(scope: TenantScope, filter?: IncomeListFilter): Promise<IncomeListResult>;
   getIncomeDetail(scope: TenantScope, incomeId: string): Promise<IncomeDetailRecord>;
+  getIncomeAttachmentForVerification(
+    scope: TenantScope,
+    params: { incomeId: string; attachmentId?: string }
+  ): Promise<IncomeAttachmentRecord>;
   createIncome(
     scope: TenantScope,
     params: {
@@ -406,6 +410,44 @@ export class SQLiteIncomeRepository implements IncomeRepository {
   async getIncomeDetail(rawScope: TenantScope, incomeId: string): Promise<IncomeDetailRecord> {
     const scope = assertValidTenantScope(rawScope);
     return this.loadDetailInConn(this.db, scope, incomeId);
+  }
+
+  async getIncomeAttachmentForVerification(
+    rawScope: TenantScope,
+    params: { incomeId: string; attachmentId?: string }
+  ): Promise<IncomeAttachmentRecord> {
+    const scope = assertValidTenantScope(rawScope);
+    await this.loadBusinessStatus(this.db, scope);
+
+    const row = await this.db.getFirstAsync<AttachmentDbRow>(
+      `SELECT a.*
+       FROM attachments a
+       INNER JOIN income_transactions it
+         ON it.id = a.entity_id
+        AND it.business_id = a.business_id
+        AND it.owner_id = a.owner_id
+       WHERE a.entity_type = 'INCOME'
+         AND a.entity_id = ?
+         AND a.business_id = ?
+         AND a.owner_id = ?
+         AND it.status != 'DELETED'
+         AND (? IS NULL OR a.id = ?)
+       ORDER BY a.created_at_utc DESC
+       LIMIT 1;`,
+      [
+        params.incomeId,
+        scope.businessId,
+        scope.ownerId,
+        params.attachmentId ?? null,
+        params.attachmentId ?? null,
+      ]
+    );
+    if (!row) {
+      throw new TenantIsolationError(
+        'Receipt attachment does not belong to an accessible income record in the active workspace.'
+      );
+    }
+    return mapAttachmentRow(row);
   }
 
   async createIncome(

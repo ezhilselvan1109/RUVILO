@@ -86,7 +86,10 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
       setCategories(cats);
       setClosedMonths(ledgerMeta.closedPeriodMonths);
       if (loaded.attachment) {
-        const integrity = await uc.verifyIncomeAttachment(loaded.attachment);
+        const integrity = await uc.verifyIncomeAttachment({
+          incomeId: loaded.id,
+          attachmentId: loaded.attachment.id,
+        });
         setAttachmentIntegrity(integrity);
       } else {
         setAttachmentIntegrity(null);
@@ -179,9 +182,10 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
     detail && detail.status === 'ACTIVE' && !detail.isClosedMonth && !detail.isArchivedBusiness
   );
   const canReverse = Boolean(detail && detail.status === 'ACTIVE' && !detail.isArchivedBusiness);
-  const attachmentUri = detail?.attachment
-    ? getAppContainer().incomeUseCases.resolveAttachmentUri(detail.attachment.relativePath)
-    : null;
+  const attachmentUri =
+    detail?.attachment && activeBusinessId === detail.businessId
+      ? getAppContainer().incomeUseCases.resolveAttachmentUri(detail.attachment.relativePath)
+      : null;
 
   return (
     <SafeAreaView

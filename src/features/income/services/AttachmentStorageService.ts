@@ -84,7 +84,16 @@ export class LocalAttachmentStorageService implements AttachmentStoragePort {
   ) {}
 
   resolveAbsolutePath(relativePath: string): string {
-    const segments = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    const trimmed = relativePath.trim();
+    if (
+      !trimmed ||
+      trimmed.includes('\0') ||
+      trimmed.includes(':') ||
+      /%(?:2e|2f|5c)/i.test(trimmed)
+    ) {
+      throw new ValidationError('Invalid attachment relative path.');
+    }
+    const segments = trimmed.replace(/\\/g, '/').split('/').filter(Boolean);
     if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) {
       throw new ValidationError('Invalid attachment relative path.');
     }
