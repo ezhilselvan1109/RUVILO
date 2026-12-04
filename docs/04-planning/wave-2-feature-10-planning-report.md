@@ -65,47 +65,18 @@ All requirements below are verified directly against existing project documentat
 
 ---
 
-## 3. Unresolved Owner Questions (Gaps & Ambiguities Identified)
+## 3. Owner Decisions Resolved During Planning (`2026-12-04`)
 
-Inspection of the requirements ([functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/functional-requirements.md), [financial-data-design.md](file:///d:/learning/RUVILO/docs/02-architecture/financial-data-design.md), [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts), [wireframes.md](file:///d:/learning/RUVILO/docs/03-ui-ux/wireframes.md)) and the existing Wave 2 `MoneyOverviewScreen.tsx` revealed **6 concrete specification gaps**. Per governance rules, these are surfaced below rather than silently decided:
+Inspection of the requirements ([functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/functional-requirements.md), [financial-data-design.md](file:///d:/learning/RUVILO/docs/02-architecture/financial-data-design.md), [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts), [wireframes.md](file:///d:/learning/RUVILO/docs/03-ui-ux/wireframes.md)) and the existing Wave 2 `MoneyOverviewScreen.tsx` identified **6 specification clarifications**, all of which were answered by the Project Owner on `2026-12-04`:
 
-### Question 1 — `adjustment_type` to `direction` Constraint & `OPENING_BALANCE` Cardinality (`SCR-20`)
-- **Gap Found:** `0001_initial_mvp_schema.ts` allows `adjustment_type IN ('OPENING_BALANCE', 'OWNER_DEPOSIT', 'OWNER_WITHDRAWAL', 'DRAWER_CORRECTION')` and `direction IN ('INFLOW', 'OUTFLOW')` as independent `CHECK` constraints, and has **no** uniqueness constraint on `OPENING_BALANCE`. Meanwhile, [wireframes.md](file:///d:/learning/RUVILO/docs/03-ui-ux/wireframes.md#L134-L136) shows both a type selector and a `Direction: (+)Inflow (-)Outflow` toggle.
-- **Why It Matters:**
-  - If an `OWNER_DEPOSIT` or `OPENING_BALANCE` were submitted as `OUTFLOW` (or `OWNER_WITHDRAWAL` as `INFLOW`), ledger semantics would be contradictory.
-  - Multiple active `OPENING_BALANCE` rows could inflate drawer cash if the user believes they are *setting/updating* a single Opening Cash Balance (`SCR-17`/`SCR-20`: *"Set Opening Cash Balance"*).
-- **Decision Needed from Owner:**
-  1. Should domain validation lock directions strictly per type: `OPENING_BALANCE` -> `INFLOW` only, `OWNER_DEPOSIT` -> `INFLOW` only, `OWNER_WITHDRAWAL` -> `OUTFLOW` only, and `DRAWER_CORRECTION` -> `INFLOW` or `OUTFLOW`?
-  2. Should `OPENING_BALANCE` allow **at most one active record per business** (allowing controlled reversal/replacement if misentered) OR allow multiple dated `OPENING_BALANCE` adjustments?
-
-### Question 2 — `cash_adjustments` Mutability in Open vs Closed Months (`OD-007` vs Schema Columns)
-- **Gap Found:** [financial-data-design.md](file:///d:/learning/RUVILO/docs/02-architecture/financial-data-design.md#L90) states: *"Direct edits/deletions of `income_transactions`, `expense_transactions`, or `cash_adjustments` inside a `CLOSED` month are blocked."* However, the actual table definition in [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L458-L475) defines `cash_adjustments.status CHECK (status IN ('ACTIVE', 'REVERSED'))` — it intentionally omits `'DELETED'` and `updated_at_utc` (unlike `income_transactions` and `expense_transactions`).
-- **Why It Matters:** Supporting direct in-place edits or soft-delete (`DELETED`) on `cash_adjustments` in open months would require a forward database migration (`v3`) adding `updated_at_utc` and relaxing/rebuilding the `status CHECK` constraint. Conversely, making `cash_adjustments` **append + controlled reversal / reverse & replace** (`ACTIVE` -> `REVERSED` + replacement with `reverses_id`) aligns directly with the existing v1 schema with **zero migration**.
-- **Decision Needed from Owner:** Should `cash_adjustments` use **controlled reversal / reverse & replace only** (both open and closed months, zero DB migration needed, preserving complete cash audit trail; plus blocking creation/reversal-replacement targets in `CLOSED` months per `OD-007`), OR should open-month direct edit/delete be added via a `v3` schema migration?
-
-### Question 3 — Closed-Month Behavior for `cash_adjustments` (`OD-007` Creation & Standalone Reversal)
-- **Gap Found:** `OD-007` mentions income and expenses explicitly in `FR-INCOME-003`/`FR-EXPENSE-002`, and `financial-data-design.md` §5 lists `cash_adjustments` alongside them. In `W2-F8`/`W2-F9`, creating a transaction inside a `CLOSED` month is blocked, while standalone reversal in a closed month was permitted (or Reverse & Replace into an open month). Wait: in F8/F9, creating an entry dated inside a closed month fails `assertPeriodOpen`, and standalone `Reverse` mutates status to `REVERSED` with a mandatory audit reason (`OD-007` Option B), whereas `Reverse & Replace` requires the replacement date to be in an open/reopened month.
-- **Why It Matters:** Needs explicit confirmation so Cash Adjustments follow the exact same `OD-007` Period Control guarantees across the Money tab.
-- **Decision Needed from Owner:** Confirm whether `cash_adjustments` should mirror W2-F8/F9 `OD-007` rules identically: (a) new `cash_adjustments` with `adjustment_date` in a `CLOSED` month are blocked until reopened; (b) active adjustments in a `CLOSED` month allow **Controlled Reversal** (`REVERSED` + audit reason) or **Reverse & Replace** into an open/reopened month, while blocking direct mutation.
-
-### Question 4 — `SCR-17` (`MoneyOverviewScreen`) Default Period & Channel Summary Layout
-- **Gap Found:**
-  - `FR-CASH-002` specifies **Daily Cash Summary** with default period = **`Today`**, whereas [wireframes.md](file:///d:/learning/RUVILO/docs/03-ui-ux/wireframes.md#L135) shows **`CHANNELS SUMMARY (This Month)`**, and the existing W2-F8/F9 `MoneyOverviewScreen.tsx` currently displays **All-Time** `getFinRecSummary()` totals without a period filter and labels its channel box **`Income Channels Summary`** (`channelInflowsPaise` only — missing Outflows and non-income flows).
-  - Additionally, `FR-CASH-001` & `AC-CASH-001` require `Cash Received`, `Cash Paid`, `Cash Balance`, `UPI Totals`, `Bank Totals`, and `Card Totals` (inflows, outflows, and net movement per channel).
-- **Why It Matters:** Changing `MoneyOverviewScreen.tsx` (`SCR-17`) default filter from `All Time` to `Today` or `This Month` changes what numbers first appear when opening the Money tab and could surprise existing F8/F9 visual expectations unless structured carefully. Also, `Income Channels Summary` must expand (or have a sibling/replaced card) to show true all-source **Channel Ledger (Inflows / Outflows / Net)** across `Cash`, `UPI`, `Bank`, and `Card` per `FR-CASH-001` while keeping F8/F9 `testID`s intact.
-- **Decision Needed from Owner:**
-  1. On `SCR-17` (`MoneyOverviewScreen`), what should the default date/period selector be: **`Today`** (per `FR-CASH-002`), **`This Month`** (per `wireframes.md`), or **`All Time`** with instant filter pills (`Today` | `This Month` | `Custom Date / Range` | `All Time`)? *(Note: Cumulative **Physical Cash Balance** and **Payable Salaries** are always as-of the end date, whereas Operating Surplus, Cash-Basis Net Profit, Cash Received/Paid, and Period Channel flows reflect the selected filter window.)*
-  2. In `SCR-17`, should the existing `"Income Channels Summary"` card be upgraded to `"Payment Channels Summary"` (showing **In**, **Out**, and **Net** per channel across `Cash`, `UPI`, `Bank`, `Card`, with a clear note distinguishing Opening/Drawer Adjustments from Operating Cash Inflows), or kept alongside a dedicated Cash Drawer Summary card?
-
-### Question 5 — Negative Physical Cash Balance Policy (`OWNER_WITHDRAWAL` / `DRAWER_CORRECTION`)
-- **Gap Found:** Neither `FR-CASH-001`, `OD-014`, nor `0001_initial_mvp_schema.ts` states whether recording a Cash Outflow (`OWNER_WITHDRAWAL` or negative `DRAWER_CORRECTION`) that drops `Physical Cash Balance` below `0` should be **blocked** or **allowed with a non-blocking warning**.
-- **Why It Matters:** Offline owners often log daily withdrawals or expenses first and record `Opening Cash Balance` afterward. A hard block could frustrate entry order, whereas silent allowance might hide negative-till mistakes.
-- **Decision Needed from Owner:** Should negative resulting `Physical Cash Balance` be **allowed with a visible warning indicator/banner** (recommended for offline flexibility) OR **blocked**?
-
-### Question 6 — Dashboard (`SCR-07`) Cash Drawer Quick-Action & `SCR-17` vs `SCR-20` Flow Split
-- **Gap Found:** [navigation-architecture.md](file:///d:/learning/RUVILO/docs/03-ui-ux/navigation-architecture.md#L62) lists `Cash Drawer` in Dashboard quick actions, while [screen-inventory.md](file:///d:/learning/RUVILO/docs/03-ui-ux/screen-inventory.md#L27) places `Cash Adjustments (SCR-20)` inside the Money tab stack accessed from `SCR-17`. Also `DashboardScreen.tsx` currently passes `onRecordIncome`, `onRecordExpense`, and `onOpenMoneyTab`.
-- **Why It Matters:** Keeps `DashboardScreen.tsx` modifications explicitly approved just as in W2-F9 (`Decision 2`).
-- **Decision Needed from Owner:** Confirm whether `DashboardScreen.tsx` (`SCR-07`) should also get a `Cash Drawer` quick-action button navigating directly to `CashAdjustment` (`SCR-20`), or keep `SCR-20` entry strictly on `MoneyOverviewScreen` (`SCR-17`) alongside the existing `Money & Cash Drawer` Dashboard CTA.
+| ID | Topic | Gap / Question | Owner-Confirmed Decision (`2026-12-04`) | Architectural / Schema Consequence |
+|---|---|---|---|---|
+| **Q1** | `adjustment_type` Direction & `OPENING_BALANCE` Cardinality (`SCR-20`) | `0001_initial_mvp_schema.ts` stores `adjustment_type` and `direction` separately and has no uniqueness rule on `OPENING_BALANCE`. | **Lock `OPENING_BALANCE` & `OWNER_DEPOSIT` to `INFLOW`, `OWNER_WITHDRAWAL` to `OUTFLOW`, bidirectional `DRAWER_CORRECTION`, and allow at most `1` active `OPENING_BALANCE` per business (reversible/replaceable).** | Pure `cashPolicy.ts` validates type/direction mapping; `SQLiteCashRepository.createCashAdjustment` verifies no existing active `OPENING_BALANCE` for `business_id` unless reversed first. |
+| **Q2** | `cash_adjustments` Mutability (`OD-007` vs Schema) | `0001_initial_mvp_schema.ts` defines `cash_adjustments.status IN ('ACTIVE', 'REVERSED')` without `'DELETED'` or `updated_at_utc`. | **Controlled Reversal / Reverse & Replace only (matches v1 schema `ACTIVE`/`REVERSED`; zero DB migration).** | **Zero schema migration needed** (`schemaVersion` remains `v2`). `cash_adjustments` uses append + controlled reversal / reverse & replace with audit trail. |
+| **Q3** | Closed-Month Behavior (`OD-007`) | Clarify how `closed_periods` (`SCR-21`) applies to cash adjustments. | **Mirror `W2-F8`/`W2-F9`: block creates and replacement target dates in `CLOSED` months; allow audited reversal (`REVERSED` + reason) or reopen first.** | `SQLiteCashRepository` checks `closed_periods` via `assertPeriodOpen` on `createCashAdjustment` and on replacement targets in `reverseCashAdjustment`. |
+| **Q4** | `SCR-17` Default Period & Channel Summary | `FR-CASH-002` defaults to `Today`, `wireframes.md` showed `This Month`, and `SCR-17` had all-time `Income Channels Summary` only. | **Default to `Today` (`FR-CASH-002`) with `Today` / `This Month` / `All Time` / `Custom` pills, upgrading `"Income Channels Summary"` to all-source `"Payment Channels Summary"` (In / Out / Net).** | Preserves existing F8/F9 buttons & `testID`s; upgrades channel summary on `MoneyOverviewScreen.tsx` using SQLite `CashUseCases.getCashAndChannelSummary()`. |
+| **Q5** | Negative Physical Cash Balance | Clarify whether outflows exceeding drawer cash should fail or warn. | **Allow negative Physical Cash Balance with a visible warning indicator/banner.** | Non-blocking warning banner/pill on `SCR-17` and `SCR-20` when `physicalCashBalancePaise < 0`. |
+| **Q6** | `DashboardScreen` (`SCR-07`) Entry Point | Clarify if Dashboard gets a direct `Cash Drawer` quick action. | **Add a `Cash Drawer` quick-action button on Dashboard (`SCR-07`) in addition to `SCR-17` -> `SCR-20`.** | Adds additive `onOpenCashDrawer` CTA to `DashboardScreen.tsx` & `WorkspaceShellScreen.tsx` alongside existing `+ Record Income`, `+ Record Expense`, and `Money & Cash Drawer`. |
 
 ---
 
@@ -373,14 +344,14 @@ Every test layer below must pass with **zero skipped assertions** before `W2-F10
 
 ---
 
-## 15. Owner Approval Checklist (Required Before Authorization of `W2-F10`)
+## 15. Owner Approval Checklist (Decisions Resolved `2026-12-04`; Implementation Authorization Pending)
 
-To authorize `W2-F10` implementation, the Project Owner should confirm:
+Design decisions `Q1`–`Q6` have been confirmed by the Project Owner on `2026-12-04`:
 
-- [ ] **Q1 (`adjustment_type` Direction & `OPENING_BALANCE` Cardinality):** Lock directions per type (`OPENING_BALANCE`/`OWNER_DEPOSIT` -> `INFLOW` only; `OWNER_WITHDRAWAL` -> `OUTFLOW` only; `DRAWER_CORRECTION` -> `INFLOW | OUTFLOW`), and clarify single active `OPENING_BALANCE` vs multiple allowed?
-- [ ] **Q2 (`cash_adjustments` Mutability):** Confirm controlled reversal / reverse & replace only (zero DB migration, stays on schema `v2`) vs adding open-period edit/delete via a `v3` schema migration?
-- [ ] **Q3 (`OD-007` Closed Months on Cash Adjustments):** Confirm `assertPeriodOpen` blocks creates & replacement targets in `CLOSED` months while allowing auditable Reversal / Reverse-into-open-month?
-- [ ] **Q4 (`SCR-17` Period Filter & Channel Summary Upgrade):** Choose default filter (`Today` vs `This Month` vs `All Time`) and approve upgrading `Income Channels Summary` into period-filterable `Payment Channels Summary` (Inflows / Outflows / Net across `Cash`, `UPI`, `Bank`, `Card`)?
-- [ ] **Q5 (Negative Physical Cash Balance):** Allow with visible warning indicator/banner vs hard-block outflows exceeding drawer cash?
-- [ ] **Q6 (`DashboardScreen` Quick Action):** Include `Cash Drawer` quick-action button on `SCR-07` vs keeping `SCR-20` entry strictly under `SCR-17` (`MoneyOverviewScreen`)?
-- [ ] **Authorization Grant:** Explicitly authorize updating `TASKS.md` (`W2-F10 = IN_PROGRESS`) and beginning Phase `F10-T04`–`F10-T11` implementation.
+- [x] **Q1 (`adjustment_type` Direction & `OPENING_BALANCE` Cardinality):** Lock `OPENING_BALANCE`/`OWNER_DEPOSIT` -> `INFLOW`, `OWNER_WITHDRAWAL` -> `OUTFLOW`, bidirectional `DRAWER_CORRECTION`, and max `1` active `OPENING_BALANCE` per business (reversible/replaceable).
+- [x] **Q2 (`cash_adjustments` Mutability):** Controlled reversal / reverse & replace only (matches v1 schema `ACTIVE`/`REVERSED`; zero DB migration, stays on `schema v2`).
+- [x] **Q3 (`OD-007` Closed Months on Cash Adjustments):** Mirror `W2-F8`/`W2-F9` — block creates and replacement target dates in `CLOSED` months; allow audited reversal or reopen first.
+- [x] **Q4 (`SCR-17` Period Filter & Channel Summary Upgrade):** Default to `Today` (`FR-CASH-002`) with `Today` / `This Month` / `All Time` / `Custom` pills, upgrading `"Income Channels Summary"` to all-source `"Payment Channels Summary"` (In / Out / Net).
+- [x] **Q5 (Negative Physical Cash Balance):** Allow negative Physical Cash Balance with a visible warning indicator/banner.
+- [x] **Q6 (`DashboardScreen` Quick Action):** Add `Cash Drawer` quick-action button on `SCR-07` in addition to `SCR-17` -> `SCR-20`.
+- [ ] **Authorization Grant:** Explicitly authorize updating [TASKS.md](file:///d:/learning/RUVILO/TASKS.md) (`W2-F10 = IN_PROGRESS`) and starting `W2-F10` implementation (`F10-T04`–`F10-T11`).
