@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { File } from 'expo-file-system';
 import type { PeriodMonth } from '@core/domain/BusinessDate';
@@ -47,6 +47,7 @@ export function IncomeFormModal({
   initialValues,
   existingAttachmentName,
   onAddQuickCategory,
+  onCategoryCreated,
   onClose,
   onSubmit,
 }: {
@@ -65,12 +66,14 @@ export function IncomeFormModal({
   };
   existingAttachmentName?: string | null;
   onAddQuickCategory?: (name: string) => Promise<IncomeCategoryItem>;
+  onCategoryCreated?: (created: IncomeCategoryItem) => void;
   onClose: () => void;
   onSubmit: (payload: IncomeFormSubmitPayload) => Promise<void>;
 }) {
   const { tokens } = useAppTheme();
   const [amountPaise, setAmountPaise] = useState<MoneyPaise | null>(null);
   const [categoryId, setCategoryId] = useState<string>('');
+  const [localAddedCategories, setLocalAddedCategories] = useState<IncomeCategoryItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<IncomePaymentMethod>('CASH');
   const [transactionDate, setTransactionDate] = useState<string>(todayLocalBusinessDate());
   const [referenceNo, setReferenceNo] = useState<string>('');
@@ -87,43 +90,74 @@ export function IncomeFormModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const wasVisibleRef = useRef(false);
+
+  const mergedCategories = useMemo(() => {
+    const map = new Map<string, IncomeCategoryItem>();
+    for (const c of categories) {
+      map.set(c.id, c);
+    }
+    for (const c of localAddedCategories) {
+      map.set(c.id, c);
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [categories, localAddedCategories]);
 
   useEffect(() => {
-    if (!visible) return;
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!justOpened) return;
+
     setErrorMsg(null);
     setPickerWarning(null);
     setAddingCat(false);
     setQuickCatName('');
     setReversalReason('');
     setPickedAttachment(null);
+    setLocalAddedCategories([]);
+
+    const activeFallbackId =
+      categories.find((c) => c.status === 'ACTIVE')?.id ?? categories[0]?.id ?? '';
     if (initialValues) {
       setAmountPaise(initialValues.amountPaise);
-      setCategoryId(initialValues.categoryId || categories[0]?.id || '');
+      const initCat = categories.find((c) => c.id === initialValues.categoryId);
+      const resolvedCategoryId =
+        mode === 'reverse_replace' && initCat?.status !== 'ACTIVE'
+          ? activeFallbackId
+          : initialValues.categoryId || activeFallbackId;
+      setCategoryId(resolvedCategoryId);
       setPaymentMethod(initialValues.paymentMethod);
-      setTransactionDate(initialValues.transactionDate);
+      setTransactionDate(
+        mode === 'reverse_replace' &&
+          closedMonths.includes(initialValues.transactionDate.slice(0, 7) as PeriodMonth)
+          ? todayLocalBusinessDate()
+          : initialValues.transactionDate
+      );
       setReferenceNo(initialValues.referenceNo ?? '');
       setDescription(initialValues.description ?? '');
       setAttachmentMode(existingAttachmentName ? 'KEEP' : 'REMOVE');
     } else {
       setAmountPaise(null);
-      setCategoryId(categories[0]?.id ?? '');
+      setCategoryId(activeFallbackId);
       setPaymentMethod('CASH');
       setTransactionDate(todayLocalBusinessDate());
       setReferenceNo('');
       setDescription('');
       setAttachmentMode('REMOVE');
     }
-  }, [visible, initialValues, existingAttachmentName, categories]);
+  }, [visible, initialValues, existingAttachmentName, categories, mode, closedMonths]);
 
   const categoryOptions = useMemo(
     () =>
-      categories.map((c) => ({
-        value: c.id,
-        label: c.name,
-        subtitle: c.isSystemDefault ? 'System Default' : 'Custom Category',
-        badge: c.status === 'INACTIVE' ? 'Inactive' : undefined,
-      })),
-    [categories]
+      mergedCategories
+        .filter((c) => mode !== 'reverse_replace' || c.status === 'ACTIVE' || c.id === categoryId)
+        .map((c) => ({
+          value: c.id,
+          label: c.name,
+          subtitle: c.isSystemDefault ? 'System Default' : 'Custom Category',
+          badge: c.status === 'INACTIVE' ? 'Inactive' : undefined,
+        })),
+    [mergedCategories, mode, categoryId]
   );
 
   const selectedMonth = transactionDate.slice(0, 7) as PeriodMonth;
@@ -156,6 +190,8 @@ export function IncomeFormModal({
     setErrorMsg(null);
     try {
       const created = await onAddQuickCategory(quickCatName);
+      setLocalAddedCategories((prev) => [...prev, created]);
+      onCategoryCreated?.(created);
       setCategoryId(created.id);
       setQuickCatName('');
       setAddingCat(false);
@@ -306,7 +342,12 @@ export function IncomeFormModal({
             <Pressable
               accessibilityRole="button"
               onPress={() => setAddingCat(true)}
-              style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+              style={{
+                alignSelf: 'flex-start',
+                minHeight: tokens.minTouchTargetDp,
+                justifyContent: 'center',
+                paddingHorizontal: 4,
+              }}
             >
               <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '700' }}>
                 + Add Custom Income Category

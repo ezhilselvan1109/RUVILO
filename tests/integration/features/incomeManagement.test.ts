@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseBusinessDate } from '@core/domain/BusinessDate';
 import { toMoneyPaise } from '@core/domain/MoneyPaise';
 import {
   DomainRuleError,
@@ -472,6 +473,247 @@ describe('Feature 8 — Income Management Integration (SQLite, Attachments, OD-0
       // TenantIsolationError without active session
       useSessionStore.getState().resetSessionState();
       await expect(h.incomeUseCases.listIncome()).rejects.toThrow(TenantIsolationError);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  test('Section 4 Review Suite: covers CASH/UPI/BANK/CARD dual-writes, duplicate payment guard, standalone & repeated reversal blocks, attachment SHA-256 verification/corruption/missing, rollback cleanup, and FIN-REC-001 date windows', async () => {
+    const h = await setupHarness();
+    try {
+      const ownerA = await h.ownerUseCases.createOwner({ displayName: 'Owner Review' });
+      const bizA = await h.businessUseCases.createBusiness({
+        name: 'Review Traders',
+        businessType: 'Retail Shop',
+      });
+      const categories = await h.incomeUseCases.listIncomeCategories();
+      const salesCat = categories[0];
+
+      // 1. All 4 channels (CASH, UPI, BANK, CARD) write matching payment_records INFLOW rows atomically
+      const createdByMethod = await Promise.all([
+        h.incomeUseCases.recordIncome({
+          categoryId: salesCat.id,
+          transactionDate: '2026-11-10',
+          amountPaise: 100000,
+          paymentMethod: 'CASH',
+          referenceNo: 'CSH-1',
+        }),
+        h.incomeUseCases.recordIncome({
+          categoryId: salesCat.id,
+          transactionDate: '2026-11-12',
+          amountPaise: 200000,
+          paymentMethod: 'UPI',
+          referenceNo: 'UPI-1',
+        }),
+        h.incomeUseCases.recordIncome({
+          categoryId: salesCat.id,
+          transactionDate: '2026-12-01',
+          amountPaise: 300000,
+          paymentMethod: 'BANK',
+          referenceNo: 'BNK-1',
+        }),
+        h.incomeUseCases.recordIncome({
+          categoryId: salesCat.id,
+          transactionDate: '2026-12-03',
+          amountPaise: 400000,
+          paymentMethod: 'CARD',
+          referenceNo: 'CRD-1',
+        }),
+      ]);
+
+      for (const item of createdByMethod) {
+        const pr = await h.conn.getFirstAsync<{
+          business_id: string;
+          owner_id: string;
+          direction: string;
+          payment_method: string;
+          amount_paise: number;
+          status: string;
+        }>(
+          `SELECT business_id, owner_id, direction, payment_method, amount_paise, status
+           FROM payment_records WHERE source_type = 'INCOME' AND source_id = ?;`,
+          [item.detail.id]
+        );
+        expect(pr).toEqual({
+          business_id: bizA.id,
+          owner_id: ownerA.id,
+          direction: 'INFLOW',
+          payment_method: item.detail.paymentMethod,
+          amount_paise: item.detail.amountPaise,
+          status: 'POSTED',
+        });
+      }
+
+      // 2. Database enforces uq_payrec_source_posted (no duplicate active payment record per income)
+      await expect(
+        h.conn.runAsync(
+          `INSERT INTO payment_records (
+            id, business_id, owner_id, source_type, source_id, direction,
+            payment_method, amount_paise, transaction_date, status, created_at_utc
+          ) VALUES ('dup-pr', ?, ?, 'INCOME', ?, 'INFLOW', 'CASH', 100000, '2026-11-10', 'POSTED', '2026-12-03T00:00:00Z');`,
+          [bizA.id, ownerA.id, createdByMethod[0].detail.id]
+        )
+      ).rejects.toThrow();
+
+      // 3. Standalone reversal (BANK Rs 3,000) + duplicate reversal block + DELETED reversal block
+      const bankId = createdByMethod[2].detail.id;
+      const revOnly = await h.incomeUseCases.reverseIncome(bankId, 'Bank settlement bounced');
+      expect(revOnly.detail.status).toBe('REVERSED');
+      expect(revOnly.detail.replacementRecord).toBeNull();
+      await expect(h.incomeUseCases.reverseIncome(bankId, 'Second reversal')).rejects.toThrow(
+        DomainRuleError
+      );
+      await expect(h.incomeUseCases.deleteIncome(bankId)).rejects.toThrow(DomainRuleError);
+      await expect(
+        h.incomeUseCases.updateIncome(bankId, {
+          categoryId: salesCat.id,
+          transactionDate: '2026-12-01',
+          amountPaise: 100000,
+          paymentMethod: 'BANK',
+        })
+      ).rejects.toThrow(DomainRuleError);
+
+      // Reversal with empty reason blocked
+      await expect(
+        h.incomeUseCases.reverseIncome(createdByMethod[0].detail.id, '   ')
+      ).rejects.toThrow(ValidationError);
+
+      // Deleted entry cannot be reversed
+      const tempToDel = await h.incomeUseCases.recordIncome({
+        categoryId: salesCat.id,
+        transactionDate: '2026-12-03',
+        amountPaise: 50000,
+        paymentMethod: 'CASH',
+      });
+      await h.incomeUseCases.deleteIncome(tempToDel.detail.id);
+      await expect(
+        h.incomeUseCases.reverseIncome(tempToDel.detail.id, 'Should fail')
+      ).rejects.toThrow(DomainRuleError);
+
+      // 4. Reverse & Replace targeting a closed month rolls back BOTH original reversal and replacement
+      const ts = '2026-12-01T00:00:00.000Z';
+      await h.conn.runAsync(
+        `INSERT INTO closed_periods (id, business_id, owner_id, period_month, status, closed_at_utc)
+         VALUES ('cp-oct', ?, ?, '2026-10', 'CLOSED', ?);`,
+        [bizA.id, ownerA.id, ts]
+      );
+      const cardId = createdByMethod[3].detail.id;
+      await expect(
+        h.incomeUseCases.reverseIncome(cardId, 'Move into closed month', {
+          categoryId: salesCat.id,
+          transactionDate: '2026-10-15',
+          amountPaise: 400000,
+          paymentMethod: 'CARD',
+        })
+      ).rejects.toThrow(DomainRuleError);
+      expect((await h.incomeUseCases.getIncomeDetail(cardId)).status).toBe('ACTIVE');
+
+      // 5. Attachment SHA-256 verification, tampering detection, missing file resilience, & rollback cleanup
+      const validReceiptPath = path.join(h.tmpDir, 'valid_card.png');
+      fs.writeFileSync(validReceiptPath, Buffer.from('original-png-payload-v1'));
+      await h.incomeUseCases.updateIncome(cardId, {
+        categoryId: salesCat.id,
+        transactionDate: '2026-12-03',
+        amountPaise: 400000,
+        paymentMethod: 'CARD',
+        attachmentMode: 'REPLACE',
+        attachmentCandidate: {
+          sourceUri: validReceiptPath,
+          mimeType: 'image/png',
+          fileName: 'valid_card.png',
+        },
+      });
+
+      const withAtt = await h.incomeUseCases.getIncomeDetail(cardId);
+      expect(withAtt.attachment).not.toBeNull();
+      const verified = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      expect(verified.status).toBe('VERIFIED');
+
+      // Path traversal rejection
+      expect(() => h.incomeUseCases.resolveAttachmentUri('../secret.db')).toThrow(ValidationError);
+
+      // Simulate file tampering -> CORRUPTED, yet income transaction remains readable & totals intact
+      const storedAttPath = h.incomeUseCases.resolveAttachmentUri(withAtt.attachment!.relativePath);
+      fs.writeFileSync(storedAttPath, Buffer.from('corrupted-bytes'));
+      const corrupted = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      expect(corrupted.status).toBe('CORRUPTED');
+      expect((await h.incomeUseCases.getIncomeDetail(cardId)).amountPaise).toBe(toMoneyPaise(400000));
+
+      // Simulate missing file on disk -> MISSING, yet income transaction remains intact
+      fs.unlinkSync(storedAttPath);
+      const missing = await h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!);
+      expect(missing.status).toBe('MISSING');
+
+      // Staged attachment file cleanup when DB transaction aborts (recordIncome into closed month 2026-10)
+      const bizAttDir = path.join(h.tmpDir, 'attachments', bizA.id);
+      const beforeRollbackFiles = fs.existsSync(bizAttDir) ? fs.readdirSync(bizAttDir) : [];
+      await expect(
+        h.incomeUseCases.recordIncome({
+          categoryId: salesCat.id,
+          transactionDate: '2026-10-05',
+          amountPaise: 90000,
+          paymentMethod: 'CASH',
+          attachmentCandidate: {
+            sourceUri: validReceiptPath,
+            mimeType: 'image/png',
+            fileName: 'rollback_receipt.png',
+          },
+        })
+      ).rejects.toThrow(DomainRuleError);
+      const afterRollbackFiles = fs.existsSync(bizAttDir) ? fs.readdirSync(bizAttDir) : [];
+      expect(afterRollbackFiles).toEqual(beforeRollbackFiles);
+
+      // 6. FIN-REC-001 date-range & listIncome parity (CASH=1,000 Nov, UPI=2,000 Nov, CARD=4,000 Dec)
+      const novOnly = await h.incomeUseCases.getFinRecSummary({
+        asOfDate: parseBusinessDate('2026-11-30'),
+        startDate: parseBusinessDate('2026-11-01'),
+        endDate: parseBusinessDate('2026-11-30'),
+      });
+      expect(novOnly.physicalCashBalancePaise).toBe(toMoneyPaise(100000));
+      expect(novOnly.channelNetPaise.upiPaise).toBe(toMoneyPaise(200000));
+      expect(novOnly.channelNetPaise.cardPaise).toBe(toMoneyPaise(0)); // Dec CARD excluded as of Nov 30
+      expect(novOnly.totalActiveIncomePaise).toBe(toMoneyPaise(300000));
+      expect(novOnly.cashBasisNetProfitPaise).toBe(toMoneyPaise(300000));
+
+      const fullSummary = await h.incomeUseCases.getFinRecSummary();
+      const ledgerList = await h.incomeUseCases.listIncome({ includeReversed: true });
+      expect(fullSummary.totalActiveIncomePaise).toBe(ledgerList.totalActiveAmountPaise);
+      expect(fullSummary.channelNetPaise.bankPaise).toBe(toMoneyPaise(0)); // reversed BANK inflow excluded
+      expect(fullSummary.physicalCashBalancePaise).toBe(toMoneyPaise(100000));
+      expect(fullSummary.totalActiveIncomePaise).toBe(toMoneyPaise(700000)); // 1,000 + 2,000 + 4,000
+
+      // Inverted date range rejected cleanly
+      await expect(
+        h.incomeUseCases.getFinRecSummary({
+          startDate: parseBusinessDate('2026-12-31'),
+          endDate: parseBusinessDate('2026-12-01'),
+        })
+      ).rejects.toThrow(ValidationError);
+
+      // Cross-owner attachment verification blocked
+      await h.ownerUseCases.createOwner({ displayName: 'Owner Two' });
+      await h.businessUseCases.createBusiness({ name: 'Biz Two', businessType: 'Bakery' });
+      await expect(h.incomeUseCases.verifyIncomeAttachment(withAtt.attachment!)).rejects.toThrow(
+        TenantIsolationError
+      );
+
+      // Switch back & archive Biz A -> edit, delete, and reverse are all blocked under OD-001
+      await h.ownerUseCases.switchActiveOwner(ownerA.id);
+      await h.businessUseCases.switchActiveBusiness(bizA.id);
+      await h.businessUseCases.archiveBusiness(bizA.id);
+      useSessionStore.getState().setActiveBusiness(bizA.id, bizA.name, bizA.currencyCode);
+      await expect(
+        h.incomeUseCases.updateIncome(cardId, {
+          categoryId: salesCat.id,
+          transactionDate: '2026-12-03',
+          amountPaise: 400000,
+          paymentMethod: 'CARD',
+        })
+      ).rejects.toThrow(DomainRuleError);
+      await expect(h.incomeUseCases.deleteIncome(cardId)).rejects.toThrow(DomainRuleError);
+      await expect(h.incomeUseCases.reverseIncome(cardId, 'Blocked')).rejects.toThrow(
+        DomainRuleError
+      );
     } finally {
       await h.cleanup();
     }

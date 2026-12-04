@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -55,6 +55,7 @@ export function IncomeLedgerScreen({ route, navigation }: Props) {
   const [categoryFilter, setCategoryFilter] = useState<string>(route.params?.filterCategoryId ?? '');
   const [monthFilterOnly, setMonthFilterOnly] = useState(false);
 
+  const prevScopeRef = useRef({ activeOwnerId, activeBusinessId });
   const [formVisible, setFormVisible] = useState(Boolean(route.params?.initialOpenAdd));
   const [toast, setToast] = useState<{
     visible: boolean;
@@ -64,6 +65,11 @@ export function IncomeLedgerScreen({ route, navigation }: Props) {
   }>({ visible: false, tone: 'info', title: '' });
 
   useEffect(() => {
+    const prev = prevScopeRef.current;
+    if (prev.activeOwnerId === activeOwnerId && prev.activeBusinessId === activeBusinessId) {
+      return;
+    }
+    prevScopeRef.current = { activeOwnerId, activeBusinessId };
     setSearchQuery('');
     setMethodFilter('ALL');
     setCategoryFilter('');
@@ -288,7 +294,7 @@ export function IncomeLedgerScreen({ route, navigation }: Props) {
                 style={[
                   styles.methodFilterChip,
                   {
-                    minHeight: 40,
+                    minHeight: tokens.minTouchTargetDp,
                     borderRadius: tokens.radius.md,
                     borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
                     backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
@@ -383,6 +389,13 @@ export function IncomeLedgerScreen({ route, navigation }: Props) {
         categories={categories}
         closedMonths={closedMonths}
         onAddQuickCategory={(name) => getAppContainer().incomeUseCases.createIncomeCategory(name)}
+        onCategoryCreated={(created) =>
+          setCategories((prev) =>
+            [...prev.filter((c) => c.id !== created.id), created].sort((a, b) =>
+              a.name.localeCompare(b.name)
+            )
+          )
+        }
         onClose={() => setFormVisible(false)}
         onSubmit={handleCreateIncome}
       />

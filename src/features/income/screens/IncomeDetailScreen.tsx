@@ -16,6 +16,7 @@ import {
   type IncomeCategoryItem,
   type IncomeDetailRecord,
 } from '@features/income/domain/incomePolicy';
+import type { AttachmentIntegrityResult } from '@features/income/services/AttachmentStorageService';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
@@ -50,6 +51,9 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
   const [detail, setDetail] = useState<IncomeDetailRecord | null>(null);
   const [categories, setCategories] = useState<IncomeCategoryItem[]>([]);
   const [closedMonths, setClosedMonths] = useState<PeriodMonth[]>([]);
+  const [attachmentIntegrity, setAttachmentIntegrity] = useState<AttachmentIntegrityResult | null>(
+    null
+  );
 
   const [formMode, setFormMode] = useState<IncomeFormMode | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -81,8 +85,15 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
       setDetail(loaded);
       setCategories(cats);
       setClosedMonths(ledgerMeta.closedPeriodMonths);
+      if (loaded.attachment) {
+        const integrity = await uc.verifyIncomeAttachment(loaded.attachment);
+        setAttachmentIntegrity(integrity);
+      } else {
+        setAttachmentIntegrity(null);
+      }
     } catch (err) {
       setDetail(null);
+      setAttachmentIntegrity(null);
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load income details.');
     } finally {
       setLoading(false);
@@ -388,12 +399,37 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
           {/* Private Receipt Attachment Preview */}
           <ListCard padding="md">
             <View style={{ gap: 8 }}>
-              <Text style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                App-Private Receipt Attachment
-              </Text>
+              <View style={styles.btnPair}>
+                <Text style={{ flex: 1, color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
+                  App-Private Receipt Attachment
+                </Text>
+                {detail.attachment && attachmentIntegrity ? (
+                  <StatusPill
+                    label={
+                      attachmentIntegrity.status === 'VERIFIED'
+                        ? 'SHA-256 Verified'
+                        : attachmentIntegrity.status === 'MISSING'
+                          ? 'File Missing'
+                          : 'Checksum Mismatch'
+                    }
+                    tone={attachmentIntegrity.status === 'VERIFIED' ? 'success' : 'warning'}
+                  />
+                ) : null}
+              </View>
               {detail.attachment && attachmentUri ? (
                 <>
-                  {detail.attachment.mimeType.startsWith('image/') ? (
+                  {attachmentIntegrity && attachmentIntegrity.status !== 'VERIFIED' ? (
+                    <ToastBanner
+                      visible
+                      tone="warning"
+                      title={
+                        attachmentIntegrity.status === 'MISSING'
+                          ? 'Receipt File Unavailable'
+                          : 'Receipt Checksum Warning'
+                      }
+                      message="The local receipt file is missing or corrupted on disk. The income transaction and balances remain intact."
+                    />
+                  ) : detail.attachment.mimeType.startsWith('image/') ? (
                     <Image
                       source={{ uri: attachmentUri }}
                       resizeMode="contain"
@@ -502,6 +538,13 @@ export function IncomeDetailScreen({ route, navigation }: Props) {
         }
         existingAttachmentName={detail?.attachment?.relativePath.split('/').pop() ?? null}
         onAddQuickCategory={(name) => getAppContainer().incomeUseCases.createIncomeCategory(name)}
+        onCategoryCreated={(created) =>
+          setCategories((prev) =>
+            [...prev.filter((c) => c.id !== created.id), created].sort((a, b) =>
+              a.name.localeCompare(b.name)
+            )
+          )
+        }
         onClose={() => setFormMode(null)}
         onSubmit={handleFormSubmit}
       />

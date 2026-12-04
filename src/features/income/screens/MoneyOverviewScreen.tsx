@@ -324,7 +324,11 @@ export function MoneyOverviewScreen({
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => onOpenIncomeLedger(false)}
-                    style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }}
+                    style={{
+                      minHeight: tokens.minTouchTargetDp,
+                      justifyContent: 'center',
+                      paddingHorizontal: 8,
+                    }}
                   >
                     <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '700' }}>
                       View All →
@@ -595,7 +599,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    minHeight: 34,
+    minHeight: 48,
     justifyContent: 'center',
   },
 });

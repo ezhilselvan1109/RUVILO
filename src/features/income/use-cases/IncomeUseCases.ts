@@ -1,4 +1,5 @@
 import type { BusinessDate } from '@core/domain/BusinessDate';
+import { TenantIsolationError } from '@core/errors/AppError';
 import { SessionGuard } from '@core/session/SessionGuard';
 import type {
   CategoryRecord,
@@ -9,6 +10,7 @@ import {
   validateIncomeInput,
   validateReversalReason,
   type FinRecMetricsSummary,
+  type IncomeAttachmentRecord,
   type IncomeDetailRecord,
   type RawIncomeInput,
 } from '../domain/incomePolicy';
@@ -19,6 +21,7 @@ import type {
   NewIncomeAttachmentPayload,
 } from '../repositories/IncomeRepository';
 import type {
+  AttachmentIntegrityResult,
   AttachmentStoragePort,
   CandidateAttachmentInput,
 } from '../services/AttachmentStorageService';
@@ -240,6 +243,21 @@ export class IncomeUseCases {
       }
       throw err;
     }
+  }
+
+  async verifyIncomeAttachment(
+    attachment: Pick<
+      IncomeAttachmentRecord,
+      'ownerId' | 'businessId' | 'relativePath' | 'fileSizeBytes' | 'sha256Hex'
+    >
+  ): Promise<AttachmentIntegrityResult> {
+    const scope = SessionGuard.requireTenantScope();
+    if (attachment.ownerId !== scope.ownerId || attachment.businessId !== scope.businessId) {
+      throw new TenantIsolationError(
+        'Receipt attachment does not belong to the active business workspace.'
+      );
+    }
+    return this.attachmentStorage.verifyAttachment(attachment);
   }
 
   resolveAttachmentUri(relativePath: string): string {

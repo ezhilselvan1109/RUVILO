@@ -701,6 +701,9 @@ export class SQLiteIncomeRepository implements IncomeRepository {
            AND status = 'POSTED';`,
         [existing.id, scope.businessId, scope.ownerId]
       );
+      if (!originalPay) {
+        throw new DomainRuleError('Matching posted payment ledger record is missing for reversal.');
+      }
 
       await conn.runAsync(
         `UPDATE income_transactions
@@ -712,18 +715,20 @@ export class SQLiteIncomeRepository implements IncomeRepository {
         [now, params.reversalReason, now, existing.id, scope.businessId, scope.ownerId]
       );
 
-      await conn.runAsync(
+      const payRevRes = await conn.runAsync(
         `UPDATE payment_records
          SET status = 'REVERSED',
              reversed_at_utc = ?,
              reversal_reason = ?
-         WHERE source_type = 'INCOME'
-           AND source_id = ?
+         WHERE id = ?
            AND business_id = ?
            AND owner_id = ?
            AND status = 'POSTED';`,
-        [now, params.reversalReason, existing.id, scope.businessId, scope.ownerId]
+        [now, params.reversalReason, originalPay.id, scope.businessId, scope.ownerId]
       );
+      if (payRevRes.changes === 0) {
+        throw new DomainRuleError('Posted payment ledger record could not be reversed atomically.');
+      }
 
       if (params.replacement) {
         const rep = params.replacement;
@@ -814,6 +819,9 @@ export class SQLiteIncomeRepository implements IncomeRepository {
     const asOfDate = range?.asOfDate ?? range?.endDate ?? ('9999-12-31' as BusinessDate);
     const startDate = range?.startDate ?? null;
     const endDate = range?.endDate ?? null;
+    if (startDate && endDate && startDate > endDate) {
+      throw new ValidationError('Start date cannot be after end date.');
+    }
 
     const dateFilterClauses: string[] = [];
     const dateFilterParams: string[] = [];

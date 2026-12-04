@@ -21,12 +21,22 @@ export interface StagedAttachmentFile {
   readonly sha256Hex: string;
 }
 
+export type AttachmentIntegrityResult =
+  | { readonly status: 'VERIFIED'; readonly actualSha256Hex: string }
+  | { readonly status: 'MISSING' }
+  | { readonly status: 'CORRUPTED'; readonly reason: string; readonly actualSha256Hex?: string };
+
 export interface AttachmentStoragePort {
   stageReceiptCopy(params: {
     businessId: string;
     attachmentId: string;
     candidate: CandidateAttachmentInput;
   }): Promise<StagedAttachmentFile>;
+  verifyAttachment(attachment: {
+    relativePath: string;
+    fileSizeBytes: number;
+    sha256Hex: string;
+  }): Promise<AttachmentIntegrityResult>;
   deleteAttachmentFile(relativePath: string): Promise<void>;
   resolveAbsolutePath(relativePath: string): string;
 }
@@ -74,7 +84,11 @@ export class LocalAttachmentStorageService implements AttachmentStoragePort {
   ) {}
 
   resolveAbsolutePath(relativePath: string): string {
-    return joinUri(this.baseDocUri, relativePath);
+    const segments = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) {
+      throw new ValidationError('Invalid attachment relative path.');
+    }
+    return joinUri(this.baseDocUri, segments.join('/'));
   }
 
   async stageReceiptCopy(params: {
@@ -106,11 +120,22 @@ export class LocalAttachmentStorageService implements AttachmentStoragePort {
     const targetFileUri = this.resolveAbsolutePath(relativePath);
 
     await this.fs.ensureDirectory(targetDirUri);
-    // Copy directly when source is a file path and write helper handles non-file URIs safely.
-    if (this.writeBytes) {
-      await this.writeBytes(targetFileUri, bytes);
-    } else {
-      await this.fs.copyFile(params.candidate.sourceUri, targetFileUri);
+    try {
+      // Copy directly when source is a file path and write helper handles non-file URIs safely.
+      if (this.writeBytes) {
+        await this.writeBytes(targetFileUri, bytes);
+      } else {
+        await this.fs.copyFile(params.candidate.sourceUri, targetFileUri);
+      }
+
+      const persistedBytes = await this.readSourceBytes(targetFileUri);
+      const persistedSha = bytesToHexLower(await this.crypto.sha256(persistedBytes));
+      if (persistedBytes.byteLength !== bytes.byteLength || persistedSha !== sha256Hex) {
+        throw new ValidationError('Staged receipt file failed post-write SHA-256 verification.');
+      }
+    } catch (err) {
+      await this.fs.deleteFileIfExists(targetFileUri).catch(() => undefined);
+      throw err;
     }
 
     return {
@@ -121,6 +146,36 @@ export class LocalAttachmentStorageService implements AttachmentStoragePort {
       fileSizeBytes: bytes.byteLength,
       sha256Hex,
     };
+  }
+
+  async verifyAttachment(attachment: {
+    relativePath: string;
+    fileSizeBytes: number;
+    sha256Hex: string;
+  }): Promise<AttachmentIntegrityResult> {
+    try {
+      const targetUri = this.resolveAbsolutePath(attachment.relativePath);
+      const exists = await this.fs.exists(targetUri);
+      if (!exists) {
+        return { status: 'MISSING' };
+      }
+
+      const bytes = await this.readSourceBytes(targetUri);
+      const actualSha256Hex = bytesToHexLower(await this.crypto.sha256(bytes));
+      if (bytes.byteLength !== attachment.fileSizeBytes || actualSha256Hex !== attachment.sha256Hex) {
+        return {
+          status: 'CORRUPTED',
+          reason: 'Stored receipt checksum or file size does not match database metadata.',
+          actualSha256Hex,
+        };
+      }
+      return { status: 'VERIFIED', actualSha256Hex };
+    } catch (err) {
+      return {
+        status: 'CORRUPTED',
+        reason: err instanceof Error ? err.message : 'Unable to read stored receipt file.',
+      };
+    }
   }
 
   async deleteAttachmentFile(relativePath: string): Promise<void> {
