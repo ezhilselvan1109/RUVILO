@@ -4,10 +4,10 @@
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
-- **Verified Git Baseline:** `f72520da27f848a75925567f57080aed06bcc3dc` (`docs(wave-2): record W2-F10 owner approval`)
+- **Verified Git Baseline:** `5a067aeb1afef93031473837358652412c221a90` (`docs(planning): add Wave 2 closure review and Wave 3 readiness assessment`)
 - **Governance Snapshot (Preserved):**
   - `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`: **`OWNER_APPROVED`**
-  - `WAVE-2`: **`IN_PROGRESS`** *(held open until explicit Owner Wave 2 Closure authorization)*
+  - `WAVE-2`: **`IN_PROGRESS`** *(`CLOSURE_REVIEW_READY` — Proposed `IN_PROGRESS -> COMPLETED / OWNER_APPROVED` awaiting explicit Owner closure sign-off)*
   - `WAVE-3`: **`NOT_STARTED` / `NOT_AUTHORIZED`**
   - `WAVE-4`: **`NOT_STARTED` / `NOT_AUTHORIZED`**
   - `TASK-004`: **`REVIEW`** · `STEP-7.7`: **`DEFERRED`** · `PHASE-4`: **`IN_PROGRESS`**
@@ -19,16 +19,15 @@
 Verified directly against the workspace (`D:\learning\RUVILO`) and `origin/dev`:
 
 - **Active Branch (`git branch --show-current`):** `dev`
-- **Local `HEAD` (`git rev-parse HEAD`):** `f72520da27f848a75925567f57080aed06bcc3dc`
-- **Remote `origin/dev` (`git fetch origin; git rev-parse origin/dev`):** `f72520da27f848a75925567f57080aed06bcc3dc` (`0` commits ahead, `0` commits behind)
+- **Local `HEAD` (`git rev-parse HEAD`):** `5a067aeb1afef93031473837358652412c221a90`
+- **Remote `origin/dev` (`git fetch origin; git rev-parse origin/dev`):** `5a067aeb1afef93031473837358652412c221a90` (`0` commits ahead, `0` commits behind)
 - **Recent Commit Chain (`git log -5 --oneline`):**
+  - `5a067ae` — `docs(planning): add Wave 2 closure review and Wave 3 readiness assessment`
   - `f72520d` — `docs(wave-2): record W2-F10 owner approval`
   - `19a5ba4` — `feat(wave-2): implement cash management (W2-F10)`
   - `ad0a69c` — `docs: add planning and readiness assessment report for Wave 2 Feature 10 Cash Management`
   - `68caa01` — `docs: add wave 2 feature 10 planning and readiness assessment report`
-  - `a0fa182` — `docs(wave-2): record W2-F9 Owner Approval governance updates`
-- **Working Tree Prior to Assessment Docs:** Clean (`git status --short` empty, `git diff --check` exit `0`).
-- **Scope Guardrail Confirmation:** Zero modifications to `src/`, `tests/`, `android/`, migrations, `TASKS.md`, `CHANGELOG.md`, `feature-implementation-plan.md`, ADRs, or device screenshots.
+- **Working Tree Confirmation:** Verified clean (`git diff --check` exit `0`), with only governance/planning documentation updates prepared; `0` changes to `src/`, `tests/`, `android/`, migrations, ADRs, or device screenshots.
 
 ---
 
@@ -52,7 +51,7 @@ All `6` planned Wave 2 feature modules (tracked across `7` governance IDs in [TA
 
 ## 3. Independently Re-Verified Baseline Checks (`2026-12-04`)
 
-Re-executed directly against the current repository HEAD (`f72520da27f848a75925567f57080aed06bcc3dc`):
+Re-executed directly against the repository (`5a067aeb1afef93031473837358652412c221a90` + governance review edits):
 
 | Check | Command | Outcome | Observed Details |
 |---|---|---|---|
@@ -99,9 +98,21 @@ Because **Wave 3 (`W3-F6` Salary Advances, `W3-F7` Payroll)** has not started:
 
 ---
 
-## 6. Remaining Wave 2 Closure Requirements
+## 6. Remaining Wave 2 Closure Requirements & Proposed Governance Transition
 
-Zero Wave 2 feature implementation tasks remain open. To close `WAVE-2` formally:
+Zero Wave 2 feature implementation tasks remain open. **Per governance policy, `WAVE-2` remains `IN_PROGRESS` until explicit Project Owner closure sign-off.**
 
-1. **Project Owner Review & Sign-Off:** Explicitly confirm closure of **`WAVE-2`** (transitioning `WAVE-2` from `IN_PROGRESS` -> `COMPLETED` / `OWNER_APPROVED` across [TASKS.md](file:///d:/learning/RUVILO/TASKS.md), [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md), and [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning/feature-implementation-plan.md)), while explicitly carrying forward the deferred hardware QA items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`, timed foreground relock sweep, `STEP-7.7`, and `NFR-SCALABILITY-001` full-scale device benchmarks) to their designated Phase 6 / Wave 4 gates.
-2. **Optional Pre-Wave 3 Governance Decision:** Review and resolve the missing Wave 3 decisions documented in [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) before authorizing **Wave 3 (`W3-F6`, then `W3-F7`)**.
+### Proposed Governance Transition (`For Project Owner Approval`)
+
+- **Proposed Status Transition:** `WAVE-2: IN_PROGRESS -> COMPLETED / OWNER_APPROVED`
+- **Condition of Closure:** Explicit preservation (non-completion) of all deferred QA & benchmark trackers below:
+  1. `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 real Android `BiometricPrompt` check)
+  2. Timed background-to-foreground auto-relock sweep (`30s`, `60s`, `300s`) queued for Phase 6 QA
+  3. `STEP-7.7`: Physical 2-device Device A -> Google Drive `appDataFolder` -> Device B restore (`DEFERRED`, awaiting Device B hardware)
+  4. `NFR-SCALABILITY-001` / `NFR-PERF-001` / `NFR-PERF-002` full-scale physical-device benchmarks (`200`-employee `FlatList` UI scrolling, `100`-staff payroll `<= 1.5 s`, and `100,000`-transaction dataset volume profiling)
+  5. `W2-F5` validation error banner screenshot note (`SCR-12` error validation verified in Jest) & Windows build-host `ANDROID_HOME=R:\` junction requirement
+- **Exact Files Targeted Upon Closure Sign-Off:**
+  - [TASKS.md](file:///d:/learning/RUVILO/TASKS.md): Transition `WAVE-2` row Status -> `COMPLETED`, Approval Status -> `OWNER_APPROVED (<approval-date>)`, Blockers -> `None (Deferred QA items tracked separately)`.
+  - [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md): Record formal Wave 2 closure milestone preserving deferred items.
+  - [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning/feature-implementation-plan.md): Update Wave 2 Status header to `COMPLETED / OWNER_APPROVED`.
+- **Pre-Wave 3 Decisions:** Finalize `W3-Q5` (`NEEDS_OWNER_CONFIRMATION`) alongside [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) before authorizing **Wave 3 (`W3-F6` then `W3-F7`)**.
