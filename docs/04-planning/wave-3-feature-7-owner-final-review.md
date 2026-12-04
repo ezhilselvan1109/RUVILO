@@ -5,7 +5,7 @@
 - **Repository & Branch:** `https://github.com/ezhilselvan1109/RUVILO` (`dev`)
 - **Verified Implementation Commit:** `d764ed9d5532a019ef209c013f9f6c50a603edd1` (`feat(payroll): implement W3-F7 payroll, schema v3, and FLAG_SECURE (F7-T01..T15)`)
 - **Prior Start-Authorization Commit:** `3392054fed3a4e23897d707c19c62d24ace2e5cc` (`docs(governance): add W3-F7 implementation start authorization review`)
-- **Recommendation:** **`READY_FOR_OWNER_APPROVAL`** *(Zero Blocker, Critical, High, or blocking Medium implementation defects found; `W3-F7` remains **`REVIEW / APPROVAL_PENDING`** and `F7-T16` remains **`APPROVAL_PENDING`** pending explicit Project Owner sign-off)*
+- **Recommendation:** **`READY_FOR_OWNER_APPROVAL`** *(Final Review verdict unchanged; **Owner Sign-Off Executed `2026-12-04`:** **`W3-F7 = OWNER_APPROVED`**, **`F7-T16 = COMPLETED`**, **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`** per [wave-3-feature-7-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-approval-record.md))*
 
 ---
 
@@ -34,7 +34,7 @@ All prior Project Owner decisions and governance boundaries remain strictly inta
 | **`W3-Q1`–`W3-Q10`** | **`OWNER_APPROVED — Option A`** | Preserved without alteration across attendance, advance, payroll, closed-month, slip, and backup specs. |
 | **`W3-F7-Q1`–`W3-F7-Q4`** | **`OWNER_APPROVED — Option A`** | Preserved verbatim (`F7-Q1` segment split, `F7-Q2` partial-month proration, `F7-Q3` closed-month accrual vs payment/reversal guard, `F7-Q4` native Android `FLAG_SECURE`). |
 | **`W3-F6` (`Salary Advance`)** | **`OWNER_APPROVED`** (`2026-12-04`) | Preserved intact; consumed transactionally by `W3-F7`. |
-| **`W3-F7` (`Payroll & Installments`)** | **`REVIEW / APPROVAL_PENDING`** | `F7-T01`–`F7-T15 COMPLETED`; **`F7-T16 = APPROVAL_PENDING`** (NOT marked `OWNER_APPROVED` here). |
+| **`W3-F7`** (`Payroll & Installments`) | **`OWNER_APPROVED`** *(at review time: `REVIEW / APPROVAL_PENDING`)* | `F7-T01`–`F7-T16 COMPLETED` (`2026-12-04`); accepted non-blocking `F7-REV-002`–`006` preserved per [wave-3-feature-7-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-approval-record.md). |
 | **`WAVE-3`** | **`IN_PROGRESS`** | Remains `IN_PROGRESS` until explicit Owner sign-off on `F7-T16`. |
 | **`WAVE-4`** | **`NOT_STARTED / NOT_AUTHORIZED`** | Out of scope and untouched. |
 | **SQLite Schema** | **`v3` ACTIVE / IMPLEMENTED** | Forward-only `0003_standard_work_minutes.ts` verified in unit, integration, and device SQLCipher QA. |
@@ -175,4 +175,4 @@ Executed independently during this Final Review (`2026-12-04`) against committed
   - Independent verification ran cleanly on committed `dev` HEAD `d764ed9d5532a019ef209c013f9f6c50a603edd1` (`typecheck` `exit 0`, `eslint` `exit 0`, **`27/27` suites / `112/112` tests PASS** in `13.765 s`, `100`-employee payroll draft calculated in **`372 ms`**, well under the `1500 ms` `NFR-PERF-002` ceiling).
   - Release APK build (`45,527,537` B) and physical **OPPO A16 (`CPH2269`)** live QA (`v2 -> v3` migration, `FLAG_SECURE` kernel/screencap verification, mid-period segment split, installment settlement, `FIN-REC-001` dashboard parity, and cold restart) are verified across `19` visual captures.
   - Zero Blocker, Critical, High, or blocking Medium findings exist; all remaining findings (`F7-REV-002`–`F7-REV-006`) are Low/Informational and non-blocking, and the completion report metadata discrepancy (`F7-REV-001`) is already corrected.
-- **Pending Owner Action (`F7-T16`):** **`W3-F7`** remains **`REVIEW / APPROVAL_PENDING`**, **`F7-T16`** remains **`APPROVAL_PENDING`**, and **`WAVE-4`** remains **`NOT_STARTED / NOT_AUTHORIZED`** until explicit Project Owner sign-off is granted.
+- **Owner Sign-Off Resolution (`F7-T16` — `2026-12-04`):** On `2026-12-04` (post-review baseline `e6662111566e5990f1778370b6944534480b7383`), the Project Owner explicitly approved `W3-F7` (**`W3-F7 = OWNER_APPROVED`**, **`F7-T16 = COMPLETED`**), accepting `F7-REV-002`–`F7-REV-006` as non-blocking observations for future authorized work while keeping **`WAVE-3 = IN_PROGRESS`**, **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**, and all `6` deferred Wave 2 QA items open ([wave-3-feature-7-approval-record.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-7-approval-record.md)).
