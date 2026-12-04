@@ -159,9 +159,9 @@ Wave 4 (Insights & Disaster Recovery):
 
 ---
 
-## 3. Wave 2 Execution Readiness & Progress Specification (`IN_PROGRESS` — Sequential Gate)
+## 3. Wave 2 Execution Summary (`COMPLETED / OWNER_APPROVED` — `2026-12-04`)
 
-- **Wave 2 Status:** `IN_PROGRESS` (`CLOSURE_REVIEW_READY` — Owner Authorized `2026-12-03`; all 6 modules `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9` & `W2-F10` `OWNER_APPROVED`; Proposed transition `IN_PROGRESS -> COMPLETED / OWNER_APPROVED` awaiting explicit Owner closure sign-off with deferred QA items preserved in [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md); **Wave 3 & Wave 4 remain `NOT_STARTED` / `NOT_AUTHORIZED`**)
+- **Wave 2 Status:** **`COMPLETED / OWNER_APPROVED`** (`2026-12-04` — Owner Authorized Start `2026-12-03`; all `6` feature modules across `7` tracker rows `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, & `W2-F10` `OWNER_APPROVED`, formally closed on `2026-12-04` per [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md); explicit preservation of `6` deferred QA items; **`WAVE-3` & `WAVE-4` remain `NOT_STARTED` / `NOT_AUTHORIZED`**)
 - **Prerequisite Baseline:** `WAVE-1` (`OWNER_APPROVED 2026-12-03`, commit `8f370059977a03c34550c490f68059bfc814eba7`)
 - **Cross-Cutting Mandatory Constraints Across All 6 Wave 2 Features:**
   - **Android-Only (`API 26+`):** No iOS targets, iOS UI, or iOS validation.
@@ -181,19 +181,22 @@ Wave 4 (Insights & Disaster Recovery):
 
 ---
 
-## 4. Wave 2 Closure Recommendation & Wave 3 Planning Finalization (`NOT_STARTED` / `NOT_AUTHORIZED`)
+## 4. Wave 2 Formal Closure (`OWNER_APPROVED`) & Wave 3 Planning State (`NOT_STARTED` / `NOT_AUTHORIZED`)
 
-- **Wave 2 Closure Governance Recommendation (`2026-12-04`):** All `6` Wave 2 modules (`W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`) are `OWNER_APPROVED` (`tsc=0`, `eslint=0`, `22/22` Jest suites / `93/93` tests, `app-release.apk` `45,363,609` B, `85` OPPO A16 Wave 2 screenshots). Proposed transition **`WAVE-2: IN_PROGRESS -> COMPLETED / OWNER_APPROVED`** awaits separate explicit Owner sign-off while preserving all deferred verification items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`, timed `30s`/`60s`/`300s` background auto-relock sweep, `STEP-7.7` `DEFERRED`, `NFR-SCALABILITY-001` `200`-staff UI scrolling / `100k`-txn benchmarks, and Windows `ANDROID_HOME=R:\` build constraint). See [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md).
-- **Wave 3 Status Lock:** **`W3-F6` (`Salary Advance`)**, **`W3-F7` (`Payroll & Installments`)**, **`WAVE-3`**, and **`WAVE-4`** remain **`NOT_STARTED` / `NOT_AUTHORIZED`**.
-- **Finalized Wave 3 Owner Decision Selections (`W3-Q1`–`W3-Q4`, `W3-Q6`–`W3-Q10`) & Open `W3-Q5` (`2026-12-04`):**
-  - `W3-Q1` (Option A): Block advance/manual-repayment creation in `CLOSED` months (`SCR-21` reopen required); preserve audited reversals.
-  - `W3-Q2` (Option A): Zero-migration (`v2`); allow advance cancellation (`CREATED -> CANCELLED`) only when zero repayments exist, reversing `payment_records` atomically (`PAYROLL_DEDUCTION` repayments only reversible via `W3-F7`).
-  - `W3-Q3` (Option A): Block new advances for `INACTIVE` staff; allow manual repayment settlement (`FR-EMPLOYEE-003`); allow non-blocking negative cash warning (`W2-F10` Q5 parity).
-  - `W3-Q4` (Option A): `SCR-13` supports employee-scoped view (`SCR-10`) and business-wide ledger hub (`SCR-07` / `SCR-09`).
-  - **`W3-Q5` (`NEEDS_OWNER_CONFIRMATION`):** `HOURLY` salary base & `MULTIPLIER` OT hourly denominator (`MONTHLY`/`DAILY`/`FIXED`) remain open pending explicit Owner confirmation ([wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) §2.2).
-  - `W3-Q6` (Option A): Outside active employment dates prorate as non-employed days; active-employment `UNMARKED` days visibly highlighted and must be resolved (never silently counted Present/Absent) before finalizing `MONTHLY` payroll.
-  - `W3-Q7` (Option A): Cap advance deductions at `min(outstanding, max(0, available_net))`, FIFO default + controlled override, block finalization if `net_payable_paise < 0`.
-  - `W3-Q8` (Option A): Delete discarded unfinalized `DRAFT`/`CALCULATED` payrolls (`v2` reuse), block overlapping periods, preserve finalized history & reversals.
-  - `W3-Q9` (Option A): Enforce `OD-007` closed-period guard on `salary_payments.payment_date`; require reason & atomic multi-table installment reversal.
-  - `W3-Q10` (Option A): In-app snapshot-backed `SalarySlipScreen` (`SCR-16`) + `Share.share` text summary; zero new native PDF packages (`expo-print`/`expo-sharing`) in Wave 3.
-- **Planned Execution Sequence (Gated on Owner Authorization):** `1. Owner Wave 2 Closure Sign-Off` -> `2. Authorize & Build W3-F6 (Salary Advances)` -> `3. W3-F6 Verification & Owner Approval` + `W3-Q5 Owner Confirmation` -> `4. Authorize & Build W3-F7 (Payroll & Installments)`.
+- **Wave 2 Formal Closure (`COMPLETED / OWNER_APPROVED`, `2026-12-04`):** All `6` Wave 2 modules (`W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`) are implemented, verified (`tsc=0`, `eslint=0`, `22/22` Jest suites / `93/93` tests, `app-release.apk` `45,363,609` B, `85` OPPO A16 Wave 2 screenshots), and formally closed on `2026-12-04`, explicitly preserving all `6` deferred QA items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`, timed `30s`/`60s`/`300s` background auto-relock QA, `STEP-7.7` `DEFERRED`, full-scale benchmarks [`200`-employee scrolling, `100`-employee payroll `<= 1.5s`, `100,000` transactions], `W2-F5` validation banner screenshot note, and Windows `ANDROID_HOME=R:\` junction requirement). See [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md).
+- **Wave 3 & Wave 4 Authorization Lock:** **`W3-F6` (`APPROVAL_PENDING`, `NOT_STARTED` / `NOT_AUTHORIZED`)**, **`W3-F7` (`NOT_STARTED` / `NOT_AUTHORIZED`)**, **`WAVE-3` (`NOT_AUTHORIZED`)**, and **`WAVE-4` (`NOT_STARTED` / `NOT_AUTHORIZED`)**.
+- **Owner-Approved Wave 3 Decisions (`W3-Q1`–`W3-Q10`, Approved `2026-12-04`):**
+  - `W3-Q1` (`OWNER_APPROVED — Option A`): Block advance/manual-repayment creation in `CLOSED` months (`SCR-21` reopen required); preserve audited reversals.
+  - `W3-Q2` (`OWNER_APPROVED — Option A`): Keep `schema v2` (no migration); allow advance cancellation (`CREATED -> CANCELLED`) only when zero repayments exist, reversing `payment_records` atomically (`PAYROLL_DEDUCTION` repayments only reversible via `W3-F7`).
+  - `W3-Q3` (`OWNER_APPROVED — Option A`): Block new advances for `INACTIVE` staff; allow manual repayment settlement (`FR-EMPLOYEE-003`); allow non-blocking negative cash warning (`W2-F10` Q5 parity).
+  - `W3-Q4` (`OWNER_APPROVED — Option A`): `SCR-13` supports employee-scoped view (`SCR-10`) and business-wide ledger hub (`SCR-07` / `SCR-09`).
+  - **`W3-Q5` (`OWNER_APPROVED — Option A`, `2026-12-04`):** All three decisions approved as Option A:
+    - *Decision 1:* Paid `LEAVE` & Paid `HOLIDAY` (`is_paid = 1`) earn standard daily working minutes; `HALF_DAY` follows `half_day_ratio_bps`; Unpaid Leave = `0` (consistent with `OD-012`).
+    - *Decision 2:* `MONTHLY`/`FIXED` `MULTIPLIER` OT `Hourly Rate = base_amount_paise / (D_m × standard_hours_per_day)` (`DAILY` = `base_amount_paise / standard_hours_per_day`) using integer/`BigInt`/overflow-safe `round_half_up`; no fixed working-days divisor; existing `SCR-12` `MULTIPLIER` configs preserved.
+    - *Decision 3:* Introduce `standard_work_minutes_per_day` (default `480` min = `8h`) via **planned forward-only `schema v3` migration** *(planned only — not implemented)* across `salary_structures`, `salary_structure_history`, `salary_templates`, `payroll_items.standard_work_minutes_snapshot`, recreated `trg_payroll_items_immutable_snapshot`, `SCR-12`, Template Form, and `SCR-15`.
+  - `W3-Q6` (`OWNER_APPROVED — Option A`): Outside active employment dates prorate as non-employed days; active-employment `UNMARKED` days visibly highlighted and must be resolved (never silently counted Present/Absent) before finalizing `MONTHLY` payroll.
+  - `W3-Q7` (`OWNER_APPROVED — Option A`): Cap advance deductions at `min(outstanding, max(0, available_net))`, FIFO default + controlled override, block finalization if `net_payable_paise < 0`.
+  - `W3-Q8` (`OWNER_APPROVED — Option A`): Delete discarded unfinalized `DRAFT`/`CALCULATED` payrolls (`v2` reuse), block overlapping periods, preserve finalized history & reversals.
+  - `W3-Q9` (`OWNER_APPROVED — Option A`): Enforce `OD-007` closed-period guard on `salary_payments.payment_date`; require reason & atomic multi-table installment reversal.
+  - `W3-Q10` (`OWNER_APPROVED — Option A`): In-app snapshot-backed `SalarySlipScreen` (`SCR-16`) + `Share.share` text summary; zero new native PDF packages (`expo-print`/`expo-sharing`) in Wave 3.
+- **Wave 3 Readiness & Planned Execution Sequence:** `W3-F6` (`APPROVAL_PENDING`, proposal in [wave-3-feature-6-planning-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-planning-report.md), zero migrations `schema v2`) -> *(awaiting separate Owner implementation authorization)* -> `W3-F6` Verification & Owner Approval -> `W3-F7` Authorization & Execution (blocked sequentially by `W3-F6`, planned `schema v3` migration for `W3-Q5`).

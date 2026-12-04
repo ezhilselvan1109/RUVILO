@@ -3,8 +3,8 @@
 - **Document Type:** Wave 3 Planning & Requirements Breakdown (Assessment Only — Zero Implementation Started)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`5077677d3b4a6c27f2557eab864cd7cfb11d1347`)
-- **Governance Status:** **`WAVE-3 = NOT_STARTED / NOT_AUTHORIZED`** · **`WAVE-2 = IN_PROGRESS`** *(Closure Review Ready)* · **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**
+- **Branch:** `dev` (`c1751f653d13f2dcb2f441e612a4ce9856ef8ddd`)
+- **Governance Status:** **`WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)`** *(all 6 deferred QA items preserved open)* · **`W3-F6 = APPROVAL_PENDING (NOT_STARTED / NOT_AUTHORIZED)`** · **`W3-F7 = NOT_STARTED / NOT_AUTHORIZED`** · **`WAVE-3 = NOT_STARTED / NOT_AUTHORIZED`** · **`WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`**
 - **Authoritative Sources:** [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning/feature-implementation-plan.md), [product-modules.md](file:///d:/learning/RUVILO/docs/00-project-overview/product-modules.md), [functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements/functional-requirements.md), [acceptance-criteria.md](file:///d:/learning/RUVILO/docs/01-requirements/acceptance-criteria.md), [open-decisions.md](file:///d:/learning/RUVILO/docs/01-requirements/open-decisions.md), [payroll-and-advance-design.md](file:///d:/learning/RUVILO/docs/02-architecture/payroll-and-advance-design.md), [financial-data-design.md](file:///d:/learning/RUVILO/docs/02-architecture/financial-data-design.md), [database-design.md](file:///d:/learning/RUVILO/docs/02-architecture/database-design.md), [screen-inventory.md](file:///d:/learning/RUVILO/docs/03-ui-ux/screen-inventory.md), [navigation-architecture.md](file:///d:/learning/RUVILO/docs/03-ui-ux/navigation-architecture.md), [wireframes.md](file:///d:/learning/RUVILO/docs/03-ui-ux/wireframes.md), [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts)
 
 ---
@@ -143,17 +143,17 @@ Manually generate period payroll previews (`OD-006`) using attendance (`OD-012`)
 
 ---
 
-## 4. Owner Decisions Summary (`W3-Q1`–`W3-Q4`, `W3-Q6`–`W3-Q10` Selected; `W3-Q5` Open)
+## 4. Owner Decisions Summary (`W3-Q1`–`W3-Q10` All `OWNER_APPROVED — OPTION A` on `2026-12-04`)
 
-Per Project Owner governance review (`2026-12-04`; detailed analysis and consistency check in [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) §§2–4):
+Per Project Owner governance approvals (`2026-12-04`; detailed analysis and consistency record in [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) §§2–4 and [wave-3-feature-6-planning-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-planning-report.md)):
 
-1. **`W3-Q1` (`W3-F6`) — Selected Option A:** `OD-007` closed-month guard blocks creating advances and manual repayments in `CLOSED` months (`SCR-21` reopen required).
-2. **`W3-Q2` (`W3-F6`) — Selected Option A (`v2` Zero Migration):** Cancel allowed only when `repaid_amount_paise = 0`, reversing `payment_records` atomically (`repayment_source = 'PAYROLL_DEDUCTION'` reversed solely via `W3-F7`).
-3. **`W3-Q3` (`W3-F6`) — Selected Option A:** New advances blocked for `INACTIVE` staff; manual repayment settlement permitted; negative cash allowed with non-blocking warning.
-4. **`W3-Q4` (`W3-F6`) — Selected Option A:** `SCR-13` supports employee-scoped navigation (`SCR-10`) and business-wide ledger hub (`SCR-07`/`SCR-09`).
-5. **`W3-Q5` (`W3-F7`) — `NEEDS_OWNER_CONFIRMATION`:** `HOURLY` Paid `LEAVE`/`HOLIDAY` treatment (Decision 1), `MONTHLY`/`FIXED` `MULTIPLIER` OT hourly divisor (Decision 2), and `standard_work_minutes_per_day` (`480` min `v3` Option A vs. `SCR-15` manual draft hours Option B — Decision 3) awaiting explicit Owner confirmation ([wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) §3).
-6. **`W3-Q6` (`W3-F7`) — Selected Option A:** Non-employed calendar days (`< joining_date` / `> exit_date`) prorate cleanly; active-employment `UNMARKED` days visibly highlighted, never silently treated as Present/Absent, and **block `MONTHLY` payroll finalization until resolved**.
-7. **`W3-Q7` (`W3-F7`) — Selected Option A:** Automatic advance deductions capped at `min(outstanding, max(0, available_net))`, FIFO default + per-advance override; finalization blocked if `net_payable_paise < 0`.
-8. **`W3-Q8` (`W3-F7`) — Selected Option A (`v2` Zero Migration):** Discard deletes unfinalized `DRAFT`/`CALCULATED` periods cleanly; strict non-overlapping active period check; finalized reversals preserve history.
-9. **`W3-Q9` (`W3-F7`) — Selected Option A:** `PaySalary` enforces `OD-007` `closed_periods` on `payment_date`; installment reversal requires reason and atomically updates `salary_payments`, `expense_transactions`, `payment_records`, and `payroll_items`.
-10. **`W3-Q10` (`W3-F7`) — Selected Option A:** Snapshot-backed offline `SCR-16` Salary Slip + React Native `Share.share` text summary; zero `expo-print`/`expo-sharing` added in Wave 3.
+1. **`W3-Q1` (`W3-F6`) — Approved Option A:** `OD-007` closed-month guard blocks creating advances and manual repayments in `CLOSED` months (`SCR-21` reopen required).
+2. **`W3-Q2` (`W3-F6`) — Approved Option A (`v2` Zero Migration):** Cancel allowed only when `repaid_amount_paise = 0`, reversing `payment_records` atomically (`repayment_source = 'PAYROLL_DEDUCTION'` reversed solely via `W3-F7`).
+3. **`W3-Q3` (`W3-F6`) — Approved Option A:** New advances blocked for `INACTIVE` staff; manual repayment settlement permitted; negative cash allowed with non-blocking warning.
+4. **`W3-Q4` (`W3-F6`) — Approved Option A:** `SCR-13` supports employee-scoped navigation (`SCR-10`) and business-wide ledger hub (`SCR-07`/`SCR-09`).
+5. **`W3-Q5` (`W3-F7`) — `OWNER_APPROVED — OPTION A` (`2026-12-04`):** (Decision 1) `HOURLY` Paid `LEAVE`/`HOLIDAY` (`is_paid=1`) earn standard daily working minutes, `HALF_DAY` follows `half_day_ratio_bps`, unpaid leave earns `0` (`OD-012`); (Decision 2) `MONTHLY`/`FIXED` `Hourly Rate = base_amount_paise / (D_m × standard_hours_per_day)` (`DAILY = base_amount_paise / standard_hours_per_day`), integer/`BigInt`/overflow-safe `round_half_up`, preserving existing `MULTIPLIER` configs; (Decision 3) introduce `standard_work_minutes_per_day` (default `480`) via **planned forward-only `schema v3`** *(planned only — NOT yet implemented)* across `salary_structures`, `salary_structure_history`, `salary_templates`, `payroll_items.standard_work_minutes_snapshot`, recreated `trg_payroll_items_immutable_snapshot`, `SCR-12`, Template Form, and `SCR-15`.
+6. **`W3-Q6` (`W3-F7`) — Approved Option A:** Non-employed calendar days (`< joining_date` / `> exit_date`) prorate cleanly; active-employment `UNMARKED` days visibly highlighted, never silently treated as Present/Absent, and **block `MONTHLY` payroll finalization until resolved**.
+7. **`W3-Q7` (`W3-F7`) — Approved Option A:** Automatic advance deductions capped at `min(outstanding, max(0, available_net))`, FIFO default + per-advance override; finalization blocked if `net_payable_paise < 0`.
+8. **`W3-Q8` (`W3-F7`) — Approved Option A (`v2` Zero Migration):** Discard deletes unfinalized `DRAFT`/`CALCULATED` periods cleanly; strict non-overlapping active period check; finalized reversals preserve history.
+9. **`W3-Q9` (`W3-F7`) — Approved Option A:** `PaySalary` enforces `OD-007` `closed_periods` on `payment_date`; installment reversal requires reason and atomically updates `salary_payments`, `expense_transactions`, `payment_records`, and `payroll_items`.
+10. **`W3-Q10` (`W3-F7`) — Approved Option A:** Snapshot-backed offline `SCR-16` Salary Slip + React Native `Share.share` text summary; zero `expo-print`/`expo-sharing` added in Wave 3.
