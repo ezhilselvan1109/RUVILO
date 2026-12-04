@@ -1,7 +1,6 @@
 # RUVILO Feature Implementation Plan (`13` MVP Modules — Step 13)
 
-**Document Version:** `1.0.0` (`2026-12-03`)  
-**Phase / Step:** Phase 3 — Step 13 (`COMPLETED` pending Phase 3 Owner Gate)  
+**Document Version:** `1.0.0` (`2026-12-03`; Phase 4 Governance Sync `2026-12-04`) | **Phase / Step:** Phase 3 — Step 13 (`COMPLETED / Owner Approved 2026-12-03`)
 **Target Platform:** Android (`API 26+`), TypeScript Strict, SQLite + SQLCipher (`25` Tables)  
 **Dependencies Already Seeded in `src/`:** Core value objects (`MoneyPaise`, `BusinessDate`, `Logger`, `SessionStore`), SQLCipher DB foundation (`ExpoSQLiteClient`, `KeyManager`, `MigrationRunner`, `TransactionManager`, `0001_initial_mvp_schema.ts`), `OwnerRepository`, `BusinessRepository`, `BackupHistoryRepository`, `QuickCryptoProvider` + `RVBAK2` streaming (`FileChunkedStreamAdapters`), and `RestoreStateStore`.
 
@@ -86,7 +85,7 @@ Wave 4 (Insights & Disaster Recovery):
 - **Use Cases:** `IssueSalaryAdvanceUseCase` (allows multiple concurrent advances per `OD-004`; posts single `OUTFLOW` in `payment_records`; never inserts an `expense_transactions` row or reduces Cash-Basis Net Profit!), `RecordManualAdvanceRepaymentUseCase` (validates `amount <= outstanding`, posts `INFLOW` in `payment_records`), `ReverseAdvanceUseCase`.
 - **Screens & Components:** `SCR-13`; `MetricCard`, `CurrencyInput`, `ListCard`, `TransactionRow`, `ConfirmationModal`.
 - **Tests:** Concurrent open advances balance sum invariant, over-repayment rejection, Cash-Basis Net Profit non-pollution verification (`payment_records` updated while `income_transactions`/`expense_transactions` untouched).
-- **Acceptance Criteria:** `AC-ADVANCE-001`..`004`.
+- **Acceptance Criteria:** `AC-ADVANCE-001`..`003`.
 
 ### Feature 7: Payroll & Installment Payments (`src/features/payroll/`)
 - **Requirements & Decisions:** `FR-PAYROLL-001`..`004`, `OD-002`, `OD-003`, `OD-005`, `OD-006`, `OD-011`, `OD-012`, `ARCH-FIX-001` §B–D.
@@ -184,8 +183,8 @@ Wave 4 (Insights & Disaster Recovery):
 ## 4. Wave 2 Formal Closure (`OWNER_APPROVED`) & Wave 3 Planning State (`NOT_STARTED` / `NOT_AUTHORIZED`)
 
 - **Wave 2 Formal Closure (`COMPLETED / OWNER_APPROVED`, `2026-12-04`):** All `6` Wave 2 modules (`W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`) are implemented, verified (`tsc=0`, `eslint=0`, `22/22` Jest suites / `93/93` tests, `app-release.apk` `45,363,609` B, `85` OPPO A16 Wave 2 screenshots), and formally closed on `2026-12-04`, explicitly preserving all `6` deferred QA items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED`, timed `30s`/`60s`/`300s` background auto-relock QA, `STEP-7.7` `DEFERRED`, full-scale benchmarks [`200`-employee scrolling, `100`-employee payroll `<= 1.5s`, `100,000` transactions], `W2-F5` validation banner screenshot note, and Windows `ANDROID_HOME=R:\` junction requirement). See [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md).
-- **Wave 3 & Wave 4 Authorization Lock:** **`W3-F6` (`APPROVAL_PENDING`, `NOT_STARTED` / `NOT_AUTHORIZED`)**, **`W3-F7` (`NOT_STARTED` / `NOT_AUTHORIZED`)**, **`WAVE-3` (`NOT_AUTHORIZED`)**, and **`WAVE-4` (`NOT_STARTED` / `NOT_AUTHORIZED`)**.
-- **Owner-Approved Wave 3 Decisions (`W3-Q1`–`W3-Q10`, Approved `2026-12-04`):**
+- **Wave 3 & Wave 4 Authorization Lock:** **`W3-F6` (`APPROVAL_PENDING / NOT_STARTED / NOT_AUTHORIZED`)**, **`W3-F7` (`NOT_STARTED / NOT_AUTHORIZED`)**, **`WAVE-3` (`NOT_STARTED / NOT_AUTHORIZED`)**, and **`WAVE-4` (`NOT_STARTED / NOT_AUTHORIZED`)**.
+- **Owner-Approved Wave 3 Decisions (`W3-Q1`–`W3-Q10` — `OWNER_APPROVED — Option A`, Approved `2026-12-04`):**
   - `W3-Q1` (`OWNER_APPROVED — Option A`): Block advance/manual-repayment creation in `CLOSED` months (`SCR-21` reopen required); preserve audited reversals.
   - `W3-Q2` (`OWNER_APPROVED — Option A`): Keep `schema v2` (no migration); allow advance cancellation (`CREATED -> CANCELLED`) only when zero repayments exist, reversing `payment_records` atomically (`PAYROLL_DEDUCTION` repayments only reversible via `W3-F7`).
   - `W3-Q3` (`OWNER_APPROVED — Option A`): Block new advances for `INACTIVE` staff; allow manual repayment settlement (`FR-EMPLOYEE-003`); allow non-blocking negative cash warning (`W2-F10` Q5 parity).

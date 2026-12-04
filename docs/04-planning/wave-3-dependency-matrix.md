@@ -3,8 +3,8 @@
 - **Document Type:** Cross-Module & Infrastructure Dependency Matrix (Planning Only)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`c1751f653d13f2dcb2f441e612a4ce9856ef8ddd`)
-- **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-F6 = APPROVAL_PENDING (NOT_STARTED / NOT_AUTHORIZED)` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-3 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`
+- **Branch:** `dev` (`472b423e241bd182529c66d22aee7d8e7f1e365f`)
+- **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-Q1`–`W3-Q10 = OWNER_APPROVED — Option A (2026-12-04)` · `W3-F6 = APPROVAL_PENDING / NOT_STARTED / NOT_AUTHORIZED` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-3 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v3 = Planned for W3-F7 only; not implemented`
 
 ---
 
@@ -25,7 +25,7 @@ Wave 2 (All 7 Governance Items OWNER_APPROVED; WAVE-2 = COMPLETED / OWNER_APPROV
   └── W2-F10 Cash Mgmt (payment_records, FIN-REC-001 Payable Salaries) ──┤
                                                                          ▼
 Wave 3 (NOT_STARTED / NOT_AUTHORIZED)
-  ├── W3-F6 Salary Advances (depends on: W1, W2-F3, W2-F10, + optional W2-F9 OD-007)
+  ├── W3-F6 Salary Advances (depends on: W1, W2-F3, W2-F9 OD-007 closed_periods, W2-F10)
   │     │
   │     ▼ (Sequential FR-ADVANCE-003 dependency)
   └── W3-F7 Payroll & Installments (depends on: W1, W2-F3, W2-F4, W2-F5, W2-F9, W2-F10, W3-F6)
@@ -77,5 +77,5 @@ Verified directly in `src/` that Wave 2 modules already query Wave 3 SQLite tabl
 ## 4. Schema Migration, Package & Non-Blocking Deferred Dependencies
 
 1. **Database Schema (`PRAGMA user_version = 2`):** All `6` primary Wave 3 tables (`salary_advances`, `advance_repayments`, `payroll_periods`, `payroll_items`, `payroll_adjustments`, `salary_payments`) plus `trg_payroll_items_immutable_snapshot`, `uq_adv_rep_payroll_applied`, and `uq_exp_salary_payment_active` already exist in [0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts). Under finalized Option A for **`W3-Q2`** and **`W3-Q8`**, **no schema migration is required** for `W3-F6` (`schema v2`). Under **`W3-Q5` (`OWNER_APPROVED — OPTION A`, `2026-12-04`)**, a **planned forward-only `schema v3` migration** (`standard_work_minutes_per_day`, default `480`, across `salary_structures`, `salary_structure_history`, `salary_templates`, `payroll_items.standard_work_minutes_snapshot`, + recreated `trg_payroll_items_immutable_snapshot`) is specified for `W3-F7` *(planned only — NOT yet implemented)*.
-2. **NPM Dependencies ([package.json](file:///d:/learning/RUVILO/package.json)):** Core Wave 3 functionality requires **zero new native dependencies** under selected **`W3-Q10` Option A** (offline React Native `Share.share` text summary; `expo-print` / `expo-sharing` deferred to Wave 4 evaluation).
+2. **NPM Dependencies ([package.json](file:///d:/learning/RUVILO/package.json)):** Core Wave 3 functionality requires **zero new native dependencies** under **`OWNER_APPROVED W3-Q10` Option A** (offline React Native `Share.share` text summary; `expo-print` / `expo-sharing` deferred to Wave 4 evaluation).
 3. **Non-Blocking Deferred Trackers (Do NOT block Wave 3):** `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 QA), timed foreground relock sweep (Phase 6 QA), and `STEP-7.7` 2-device restore (`DEFERRED` until Device B is available for Wave 4 Backup & Restore QA).

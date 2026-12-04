@@ -4,9 +4,9 @@
 - **Feature:** `W3-F6` — Wave 3, Feature 6: **Salary Advance** (`src/features/advances/`)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`c1751f653d13f2dcb2f441e612a4ce9856ef8ddd`)
-- **Governance Status:** **`W3-F6 = APPROVAL_PENDING (NOT_STARTED / NOT_AUTHORIZED)`**
-- **Wave Context:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all `6` deferred QA items explicitly preserved open)* · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` *(blocked on `W3-F6`)* · `WAVE-3 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`
+- **Branch:** `dev` (`472b423e241bd182529c66d22aee7d8e7f1e365f`)
+- **Governance Status:** **`W3-F6 = APPROVAL_PENDING / NOT_STARTED / NOT_AUTHORIZED`**
+- **Wave Context:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all `6` deferred QA items explicitly preserved open)* · `W3-Q1`–`W3-Q10 = OWNER_APPROVED — Option A (2026-12-04)` · `Schema v3 = Planned for W3-F7 only; NOT implemented` · `W3-F7 = NOT_STARTED / NOT_AUTHORIZED` *(blocked on `W3-F6`)* · `WAVE-3 = NOT_STARTED / NOT_AUTHORIZED` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED`
 
 ---
 
@@ -39,7 +39,7 @@ Per [functional-requirements.md](file:///d:/learning/RUVILO/docs/01-requirements
 Per [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) §2.1 (all 4 Option A decisions validated):
 
 1. **`W3-Q1` — Closed Month Protection (`OD-007` Option A):** Creating new `salary_advances` or manual `advance_repayments` whose `issue_date` / `repayment_date` falls in a `CLOSED` month (`closed_periods`) is **blocked**, directing the owner to reopen the period in `ClosedPeriodsScreen` (`SCR-21`). Audited reversal/cancellation flows carry mandatory audit metadata.
-2. **`W3-Q2` — Advance Cancellation & Schema `v2` (`Option A`):** Standalone cancellation (`CREATED -> CANCELLED`) is allowed **only when zero repayments exist (`repaid_amount_paise === 0`)**; inside one transaction it transitions `salary_advances.status = 'CANCELLED'` and creates/marks the corresponding `payment_records` row (`REVERSED`) with a mandatory `reversalReason` (`>= 3` chars) so cash drawer balances remain accurate without schema `v3`. `repayment_source = 'PAYROLL_DEDUCTION'` rows are locked from manual reversal outside `W3-F7` payroll reversal. Manual `MANUAL` repayment reversals restore `repaid_amount_paise`, `outstanding_paise`, `salary_advances.status`, and reverse the linked `payment_records` row (`uq_payrec_source_posted`).
+2. **`W3-Q2` — Advance Cancellation & Reversal (`OWNER_APPROVED — Option A`):** Standalone cancellation (`CREATED -> CANCELLED`) is allowed **only when zero repayments exist (`repaid_amount_paise === 0`)**; inside one transaction it transitions `salary_advances.status = 'CANCELLED'` and creates/marks the corresponding `payment_records` row (`REVERSED`) with a mandatory `reversalReason` (`>= 3` chars) so cash drawer balances remain accurate on `schema v2` without adding a schema migration. `repayment_source = 'PAYROLL_DEDUCTION'` rows are locked from manual reversal outside `W3-F7` payroll reversal. Manual `MANUAL` repayment reversals restore `repaid_amount_paise`, `outstanding_paise`, `salary_advances.status`, and reverse the linked `payment_records` row (`uq_payrec_source_posted`).
 3. **`W3-Q3` — Inactive Staff & Negative Cash (`Option A`):**
    - Issuing a **new** advance to an `INACTIVE` employee is **blocked** (`FR-ADVANCE-001` / employee deactivation rule).
    - Recording **manual repayment** or viewing/reversing existing open advances for an `INACTIVE` employee remains **permitted** until settled (`FR-EMPLOYEE-003`).
@@ -60,7 +60,7 @@ Verified directly against existing `src/` modules:
 | [ClosedPeriodRepository.ts](file:///d:/learning/RUVILO/src/features/expenses/repositories/ClosedPeriodRepository.ts) | Queries `closed_periods` (`status = 'CLOSED'`) by `(business_id, period_month)`. | Reused directly (or inside transaction) by `AdvanceUseCases` / `AdvanceRepository` for `OD-007` check. |
 | [BusinessRepository.ts](file:///d:/learning/RUVILO/src/database/repositories/BusinessRepository.ts#L119-L129) | `HISTORICAL_CHILD_TABLES` checks `employees` & `payment_records` before allowing delete (`OD-001`). | `W3-F6` respects `businesses.status === 'ARCHIVED'` read-only enforcement. |
 | [SecurityAndSettingsUseCases.ts](file:///d:/learning/RUVILO/src/features/settings/use-cases/SecurityAndSettingsUseCases.ts#L326-L355) | `resetLocalWorkspaceData` deletes `advance_repayments` and `salary_advances` in FK-safe order. | Already compatible; no changes required. |
-| `W3-F7` Forward Boundary | Future Payroll Finalization (`FR-ADVANCE-003`) & Payroll Reversal. | `W3-F6` exports clean domain allocation helper (`allocateAdvancesFifo`) and transactional `applyPayrollDeductionTx` / `reversePayrollDeductionTx` primitives ready for `W3-F7` without circular module imports. |
+| `W3-F7` Forward Boundary | Future Payroll Finalization (`FR-ADVANCE-003`) & Payroll Reversal. | `W3-F6` exports clean domain allocation helper (`allocateAdvanceDeductionsFifo`) and transactional `applyPayrollDeductionTx` / `reversePayrollDeductionTx` primitives ready for `W3-F7` without circular module imports. |
 
 ---
 

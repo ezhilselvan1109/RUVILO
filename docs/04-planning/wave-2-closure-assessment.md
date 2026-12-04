@@ -4,13 +4,13 @@
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
-- **Verified Git Baseline:** `c1751f653d13f2dcb2f441e612a4ce9856ef8ddd` (`docs(governance): finalize Wave 2 closure record and W3-Q5 analysis`)
+- **Verified Git Baseline:** `472b423e241bd182529c66d22aee7d8e7f1e365f` (`docs(governance): approve Wave 2 closure, W3-Q5 Option A, and W3-F6 proposal`)
 - **Governance Snapshot:**
   - `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`: **`OWNER_APPROVED`**
   - **`WAVE-2`:** **`COMPLETED / OWNER_APPROVED` (`2026-12-04`)** *(with all `6` deferred QA items explicitly preserved open)*
-  - `W3-F6` (`Salary Advance`): **`APPROVAL_PENDING`** *(Review / Authorization Proposal Ready; **`NOT_STARTED` / `NOT_AUTHORIZED`**)*
-  - `W3-F7` (`Payroll & Installments`): **`NOT_STARTED` / `NOT_AUTHORIZED`** *(Sequential blocker: `W3-F6`)*
-  - `WAVE-3` & `WAVE-4`: **`NOT_STARTED` / `NOT_AUTHORIZED`**
+  - `W3-F6` (`Salary Advance`): **`APPROVAL_PENDING / NOT_STARTED / NOT_AUTHORIZED`** *(Implementation authorization proposal ready)*
+  - `W3-F7` (`Payroll & Installments`): **`NOT_STARTED / NOT_AUTHORIZED`** *(Sequential blocker: `W3-F6`)*
+  - `WAVE-3` & `WAVE-4`: **`NOT_STARTED / NOT_AUTHORIZED`**
   - `TASK-004`: **`REVIEW`** · `STEP-7.7`: **`DEFERRED`** · `PHASE-4`: **`IN_PROGRESS`**
 
 ---
@@ -20,14 +20,14 @@
 Verified directly against the workspace (`D:\learning\RUVILO`) and `origin/dev`:
 
 - **Active Branch (`git branch --show-current`):** `dev`
-- **Local `HEAD` (`git rev-parse HEAD`):** `5a067aeb1afef93031473837358652412c221a90`
-- **Remote `origin/dev` (`git fetch origin; git rev-parse origin/dev`):** `5a067aeb1afef93031473837358652412c221a90` (`0` commits ahead, `0` commits behind)
+- **Local `HEAD` (`git rev-parse HEAD`):** `472b423e241bd182529c66d22aee7d8e7f1e365f`
+- **Remote `origin/dev` (`git rev-parse origin/dev`):** `472b423e241bd182529c66d22aee7d8e7f1e365f` (`0` commits ahead, `0` commits behind)
 - **Recent Commit Chain (`git log -5 --oneline`):**
+  - `472b423` — `docs(governance): approve Wave 2 closure, W3-Q5 Option A, and W3-F6 proposal`
   - `c1751f6` — `docs(governance): finalize Wave 2 closure record and W3-Q5 analysis`
   - `5077677` — `docs(governance): prepare Wave 2 closure review and finalize Wave 3 decisions`
   - `5a067ae` — `docs(planning): add Wave 2 closure review and Wave 3 readiness assessment`
   - `f72520d` — `docs(wave-2): record W2-F10 owner approval`
-  - `19a5ba4` — `feat(wave-2): implement cash management (W2-F10)`
 - **Working Tree Confirmation:** Zero changes to `src/`, `tests/`, `android/`, migrations, ADRs, or device screenshots (`Wave 2` closure and `W3-Q5` approval recorded strictly across governance/planning markdown files).
 
 ---
@@ -52,7 +52,7 @@ All `6` planned Wave 2 feature modules (tracked across `7` governance IDs in [TA
 
 ## 3. Independently Re-Verified Baseline Checks (`2026-12-04`)
 
-Re-executed cleanly after applying Wave 2 closure governance updates (`22/22` suites, `93/93` tests; baseline SHA `c1751f653d13f2dcb2f441e612a4ce9856ef8ddd`):
+Re-executed cleanly during governance consistency validation (`22/22` suites, `93/93` tests; baseline SHA `472b423e241bd182529c66d22aee7d8e7f1e365f`):
 
 | Check | Command | Outcome | Observed Details |
 |---|---|---|---|
@@ -129,9 +129,9 @@ Zero Wave 2 feature implementation tasks remain open. **On `2026-12-04`, the Pro
 | Closure Gate Element | Recorded State (`2026-12-04`) | Evidence Reference |
 |---|---|---|
 | **Scope Covered (`7` Governance Items)** | `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10` — all **`OWNER_APPROVED`** | [TASKS.md](file:///d:/learning/RUVILO/TASKS.md) |
-| **Schema Version & Integrity** | SQLCipher active (`v2`: `0001_initial_mvp_schema.ts` + `0002_salary_templates.ts`), `27` tables, composite tenant FKs | `databaseFoundation.test.ts` |
+| **Schema Version & Integrity** | SQLCipher active (`v2`: `0001_initial_mvp_schema.ts` + `0002_salary_templates.ts`), `26` application tables (`25` v1 + `salary_templates` v2), composite tenant FKs | `databaseFoundation.test.ts` |
 | **Automated Test Gate** | `npm run typecheck` (`0`), `npm run lint` (`0`), `npm test` (`22/22` suites, `93/93` tests `PASS`) | Fresh post-edit verification |
 | **Android Release APK & Device QA** | `app-release.apk` (`45,363,609` B) + `85` Wave 2 screenshots (`98` total) on OPPO A16 `CPH2269` | `docs/03-ui-ux/device-verification/` |
 | **Preserved Deferred Items (`6` Items)** | Biometric hardware (`NOT_VERIFIED`), Timed relock (`30s`/`60s`/`300s`), `STEP-7.7` (`DEFERRED`), Full-scale benchmarks (`200` scroll / `100` payroll `<=1.5s` / `100k` txns), `W2-F5` banner capture note, `ANDROID_HOME=R:\` note | Section 5 & Section 6 above |
 | **`WAVE-2` Final Closure Status** | **`COMPLETED / OWNER_APPROVED` (`2026-12-04`)** | Synchronized in `TASKS.md`, `CHANGELOG.md`, `feature-implementation-plan.md` |
-| **Next Gated Step (`W3-F6`)** | **`APPROVAL_PENDING` (`NOT_STARTED` / `NOT_AUTHORIZED`)** — awaiting separate Owner authorization | [wave-3-feature-6-planning-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-planning-report.md) |
+| **Next Gated Step (`W3-F6`)** | **`APPROVAL_PENDING / NOT_STARTED / NOT_AUTHORIZED`** — awaiting separate Owner authorization | [wave-3-feature-6-planning-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-feature-6-planning-report.md) |
