@@ -3,7 +3,7 @@
 - **Document Type:** Wave 3 Readiness, Consistency Audit & Owner Decision Record (Governance Only — Zero Implementation Started)
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
-- **Branch:** `dev` (`5a067aeb1afef93031473837358652412c221a90`)
+- **Branch:** `dev` (`5077677d3b4a6c27f2557eab864cd7cfb11d1347`)
 - **Governance Status (Strictly Preserved):**
   - `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10`: **`OWNER_APPROVED`**
   - `WAVE-2`: **`IN_PROGRESS`** *(formal Wave 2 Closure Review ready per [wave-2-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-2-closure-assessment.md); awaits separate Owner Closure Sign-Off)*
@@ -47,46 +47,63 @@
 
 ---
 
-## 3. Detailed `W3-Q5` Technical Analysis (`NEEDS_OWNER_CONFIRMATION`)
+## 3. Detailed `W3-Q5` Technical Analysis & Required Sub-Decisions (`NEEDS_OWNER_CONFIRMATION`)
 
-### 3.1 Observed Code & Schema Facts
-1. **Attendance Schema ([0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L82-L96)):** Stores `status IN ('PRESENT', 'ABSENT', 'HALF_DAY', 'LEAVE', 'HOLIDAY')`, `is_paid (0 | 1)`, and `overtime_minutes (>= 0)`. There is **no `hours_worked` / `regular_minutes` column** on `attendance`.
-2. **Salary Structure & History Schema ([0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L117-L160), [salaryPolicy.ts](file:///d:/learning/RUVILO/src/features/salary/domain/salaryPolicy.ts)):** `salary_type` includes `HOURLY`, and `overtime_rate_type` includes `MULTIPLIER` (`overtime_rate_value` stored in `bps`, e.g., `15000` = `1.50x`, verified up to `10.00x`). Currently, `SCR-12` (`SalaryStructureScreen`) **permits saving `MULTIPLIER` overtime on `MONTHLY`, `DAILY`, `FIXED`, and `HOURLY` structures**. There is **no `standard_hours_per_day` or `working_days_per_month` column** in schema `v2`.
-3. **Existing `W2-F4` Overtime Policy ([attendancePolicy.ts](file:///d:/learning/RUVILO/src/features/attendance/domain/attendancePolicy.ts#L271-L299)):**
-   - `FIXED_HOURLY` works across all 4 salary types (`diffOtMinutes * overtimeRateValue / 60`).
-   - `MULTIPLIER` currently computes **only** when `salaryType === 'HOURLY'` (`diffOtMinutes * baseAmountPaise * overtimeRateValue / (60 * 10000)`), returning `0` for `MONTHLY`, `DAILY`, and `FIXED` because no hourly-rate denominator exists.
-   - Likewise, `computeControlledPayrollDeltaPaise` currently computes `baseDelta = 0` for `HOURLY` because attendance rows lack regular hours per day.
+### 3.1 Observed Code & Schema Facts (Inspected Directly)
+1. **Attendance Schema ([0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L82-L96)):** Stores daily status (`PRESENT`, `ABSENT`, `HALF_DAY`, `LEAVE`, `HOLIDAY`), `is_paid (0 | 1)`, and `overtime_minutes (>= 0)`. **No `hours_worked` / `regular_minutes` column exists on `attendance`.**
+2. **Salary Structure, History & Template Schemas ([0001_initial_mvp_schema.ts](file:///d:/learning/RUVILO/src/database/migrations/0001_initial_mvp_schema.ts#L117-L160), [0002_salary_templates.ts](file:///d:/learning/RUVILO/src/database/migrations/0002_salary_templates.ts#L5-L42)):** Define `salary_type` (`MONTHLY`, `DAILY`, `HOURLY`, `FIXED`), `half_day_ratio_bps` (`0..10000`, default `5000`), and `overtime_rate_type` (`NONE`, `FIXED_HOURLY`, `MULTIPLIER`, `MANUAL`) with `overtime_rate_value` (`bps` for `MULTIPLIER`). **No `standard_hours_per_day` or `standard_work_minutes_per_day` column exists in schema `v2`.**
+3. **Existing UI Configuration Scope ([SalaryStructureScreen.tsx](file:///d:/learning/RUVILO/src/features/salary/screens/SalaryStructureScreen.tsx#L70-L91), [CompensationFieldsSection.tsx](file:///d:/learning/RUVILO/src/features/salary/components/CompensationFieldsSection.tsx#L47-L68)):** Both `SCR-12` and Salary Template Form **unconditionally expose `MULTIPLIER` overtime across all `4` salary types** (`MONTHLY`, `DAILY`, `HOURLY`, `FIXED`), and both hide `Half-Day Pay Ratio (%)` when `HOURLY` is selected (storing default `5000` bps = `50%`).
+4. **Existing `W2-F4` Attendance Overtime Delta Policy ([attendancePolicy.ts](file:///d:/learning/RUVILO/src/features/attendance/domain/attendancePolicy.ts#L271-L299)):**
+   - `FIXED_HOURLY`: Deterministic across all `4` salary types (`roundHalfUpSigned(diffOtMinutes * overtimeRateValue, 60)`).
+   - `MULTIPLIER`: Currently implemented **only when `salaryType === 'HOURLY'`** (`roundHalfUpSigned(diffOtMinutes * baseAmountPaise * overtimeRateValue, 60 * 10000)`); returns `0` for `MONTHLY`, `DAILY`, and `FIXED`, and `baseDelta = 0` for `HOURLY` because no daily working-hours divisor exists.
 
-### 3.2 Option Comparison Against Schema, UX, Accuracy & Migration Impact
+### 3.2 Option A vs. Option B Evaluation
 
-| Dimension | Option A (Configured Standard Hours/Day + Migration `v3`) | Option B (Draft Worked Hours in `SCR-15` + Restrict/Fallback Non-Hourly `MULTIPLIER`) |
-|---|---|---|
-| **DB Schema & Migration** | Requires forward-only **`v3` migration**: add `standard_hours_per_day` (or `standard_work_minutes_per_day`, e.g., default `480`) to `salary_structures`, `salary_structure_history`, `salary_templates`, and `payroll_items` (+ recreate `trg_payroll_items_immutable_snapshot` to protect snapshot immutability). | **Zero migration** only if `HOURLY` regular hours are NOT persisted cleanly as a distinct snapshot column (`payroll_items` lacks `regular_worked_minutes`; storing hours accurately for historical slips `AC-PAYROLL-002`/`004` still strongly argues for `v3`!). |
-| **Daily Data Entry & UX** | Zero extra daily attendance effort (`SCR-11` stays 1-tap); automatic draft computation in `SCR-15`. | Owner must manually enter total regular hours per `HOURLY` employee every pay cycle in `SCR-15`; error-prone for `20–200` staff. |
-| **Calculation Accuracy** | 100% deterministic for `HOURLY` (`paidWorkUnits * standardHoursPerDay * baseHourlyRate`) and `DAILY` `MULTIPLIER` OT (`dailyRate / standardHoursPerDay`); still requires explicit monthly days divisor (`D_m` calendar days vs fixed `26`/`30` days) for `MONTHLY`/`FIXED` `MULTIPLIER` OT. | Manual hours break link to daily attendance statuses (`Present`, `Half-Day`, `Paid Leave`, `Holiday`), risking inconsistency with `OD-012` & `OD-002` audit adjustments; **conflicts with `W2-F5` (`SCR-12`)**, which already allows users to configure `MULTIPLIER` on `MONTHLY`/`DAILY`/`FIXED` employees in schema `v2`! |
+#### Option A — Configured Standard Working Minutes (`standard_work_minutes_per_day`, Default `480` = `8h`, Migration `v3`)
+- **Affected Tables & Trigger (`v3` Forward-Only Migration):**
+  - `salary_structures` & `salary_structure_history`: Add `standard_work_minutes_per_day INTEGER NOT NULL DEFAULT 480 CHECK (standard_work_minutes_per_day > 0 AND standard_work_minutes_per_day <= 1440)`.
+  - `salary_templates`: Add matching `standard_work_minutes_per_day` column so role templates stay `1:1` consistent.
+  - `payroll_items`: Add `standard_work_minutes_snapshot INTEGER NOT NULL DEFAULT 480`.
+  - **`trg_payroll_items_immutable_snapshot`:** Must drop and recreate trigger in `v3` to include `OR NEW.standard_work_minutes_snapshot != OLD.standard_work_minutes_snapshot`, ensuring retroactive snapshot immutability (`ADR-008`, `ARCH-FIX-001` §C).
+- **Affected UI (`SCR-12`, Template Form, `SCR-15`) & Code:**
+  - `SCR-12` ([SalaryStructureScreen.tsx](file:///d:/learning/RUVILO/src/features/salary/screens/SalaryStructureScreen.tsx)) and [CompensationFieldsSection.tsx](file:///d:/learning/RUVILO/src/features/salary/components/CompensationFieldsSection.tsx) gain a `Standard Working Hours / Day` numeric/time control (default `8h` / `480` min) validated in `salaryPolicy.ts` & `salaryTemplatePolicy.ts`.
+  - `SCR-15` Payroll Preview calculates `HOURLY` basic pay automatically with zero manual per-employee hour entry; historical `v1`/`v2` rows default cleanly to `480` on forward upgrade.
+- **Pros:** Zero daily attendance friction (`SCR-11` stays 1-tap `P/A/H/L/Hol`), deterministic batch calculation for `100+` staff (`NFR-PERF-002` `<= 1.5s`), 100% self-contained snapshot auditability (`AC-PAYROLL-002`/`004`), seamless `W2-F4` `OD-002` alignment.
+- **Cons:** Introduces forward-only SQLite migration `v3` + trigger update.
 
-### 3.3 Technical Recommendation & Exact Missing Confirmation Inputs
-- **Recommendation:** Adopt **Option A (with forward-only migration `v3` adding integer `standard_work_minutes_per_day` default `480` [`8h`], plus recreating `trg_payroll_items_immutable_snapshot` cleanly, plus specifying the `MONTHLY`/`FIXED` `MULTIPLIER` OT divisor)** — and align `W2-F4` `computeControlledPayrollDeltaPaise` (`attendancePolicy.ts`) with the finalized `W3-Q5` formula for consistency.
-- **Exact Inputs Required From Project Owner Before `W3-Q5` Closure:**
-  1. **Approve `v3` `standard_work_minutes_per_day` (Option A — default `480` min = `8h`, editable per salary structure/template in `SCR-12`) vs. manual `HOURLY` draft hours (Option B)?**
-  2. **Do `HOURLY` employees receive `standard_work_minutes_per_day` paid credit on Paid `LEAVE` and Paid `HOLIDAY` (`OD-012`), or only on worked `PRESENT` / `HALF_DAY` (`half_day_ratio_bps`)?**
-  3. **For `MULTIPLIER` Overtime (`OD-011`) on `MONTHLY` / `FIXED` salary structures (already selectable in `W2-F5`):** Should the hourly base rate equal `base_amount_paise / (D_m * standard_hours_per_day)` *(calendar-days aligned with `OD-003`)*, or another fixed working-days divisor, OR be rejected/converted for `MONTHLY`/`FIXED`?
+#### Option B — Manually Entered Regular Worked Hours in `SCR-15` Draft
+- **Data Validation & Missing Hours:** `FR-PAYROLL-001` must validate non-negative worked minutes/hours (`>= 0`) for every `HOURLY` employee during draft preview and block finalization if hours remain missing/unentered.
+- **Recalculation & Multi-Employee Workflow (`NFR-PERF-002`):** Running payroll across `100` staff cannot auto-calculate `HOURLY` employees from attendance until the owner types regular hours employee-by-employee; clicking `Recalculate` risks clearing or desyncing typed hours against attendance date edits.
+- **Audit History & Schema Trap:** `payroll_items` has **no `regular_worked_minutes` column** in `v2` (`0001_initial_mvp_schema.ts` stores only day counts + `overtime_minutes`). Without a `v3` snapshot column, finalized Salary Slips (`SCR-16`, `FR-PAYROLL-004`) cannot display verified regular worked hours alongside `basic_earned_paise` without overloading an existing column or misusing notes.
+- **Compatibility With Existing Salary Configs:** Does **not** provide an hourly-base rule for `DAILY` `MULTIPLIER` OT and breaks `W2-F5` `SCR-12` `MONTHLY`/`FIXED` `MULTIPLIER` structures if `MULTIPLIER` is disallowed.
+
+### 3.3 Required Owner Decisions (`3` Sub-Decisions — Pending Confirmation)
+
+| Sub-Decision | Question & Options Evaluated | Technical Recommendation | Impact if Confirmed |
+|---|---|---|---|
+| **Decision 1 (`HOURLY` Paid Leave & Holiday)** | Should `HOURLY` staff earn `standard_work_minutes_per_day` on Paid `LEAVE` (`is_paid=1`) and Paid `HOLIDAY` (`is_paid=1`)?<br>- **A:** Yes — Paid `LEAVE` & Paid `HOLIDAY` earn standard daily hours; `HALF_DAY` earns `half_day_ratio_bps` (`50%` = `240` min default).<br>- **B:** No — Only `PRESENT` and `HALF_DAY` generate payable working hours (`LEAVE`/`HOLIDAY` = `0h`). | **Recommend Option A** — Preserves cross-feature parity with `OD-012` Option A (`Holiday` paid by default, `Leave` explicitly Paid/Unpaid toggle in `SCR-11`), whereas Option B silently drops paid status recorded in `W2-F4`. | Sets `PayrollCalculator` & `OD-002` unit-hour formula for `HOURLY`. |
+| **Decision 2 (`MONTHLY`/`FIXED` `MULTIPLIER` OT Divisor)** | How should `MULTIPLIER` OT calculate hourly base rate for `MONTHLY` & `FIXED` (and `DAILY`)?<br>- **A:** `base_amount_paise / (D_m × standard_hours_per_day)` (`D_m` = actual calendar days `28..31` in the payroll month; `DAILY` uses `base_amount_paise / standard_hours_per_day`).<br>- **B:** Configured fixed working-days divisor (e.g., `26` or `30` days/month) stored per structure.<br>- **C:** Disallow `MULTIPLIER` overtime for `MONTHLY`/`FIXED` salary types. | **Recommend Option A** — Directly consistent with `OD-003` Hybrid calendar-day proration (`D_m`), avoids adding a second divisor field (`Option B`), and avoids breaking already-saved `MONTHLY`/`FIXED + MULTIPLIER` structures created via `W2-F5` `SCR-12` (`Option C`). Uses `BigInt` intermediate arithmetic before `round_half_up` so large salaries (`₹10L+` × `10x` × OT min) never lose `53`-bit precision. | Defines deterministic integer OT pay formula across all `4` salary types & aligns `attendancePolicy.ts` for `v3` snapshots. |
+| **Decision 3 (Standard Working Minutes vs. Manual Draft Hours)** | Choose base `HOURLY` & `MULTIPLIER` hour source:<br>- **A:** Option A — configurable `standard_work_minutes_per_day` (default `480` min = `8h`) via forward-only migration `v3`.<br>- **B:** Option B — manually entered regular worked hours on `SCR-15` payroll draft. | **Recommend Option A** — Eliminates manual hours data-entry friction, guarantees immutable audit snapshots in `payroll_items` (`v3` + updated `trg_payroll_items_immutable_snapshot`), supports `100`-employee batch speed, and unlocks clean `MULTIPLIER` OT math. | Confirms whether **`v3` migration** is authorized for `W3-F7`. |
 
 ---
 
-## 4. Phase 4 — Cross-Decision Consistency & Migration Audit
+## 4. Phase 4 — Cross-Feature Consistency & Conflict Review
 
-1. **`OD-001`–`OD-014` & `FIN-REC-001` Alignment:** Verified across all `9` selected decisions (`W3-Q1`–`W3-Q4`, `W3-Q6`–`W3-Q10`). Advances never touch `income_transactions` / `expense_transactions` (`FIN-REC-001`); salary payouts create `1:1` `SALARY_PAYMENTS` expense + `payment_records` (`OD-005`, `ADR-009`, `uq_exp_salary_payment_active`); finalized `payroll_items` snapshots stay `100%` immutable (`OD-002`, `ADR-008`, `trg_payroll_items_immutable_snapshot`); `OD-007` closed months guard advances, manual repayments, and salary payouts uniformly.
-2. **Transaction Atomicity & Tenant Isolation:** All multi-table mutations (`IssueAdvance`, `RecordManualRepayment`, `CancelAdvance`, `FinalizePayroll`, `PaySalaryInstallment`, `ReverseSalaryPayment`) execute inside `TransactionManager.runInTransaction()` (`BEGIN IMMEDIATE`) gated by `SessionGuard.requireTenantScope()` and SQLite composite `(id, business_id)` FKs (`ON DELETE RESTRICT`).
-3. **Migration Impact:**
-   - **`W3-F6` (`W3-Q1`–`W3-Q4` Option A):** **Zero schema migrations needed** (stays on `schema v2`).
-   - **`W3-F7` (`W3-Q6`–`W3-Q10` Option A):** **Zero schema migrations needed** (stays on `schema v2`).
-   - **`W3-Q5` (`NEEDS_OWNER_CONFIRMATION`):** **Only potential trigger for `schema v3`** (recommended Option A adds `standard_work_minutes_per_day` & snapshot protection cleanly via `MigrationRunner` with `.db.bak` safety backup and `PRAGMA foreign_key_check` verification).
-4. **Validated Implementation Safeguards Flagged During Consistency Review:**
-   - `W3-Q2`: `PAYROLL_DEDUCTION` repayments must **never** be manually reversed from `SCR-13`; only finalized-payroll reversal (`W3-F7`) may reverse them cleanly alongside `payroll_items`.
-   - `W3-Q6`: Blocking finalization on unresolved active-employment `UNMARKED` days prevents `MONTHLY` pay from silently treating unmarked days as paid `PRESENT`, preserving `FR-ATTENDANCE-004`.
-   - `W3-Q8`: Under `v2` `payroll_periods.status` (`no 'REVERSED'`), voiding an entire finalized period sets `payroll_periods.status = 'CANCELLED'` after marking all items `'REVERSED'` and blocks duplicate `(period_start_date, period_end_date)` reuse.
-   - `W3-Q5`: If Option B were selected prohibiting `MULTIPLIER` OT on `MONTHLY`/`DAILY`/`FIXED`, existing valid `W2-F5` `SCR-12` configurations would face a runtime validation conflict unless migration/guard rules are also updated.
+Audited all `W3-Q1`–`W3-Q10` rules across requirements, architecture, and schema (`v2` + proposed `v3`):
+
+| Governance / Design Constraint | Consistency Audit Result | Schema / Implementation Guard Note |
+|---|---|---|
+| `OD-002` (Finalized Payroll & Corrections) | **PASS** | `attendance_correction_history` + `'PENDING'` `payroll_adjustments` integrate cleanly into draft `controlled_adjustment_paise` -> `'APPLIED'` at finalization; `W3-Q5` `v3` aligns `v3` `computeControlledPayrollDeltaPaise`. |
+| `OD-003` (`Monthly` vs `Fixed` Proration) | **PASS** | `W3-Q6` prorates non-employed spans at `1/D_m` for `MONTHLY` (`CALENDAR_DAYS`) and leaves `FIXED` unprorated by default; blocks `FINALIZED` on active `UNMARKED` days so `FR-ATTENDANCE-004` holds. |
+| `OD-004` (Multiple Open Advances) | **PASS** | `1:N` `salary_advances` + deterministic FIFO (`W3-Q7`) + `uq_adv_rep_payroll_applied` prevent double deduction (`FR-ADVANCE-003`). |
+| `OD-005` (Installment Salary Payouts) | **PASS** | `1:N` `salary_payments` -> `1:1` `expense_transactions` (`SALARY_PAYMENTS`, `uq_exp_salary_payment_active`) + `W3-Q9` atomic installment reversal (`paid_paise` decremented safely via `trg_payroll_items_immutable_snapshot` whitelist). |
+| `OD-006` (Manual Payroll Generation) | **PASS** | Manual draft trigger only (`SCR-14`); `W3-Q8` cleans discarded `DRAFT`/`CALCULATED` rows in `schema v2` with zero financial drift. |
+| `OD-007` (Closed Months) | **PASS** | Uniformly enforced via `ClosedPeriodRepository` on `income_transactions`, `expense_transactions`, `cash_adjustments`, `salary_advances` / manual `advance_repayments` (`W3-Q1`), and `salary_payments` (`W3-Q9`). |
+| `OD-011` (Half-Day bps & Overtime) | **PASS** *(Subject to `W3-Q5`)* | Integer `bps` + `BigInt`/GCD-safe half-up rounding; note potential conflict flagged for **`W3-Q5` Decision 2 Option C** against `W2-F5` `SCR-12` (`MONTHLY`/`FIXED` `MULTIPLIER` already user-selectable). |
+| `OD-012` (Paid Leave & Holiday) | **PASS** *(Subject to `W3-Q5` Dec. 1)* | Decision 1 Option A maintains full `is_paid` parity across `DAILY`, `HOURLY`, and `MONTHLY`. |
+| `FIN-REC-001` & `ADR-009` | **PASS** | Advances post strictly to `payment_records` (`SALARY_ADVANCE`/`ADVANCE_REPAYMENT`, `0` P&L); payroll finalization accrues `Payable Salaries`; salary installments post `1:1` `SALARY_PAYMENTS` expense + `payment_records` `OUTFLOW`. |
+| Tenant Isolation & Immutable Snapshots | **PASS** | `SessionGuard` + composite `(id, business_id)` FKs + `ON DELETE RESTRICT` + recreated `trg_payroll_items_immutable_snapshot` in `v3` (if `W3-Q5` Option A confirmed). |
+| **Schema Migration Impact** | **Verified** | **`W3-F6` (`schema v2`, zero migration).** **`W3-F7` (`schema v2` for `W3-Q6`–`Q10`; forward-only `v3` ONLY if `W3-Q5` Decision 3 Option A is confirmed).** |
 
 ---
 

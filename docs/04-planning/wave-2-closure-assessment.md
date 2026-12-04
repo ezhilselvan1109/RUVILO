@@ -91,7 +91,7 @@ Because **Wave 3 (`W3-F6` Salary Advances, `W3-F7` Payroll)** has not started:
 | `REAL_DEVICE_BIOMETRIC_AUTHENTICATION` | Wave 1 Hardware QA | **`NOT_VERIFIED`** | Mocked in Jest (`ownerBusinessAndSecurity.test.ts`); `BiometricPrompt` hardware unlock not verified live on OPPO A16 | Phase 6 Hardware QA |
 | **Timed Foreground Relock Device Sweep** | Wave 1 Hardware QA | **Deferred** | `shouldRelockOnForeground` (`30s` / `60s` / `300s`) verified in automated tests; physical background timer sweep queued | Phase 6 Hardware QA |
 | `STEP-7.7` (2-Device Backup & Restore) | Phase 2 / Wave 4 QA | **`DEFERRED`** (`2026-12-03`) | Single-device `RVBAK2` streaming & crash rollback pass in Jest; physical Device A -> Drive `appDataFolder` -> Device B swap awaits Device B hardware | Backup & Restore QA (`W4-F12`) |
-| `NFR-SCALABILITY-001` & Device UI Timing | Performance / Scale QA | **Partial** | Node SQLite `200`-staff bulk attendance write verified (`< 2.5s` Node); on-device OPPO A16 `200`-staff `FlatList` scroll, `100`-staff payroll `<= 1.5s`, & `100k`-txn volume benchmarks unverified on hardware | Wave 3 / Wave 4 / Phase 6 QA |
+| `NFR-SCALABILITY-001` / `NFR-PERF-001` / `NFR-PERF-002` Full-Scale Benchmarks | Performance / Scale QA | **Unverified on Hardware** | Node SQLite `200`-staff bulk attendance write verified (`< 2.5s` Node); three full-scale benchmarks remain unverified on physical OPPO A16: (a) **`200`-employee scrolling**, (b) **`100`-employee payroll calculation within `1.5 seconds`**, and (c) **`100,000` transactions** volume | Wave 3 / Wave 4 / Phase 6 QA |
 | `W2-F5` Error Banner Visual Capture | Documentation / QA Note | **Minor Gap** | Validation error rules tested in Jest (`salaryPolicy.test.ts`, `salaryConfiguration.test.ts`), not captured in `f5_*.png` screenshots | Closed by automated tests; low priority |
 | **Windows Build Host `ANDROID_HOME` Junction** | Build Environment Risk | **Operational Constraint** | Space in `C:\Users\EZHIL SELVAN P\...` triggers CMake `CLANG_~1.EXE` `-lc++` omission unless `ANDROID_HOME=R:\` junction is active during Gradle Release builds | All Android Release builds on this host |
 | `TASK-004` (`Android Foundation`) | Governance Tracker | **`REVIEW`** | Preserved until all Phase 4 waves (`W2`–`W4`) complete acceptance criteria | Phase 4 Completion |
@@ -105,14 +105,31 @@ Zero Wave 2 feature implementation tasks remain open. **Per governance policy, `
 ### Proposed Governance Transition (`For Project Owner Approval`)
 
 - **Proposed Status Transition:** `WAVE-2: IN_PROGRESS -> COMPLETED / OWNER_APPROVED`
-- **Condition of Closure:** Explicit preservation (non-completion) of all deferred QA & benchmark trackers below:
-  1. `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 real Android `BiometricPrompt` check)
-  2. Timed background-to-foreground auto-relock sweep (`30s`, `60s`, `300s`) queued for Phase 6 QA
-  3. `STEP-7.7`: Physical 2-device Device A -> Google Drive `appDataFolder` -> Device B restore (`DEFERRED`, awaiting Device B hardware)
-  4. `NFR-SCALABILITY-001` / `NFR-PERF-001` / `NFR-PERF-002` full-scale physical-device benchmarks (`200`-employee `FlatList` UI scrolling, `100`-staff payroll `<= 1.5 s`, and `100,000`-transaction dataset volume profiling)
-  5. `W2-F5` validation error banner screenshot note (`SCR-12` error validation verified in Jest) & Windows build-host `ANDROID_HOME=R:\` junction requirement
+- **Condition of Closure:** Explicit preservation (non-completion) of all `6` deferred QA & operational items below:
+  1. `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (Wave 1 Phase 6 real Android `BiometricPrompt` check; mocked in Jest).
+  2. Timed background-to-foreground auto-relock QA (`30s`, `60s`, `300s`).
+  3. `STEP-7.7`: Physical 2-device Device A -> Google Drive `appDataFolder` -> Device B restore (`DEFERRED`, awaiting Device B hardware).
+  4. Full-scale performance benchmarks (`NFR-SCALABILITY-001`, `NFR-PERF-001`, `NFR-PERF-002`):
+     - `200`-employee UI scrolling on physical hardware.
+     - `100`-employee payroll calculation within `1.5 seconds` (pending `W3-F7`).
+     - `100,000` transactions seeded volume performance.
+  5. `W2-F5` validation error banner screenshot note (`SCR-12` error validation verified in Jest tests, omitted from `f5_*.png` captures).
+  6. Windows build-host `ANDROID_HOME=R:\` space-free junction requirement for Gradle Release CMake builds.
 - **Exact Files Targeted Upon Closure Sign-Off:**
   - [TASKS.md](file:///d:/learning/RUVILO/TASKS.md): Transition `WAVE-2` row Status -> `COMPLETED`, Approval Status -> `OWNER_APPROVED (<approval-date>)`, Blockers -> `None (Deferred QA items tracked separately)`.
   - [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md): Record formal Wave 2 closure milestone preserving deferred items.
   - [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning/feature-implementation-plan.md): Update Wave 2 Status header to `COMPLETED / OWNER_APPROVED`.
-- **Pre-Wave 3 Decisions:** Finalize `W3-Q5` (`NEEDS_OWNER_CONFIRMATION`) alongside [wave-3-readiness-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-readiness-assessment.md) before authorizing **Wave 3 (`W3-F6` then `W3-F7`)**.
+
+---
+
+## 7. Formal Wave 2 Closure Approval Record (`AWAITING OWNER SIGN-OFF`)
+
+| Closure Gate Element | Recorded State (`2026-12-04`) | Evidence Reference |
+|---|---|---|
+| **Scope Covered (`7` Governance Items)** | `W2-F3`, `W2-F4`, `W2-F5`, `W2-F5-EXT`, `W2-F8`, `W2-F9`, `W2-F10` — all **`OWNER_APPROVED`** | [TASKS.md](file:///d:/learning/RUVILO/TASKS.md) |
+| **Schema Version & Integrity** | SQLCipher active (`v2`: `0001_initial_mvp_schema.ts` + `0002_salary_templates.ts`), `27` tables, composite tenant FKs | `databaseFoundation.test.ts` |
+| **Automated Test Gate** | `npm run typecheck` (`0`), `npm run lint` (`0`), `npm test` (`22/22` suites, `93/93` tests `PASS`) | Fresh post-edit verification |
+| **Android Release APK & Device QA** | `app-release.apk` (`45,363,609` B) + `85` Wave 2 screenshots (`98` total) on OPPO A16 `CPH2269` | `docs/03-ui-ux/device-verification/` |
+| **Preserved Deferred Items (`6` Items)** | Biometric hardware (`NOT_VERIFIED`), Timed relock (`30s`/`60s`/`300s`), `STEP-7.7` (`DEFERRED`), Full-scale benchmarks (`200` scroll / `100` payroll `<=1.5s` / `100k` txns), `W2-F5` banner capture note, `ANDROID_HOME=R:\` note | Section 5 above |
+| **Current `WAVE-2` Status (Unchanged)** | **`IN_PROGRESS`** *(Pending explicit Project Owner signature below)* | Protected until sign-off |
+| **Project Owner Sign-Off Decision** | `[ ] Approve Formal Closure: WAVE-2 -> COMPLETED / OWNER_APPROVED` *(Date: `TBD`)* | Explicit Owner confirmation required |
