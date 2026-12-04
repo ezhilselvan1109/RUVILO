@@ -1,0 +1,65 @@
+# RUVILO — Wave 4 Feature Breakdown & Execution Plan (`W4-F2`, `W4-F11`, `W4-F12`)
+
+- **Document Type:** Wave 4 Planning, Dependency Breakdown & Task Sequence
+- **Date:** `2026-12-04`
+- **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
+- **Branch:** `dev`
+- **Commencement Baseline:** Formal Wave 3 Closure (`WAVE-3 = COMPLETED / OWNER_APPROVED` per [wave-3-closure-assessment.md](file:///d:/learning/RUVILO/docs/04-planning/wave-3-closure-assessment.md)) + Project Owner Wave 4 Commencement Authorization (`2026-12-04`)
+- **Current Governance Status:**
+  - `WAVE-1`, `WAVE-2`, `WAVE-3`: **`COMPLETED / OWNER_APPROVED`**
+  - **`WAVE-4`**: **`IN_PROGRESS`** *(commenced `2026-12-04`; first eligible module **`W4-F2`** active)*
+  - **SQLite Schema:** **`v3` ACTIVE / IMPLEMENTED** (`0003_standard_work_minutes.ts`)
+  - **Open Deferred QA & Risks Preserved:** `6` deferred Wave 2 QA items (`REAL_DEVICE_BIOMETRIC_AUTHENTICATION = NOT_VERIFIED`, `STEP-7.7 = DEFERRED`, etc.) + `F7-REV-003` (`ACCEPTED OPEN TEST-COVERAGE GAP / DEFERRED`) + `F7-REV-002`/`004` (`DEFERRED TO FUTURE MAINTENANCE`) + `F7-REV-005` (`ACCEPTED AS NON-BLOCKING`)
+
+---
+
+## 1. Authoritative Wave 4 Scope (`3` Modules)
+
+Per [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning/feature-implementation-plan.md) §§1–2, Wave 4 (**Insights & Disaster Recovery**) consists strictly of three modules:
+
+1. **`W4-F2` — Feature 2: Full Dashboard Metrics (`src/features/dashboard/`, `SCR-07`)**
+   - Requirements: `FR-DASH-001`, `FR-DASH-002`, `FIN-REC-001`, `NFR-USABILITY-001`, `NFR-PERF-001` (`< 300 ms`)
+   - Acceptance Criteria: `AC-DASH-001`
+   - Current baseline note: Existing [DashboardScreen.tsx](file:///d:/learning/RUVILO/src/features/dashboard/screens/DashboardScreen.tsx) already renders workspace switcher cards, `FIN-REC-001` metrics via `incomeUseCases.getFinRecSummary()`, and navigation quick actions; `W4-F2` completes the dedicated read-only `DashboardSummaryQueryRepository`, `GetDashboardSnapshotUseCase`, today's attendance summary (`Present`/`Absent`/`Half-Day`/`Leave`/`Holiday`/`Unmarked`), today + current-month channel & financial splits (`Cash`, `UPI`, `Bank`, `Card`), open advances balance/count, and the recent 10-item activity feed.
+2. **`W4-F11` — Feature 11: Reports & Exports (`src/features/reports/`, `SCR-22`, `SCR-23`)**
+   - Requirements: `FR-REPORT-001`–`004`, `OD-001` (include `ARCHIVED` in consolidated reports), `OD-007` (report views never auto-close months), `OD-010` (strict currency segregation; never combine unlike currencies), `NFR-PERF-002` (`<= 1.5 s` monthly / `<= 3.0 s` 5-year)
+   - Acceptance Criteria: `AC-REPORT-001`–`003`
+3. **`W4-F12` — Feature 12: Google Drive Backup & Restore UI (`src/features/backup/`, `src/features/restore/`, `SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`)**
+   - Requirements: `FR-BACKUP-001`–`004`, `FR-RESTORE-001`–`003`, `OD-008`, `OD-013`, `ADR-010`, `ADR-011`, `ADR-012`
+   - Acceptance Criteria: `AC-BACKUP-001`–`004`, `AC-RESTORE-001`–`003`
+   - Reassessment gate: Must address **`F7-REV-003`** (`schemaVersion = 2` `.rvbak` restore -> post-restore `v3` migration integration test) before/during `W4-F12`; **`STEP-7.7`** physical 2-device QA awaits Device B availability (`AGENTS.md` §3.11 forbids secrets/OAuth client secrets in source control).
+
+---
+
+## 2. Dependency Order & Task Plan
+
+### Dependency Rationale (Why `W4-F2` Starts First)
+- **`W4-F2` (Order 1):** Strictly read-only queries across tables already completed and `OWNER_APPROVED` in Wave 1–3 (`employees`, `attendance`, `income_transactions`, `expense_transactions`, `payment_records`, `cash_adjustments`, `salary_advances`, `advance_repayments`, `payroll_items`, `payroll_periods`). Zero schema changes, zero new native dependencies, and zero dependency on `F7-REV-003` or `STEP-7.7`.
+- **`W4-F11` (Order 2):** Read-only business & multi-currency consolidated reporting across all W1–W3 domain tables; benefits from finalized `W4-F2` `FIN-REC-001` summary contracts and requires clear pre-implementation check on PDF/CSV offline Android export approach (deferred from `W3-Q10`).
+- **`W4-F12` (Order 3):** Connects `BackupCoordinator` / `RestoreCoordinator` / `QuickCryptoProvider` / `RestoreStateStore` to Google Drive PKCE (`drive.appdata`), recovery credential management, WorkManager best-effort auto-backup, and requires closing **`F7-REV-003`** + explicit OAuth configuration boundaries. *(Note: UI polish `F7-REV-002` & `FLAG_SECURE` `F7-REV-004` are queued for consolidated maintenance / next Android APK cycle unless separately scheduled earlier.)*
+
+### `W4-F2` — Full Dashboard Metrics Task Sequence (`F2-T01`–`F2-T06`)
+
+| Task ID | Scope | Target Files | Acceptance & Test Gate | Status |
+|---|---|---|---|---|
+| **`F2-T01`** | Wave 4 Breakdown + Pure `dashboardPolicy.ts` (`FR-DASH-001`/`002`, `FIN-REC-001`, today attendance breakdown, today/month splits, channel totals, open advances, 10-item recent feed) + Unit Tests | `docs/04-planning/wave-4-feature-breakdown.md`, `src/features/dashboard/domain/dashboardPolicy.ts`, `tests/unit/features/dashboardPolicy.test.ts` | Pure TS domain isolation (`eslint` clean); unit tests (`5/5 PASS`) verifying `AC-DASH-001`, `FIN-REC-001` cash/profit divergence & unpaid payroll isolation, unmarked attendance count, empty-business zero fallback (`28/28` suites, `117/117` tests `PASS`) | **`COMPLETED`** (`2026-12-04`) |
+| **`F2-T02`** | `DashboardSummaryQueryRepository` + SQLite Integration Tests (`<= 300 ms` `NFR-PERF-001`, strict `(business_id, owner_id)` tenant isolation, archived-safe reads) | `src/features/dashboard/repositories/DashboardSummaryQueryRepository.ts`, `tests/integration/features/dashboardManagement.test.ts` | Integration test verifying `AC-DASH-001`, multi-business/multi-owner isolation, reversed/deleted exclusion, latency check | `NOT_STARTED` |
+| **`F2-T03`** | `GetDashboardSnapshotUseCase` + `AppContainer` DI wiring | `src/features/dashboard/use-cases/GetDashboardSnapshotUseCase.ts`, `src/app/container.ts`, `tests/integration/features/dashboardManagement.test.ts` | `SessionGuard` enforcement + integration parity | `NOT_STARTED` |
+| **`F2-T04`** | `DashboardScreen` (`SCR-07`) & `WorkspaceShellScreen` full UI wiring (Attendance pill, channel pills, Today & Month financial cards, Payable Salaries & Open Advances strip, Recent 10 Activity feed, quick actions) | `src/features/dashboard/screens/DashboardScreen.tsx`, `src/navigation/WorkspaceShellScreen.tsx`, `src/navigation/types.ts` | `tsc=0`, `eslint=0` (screen import boundary), focus refresh verified | `NOT_STARTED` |
+| **`F2-T05`** | Full Regression Suite, `arm64-v8a` Release APK Build & OPPO A16 Physical QA (`SCR-07` Light/Dark, empty + seeded workspace) | Device captures `docs/03-ui-ux/device-verification/f2_*.png` | `tsc`, `eslint`, full Jest suite, Release APK + OPPO A16 QA (`ANDROID_HOME=R:\`) | `NOT_STARTED` |
+| **`F2-T06`** | `W4-F2` Completion Report, Final Review & Owner Gate | `docs/04-planning/wave-4-feature-2-completion-report.md` | Explicit Project Owner review & `OWNER_APPROVED` gate | `NOT_STARTED` |
+
+### Queued Subsequent Wave 4 Features (Out of Current Task Scope — Detailed Before Start)
+- **`W4-F11` (Planned Sequence `F11-T01`..`F11-T08`):** Pure `reportPolicy.ts` -> `ReportQueryRepository` & `ConsolidatedReportRepository` -> `GenerateBusinessReportUseCase` / `GenerateConsolidatedOwnerReportUseCase` / `ExportReportPdfCsvUseCase` -> `SCR-22` & `SCR-23` -> `NFR-PERF-002` `100,000`-row benchmark & Owner gate.
+- **`W4-F12` (Planned Sequence `F12-T01`..`F12-T10`):** Reassess **`F7-REV-003`** (`schemaVersion = 2` `.rvbak` -> `v3` test) -> OAuth PKCE & Google Drive `appDataFolder` client (`ADR-010`/`SEC-003`) -> `ZipArchiveService` & `WorkManager` best-effort scheduler -> Backup/Restore Use Cases -> `SCR-24`/`SCR-25`/`SCR-26`/`SCR-28` + `SCR-01` Restore link -> Crash/Wrong-Key/`OD-008` tests -> APK & OPPO A16 QA (`STEP-7.7` hardware parity check if Device B is available).
+
+---
+
+## 3. Architecture & Cross-Wave Risk Constraints Affecting Wave 4
+
+1. **Five-Layer Domain Purity (`ADR-006`, `eslint.config.mjs`):** `src/features/*/domain/*.ts` cannot import React, React Native, Zustand, SQLite drivers, filesystem, repositories, or infra; screens cannot import repositories or `@database/*`.
+2. **Database Schema:** Zero schema changes authorized in `W4-F2`. Any future Wave 4 schema need requires explicit Project Owner approval (`AGENTS.md` §2.2).
+3. **Preserved Risks:**
+   - `F7-REV-003` (`schemaVersion = 2` -> `v3` restore integration test gap) and `STEP-7.7` (`DEFERRED` 2-device physical test) must be addressed cleanly before finalizing `W4-F12`.
+   - `NFR-SCALABILITY-001` (`100,000`-transaction & `200`-employee scroll benchmarks) remains unverified until seeded Wave 4 / Phase 6 QA.
+   - Windows build host requires `ANDROID_HOME=R:\` junction for CMake/Gradle Release builds (`WAVE-2` item 6).

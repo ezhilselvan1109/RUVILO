@@ -4,7 +4,7 @@
 - **Date:** `2026-12-04`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev` (Final review baseline: `e6662111566e5990f1778370b6944534480b7383`; implementation commit: `d764ed9d5532a019ef209c013f9f6c50a603edd1`; prior start-auth baseline: `3392054fed3a4e23897d707c19c62d24ace2e5cc`)
-- **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-Q1`–`W3-Q10` & `W3-F7-Q1`–`W3-F7-Q4 = OWNER_APPROVED — Option A (2026-12-04)` · `W3-F6 = OWNER_APPROVED (2026-12-04)` · **`W3-F7 = OWNER_APPROVED (2026-12-04; F7-T01–F7-T16 COMPLETED)`** · `WAVE-3 = IN_PROGRESS` · `WAVE-4 = NOT_STARTED / NOT_AUTHORIZED` · `Schema v3 = ACTIVE / IMPLEMENTED (0003_standard_work_minutes.ts)`
+- **Governance Status:** `WAVE-2 = COMPLETED / OWNER_APPROVED (2026-12-04)` *(all 6 deferred QA items explicitly preserved as open)* · `W3-Q1`–`W3-Q10` & `W3-F7-Q1`–`W3-F7-Q4 = OWNER_APPROVED — Option A (2026-12-04)` · `W3-F6 = OWNER_APPROVED (2026-12-04)` · `W3-F7 = OWNER_APPROVED (2026-12-04; F7-T01–F7-T16 COMPLETED)` · **`WAVE-3 = COMPLETED / OWNER_APPROVED (2026-12-04)`** · **`WAVE-4 = IN_PROGRESS` *(commenced `2026-12-04`)*** · `Schema v3 = ACTIVE / IMPLEMENTED (0003_standard_work_minutes.ts)`
 
 ---
 
@@ -24,14 +24,14 @@ Wave 2 (All 7 Governance Items OWNER_APPROVED; WAVE-2 = COMPLETED / OWNER_APPROV
   ├── W2-F9 Expenses & Month Closing (SALARY_PAYMENTS, closed_periods) ──┐
   └── W2-F10 Cash Mgmt (payment_records, FIN-REC-001 Payable Salaries) ──┤
                                                                          ▼
-Wave 3 (IN_PROGRESS — W3-F6 OWNER_APPROVED; W3-F7 OWNER_APPROVED F7-T01..T16)
+Wave 3 (COMPLETED / OWNER_APPROVED 2026-12-04 — W3-F6 & W3-F7 OWNER_APPROVED)
   ├── W3-F6 Salary Advances (depends on: W1, W2-F3, W2-F9 OD-007 closed_periods, W2-F10)
   │     │
   │     ▼ (Sequential FR-ADVANCE-003 dependency)
   └── W3-F7 Payroll & Installments (depends on: W1, W2-F3, W2-F4, W2-F5, W2-F9, W2-F10, W3-F6)
         │
         ▼
-Wave 4 (NOT_STARTED / NOT_AUTHORIZED)
+Wave 4 (IN_PROGRESS — Commenced 2026-12-04)
   ├── W4-F2  Full Dashboard Metrics (consumes Open Advances + Payable Salaries + Payroll Feed)
   ├── W4-F11 Business & Owner Consolidated Reports (consumes Advances, Payroll, Expense, Cash)
   └── W4-F12 Google Drive Backup & Restore UI (snapshots all tables automatically)
