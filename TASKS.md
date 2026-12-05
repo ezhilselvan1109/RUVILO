@@ -81,3 +81,22 @@ Project task tracker for **RUVILO** (`dev` branch).
 
 
 | `RED-006` | Home Dashboard | UI Redesign | `NOT_STARTED` | `RED-005` (`OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS 2026-12-05`) | Visual redesign of the dashboard command centre; preserve source-of-truth definitions and values for Cash Balance, Operating Surplus, Cash-Basis Net Profit, and Payable Salaries. No business logic changes. | Not started | Not run | Not run | Not started | `AUTHORIZED` (`2026-12-05`) | RED-006 only; RED-007 onward remain NOT_AUTHORIZED |
+
+
+## UI Redesign Sequential Authorization (2026-12-05)
+
+The project owner has authorized the remaining redesign tasks `RED-007` through `RED-015` for sequential execution.
+
+| Task | Authorization | Execution gate |
+|---|---|---|
+| RED-007 | `AUTHORIZED` | Blocked until RED-006 is owner-approved |
+| RED-008 | `AUTHORIZED` | Blocked until RED-007 is owner-approved |
+| RED-009 | `AUTHORIZED` | Blocked until RED-008 is owner-approved |
+| RED-010 | `AUTHORIZED` | Blocked until RED-009 is owner-approved |
+| RED-011 | `AUTHORIZED` | Blocked until RED-010 is owner-approved |
+| RED-012 | `AUTHORIZED` | Blocked until RED-011 is owner-approved |
+| RED-013 | `AUTHORIZED` | Blocked until RED-012 is owner-approved |
+| RED-014 | `AUTHORIZED` | Blocked until RED-013 is owner-approved |
+| RED-015 | `AUTHORIZED` | Blocked until RED-014 is owner-approved |
+
+Authorization does not mean implementation is started or approved. Complete one task at a time, submit its report and evidence, obtain explicit owner approval, and only then proceed to the next task. Follow the exact scope and dependencies in `docs/03-ui-ux/redesign/REDESIGN-WORKFLOW.md`. No parallel task execution or skipped review gates.
