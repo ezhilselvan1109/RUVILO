@@ -54,3 +54,10 @@
     - `FIN-REC-001` BottomSheetModal (`1. Cash Balance`..`4. Payable Salaries` structured `KeyValueRow` explanations).
     - **Dark Ledger** theme toggle on Home Dashboard + restored **Violet Light** default cleanly.
   - Note: On the test device workspace `Beta (INR)`, initial seed state is an empty workspace (`₹0.00` balances); populated large-currency states, negative-cash warnings, archived read-only banners, and owner/business switch isolation are verified via automated tests in [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/features/dashboardScreenUi.test.tsx) (`Tests 5, 7, 8, 9, 10, 12, 13`).
+
+---
+
+## 4. Terminology Follow-Up Correction (`2026-12-05`)
+
+- Corrected the hero metric card title in [DashboardScreen.tsx](file:///d:/learning/RUVILO/src/features/dashboard/screens/DashboardScreen.tsx) from `Physical Cash Balance` to **`Cash Balance`** per `OWNER_APPROVED_WITH_REQUIRED_TERMINOLOGY_FOLLOW_UP` (`FIN-REC-001`), while preserving the `visibleSnapshot.todaySummary.physicalCashBalancePaise` data source, financial calculations, formatting, layout, icons, and `testID="home-physical-cash-card"`.
+- Updated the corresponding assertions in [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/features/dashboardScreenUi.test.tsx) (verifying `Cash Balance` renders, the old `Physical Cash Balance` metric title is absent, and `Operating Surplus`, `Cash-Basis Net Profit`, and `Payable Salaries` remain separate) and verified `npx jest tests/unit/features/dashboardScreenUi.test.tsx --maxWorkers=1` (`13/13 PASS`), `npm run typecheck` (`0`), and `npm run lint` (`0`).

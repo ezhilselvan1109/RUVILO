@@ -420,9 +420,9 @@ export function DashboardScreen({
                 </ListCard>
               ) : null}
 
-              {/* 1. Hero Metric: Physical Cash Balance (FIN-REC-001) */}
+              {/* 1. Hero Metric: Cash Balance (FIN-REC-001) */}
               <MetricCard
-                title="Physical Cash Balance"
+                title="Cash Balance"
                 iconName="wallet"
                 formattedAmount={formatMinorUnits(
                   visibleSnapshot.todaySummary.physicalCashBalancePaise,

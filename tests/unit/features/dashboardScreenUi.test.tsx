@@ -1020,9 +1020,10 @@ describe('W4-F2 / F2-T04 DashboardScreen, SettingsHubScreen & WorkspaceShellScre
     expect(fullText).toContain('App Lock: Enabled');
     expect(fullText).toContain('Categories: 3 Income · 4 Expense');
 
-    // Physical Cash hero card (non-negative)
+    // Cash Balance hero card (non-negative)
     const heroText = collectText(findByTestID(tree, 'home-physical-cash-card'));
-    expect(heroText).toContain('Physical Cash Balance');
+    expect(heroText).toContain('Cash Balance');
+    expect(heroText).not.toContain('Physical Cash Balance');
     expect(heroText).toContain('₹5,000.00');
     expect(heroText).toContain('Cash Drawer');
     expect(fullText).not.toContain('Negative Physical Cash Balance');
@@ -1435,8 +1436,10 @@ describe('W4-F2 / F2-T04 DashboardScreen, SettingsHubScreen & WorkspaceShellScre
     expect(flattenStyle(lightHeroCard!.props.style).backgroundColor).toBe(
       DaylightLightTokens.colors.surface
     );
-    expect(collectText(lightTree)).toContain('Physical Cash Balance');
-    expect(collectText(lightTree)).toContain('₹5,000.00');
+    const lightText = collectText(lightTree);
+    expect(lightText).toContain('Cash Balance');
+    expect(lightText).not.toContain('Physical Cash Balance');
+    expect(lightText).toContain('₹5,000.00');
   });
 
   test('13. RED-006 layout: FIN-REC-001 explainer modal KeyValueRows, Quick Actions SectionHeader, large currency values & 360dp responsive header buttons', async () => {
@@ -1485,7 +1488,8 @@ describe('W4-F2 / F2-T04 DashboardScreen, SettingsHubScreen & WorkspaceShellScre
     const text = collectText(tree);
 
     // 1. All 4 FIN-REC-001 metrics remain independent and visible
-    expect(text).toContain('Physical Cash Balance');
+    expect(text).toContain('Cash Balance');
+    expect(text).not.toContain('Physical Cash Balance');
     expect(text).toContain('₹12,34,567.89');
     expect(text).toContain('Operating Surplus');
     expect(text).toContain('₹40,74,085.20');
@@ -1537,7 +1541,7 @@ describe('W4-F2 / F2-T04 DashboardScreen, SettingsHubScreen & WorkspaceShellScre
       tree,
       (node) =>
         node.type === 'Pressable' &&
-        node.props.accessibilityLabel === 'Explain Physical Cash Balance'
+        node.props.accessibilityLabel === 'Explain Cash Balance'
     )[0];
     expect(infoBtn).toBeDefined();
     expect(extractTouchDimensions(infoBtn).minHeight).toBeGreaterThanOrEqual(48);
