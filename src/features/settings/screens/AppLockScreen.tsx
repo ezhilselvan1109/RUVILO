@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
@@ -7,7 +7,7 @@ import {
   syncFlagSecurePreference,
   useFlagSecureScreen,
 } from '@infra/security/FlagSecureService';
-import { AppButton, ToastBanner } from '@shared/components';
+import { AppButton, AppIcon, ToastBanner } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
 
 const KEYPAD_ROWS = [
@@ -17,15 +17,25 @@ const KEYPAD_ROWS = [
   ['Bio', '0', 'Del'],
 ] as const;
 
+export interface AppLockScreenProps {
+  visible: boolean;
+  onUnlocked?: () => void;
+  onCancel?: () => void;
+  subtitleOverride?: string;
+  testID?: string;
+}
+
 export function AppLockScreen({
   visible,
   onUnlocked,
-}: {
-  visible: boolean;
-  onUnlocked?: () => void;
-}) {
+  onCancel,
+  subtitleOverride,
+  testID,
+}: AppLockScreenProps) {
   const { tokens } = useAppTheme();
   const activeOwnerName = useSessionStore((s) => s.activeOwnerName);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   useFlagSecureScreen('app-lock', visible);
 
@@ -57,10 +67,16 @@ export function AppLockScreen({
       setErrorMsg(null);
       return;
     }
+    Keyboard.dismiss();
     syncLockoutAndBiometrics().catch(() => undefined);
 
-    // Block hardware back button from bypassing the lock gate (`navigation-architecture.md` §3)
+    // Block hardware back button from bypassing the global lock gate (`navigation-architecture.md` §3);
+    // owner-switch challenges may explicitly cancel back to the already-unlocked active owner.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (onCancelRef.current) {
+        onCancelRef.current();
+        return true;
+      }
       BackHandler.exitApp();
       return true;
     });
@@ -101,7 +117,9 @@ export function AppLockScreen({
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await getAppContainer().securityUseCases.verifyPin(pin, { unlockSession: true });
+      const res = await getAppContainer().securityUseCases.verifyPin(pin, {
+        unlockSession: !onCancelRef.current,
+      });
       if (res.valid) {
         setPin('');
         onUnlocked?.();
@@ -140,6 +158,7 @@ export function AppLockScreen({
 
   return (
     <View
+      testID={testID}
       accessibilityViewIsModal
       importantForAccessibility="yes"
       style={[
@@ -157,16 +176,20 @@ export function AppLockScreen({
             <View
               style={[
                 styles.shield,
-                { backgroundColor: tokens.colors.surfaceElevated, borderColor: tokens.colors.border },
+                {
+                  backgroundColor: tokens.colors.primarySoft,
+                  borderColor: tokens.colors.border,
+                },
               ]}
             >
-              <Text style={{ color: tokens.colors.primary, fontSize: 24, fontWeight: '800' }}>R</Text>
+              <AppIcon name="lock" size={24} color={tokens.colors.primary} />
             </View>
             <Text style={{ color: tokens.colors.textPrimary, fontSize: 22, fontWeight: '700' }}>
-              RUVILO Locked
+              {onCancel ? 'Verify Owner Switch' : 'RUVILO Locked'}
             </Text>
-            <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
-              {activeOwnerName ? `Active Owner: ${activeOwnerName}` : 'Enter App PIN to continue'}
+            <Text style={{ color: tokens.colors.textMuted, fontSize: 13, textAlign: 'center' }}>
+              {subtitleOverride ??
+                (activeOwnerName ? `Active Owner: ${activeOwnerName}` : 'Enter App PIN to continue')}
             </Text>
           </View>
 
@@ -248,13 +271,22 @@ export function AppLockScreen({
             ))}
           </View>
 
-          <AppButton
-            title={busy ? 'Verifying...' : 'Unlock Workspace'}
-            size="lg"
-            loading={busy}
-            disabled={pin.length < 4 || lockoutSeconds > 0}
-            onPress={handleVerifyPin}
-          />
+          <View style={{ gap: tokens.spacing.sm }}>
+            <AppButton
+              title={busy ? 'Verifying...' : 'Unlock Workspace'}
+              size="lg"
+              loading={busy}
+              disabled={pin.length < 4 || lockoutSeconds > 0}
+              onPress={handleVerifyPin}
+            />
+            {onCancel ? (
+              <AppButton
+                title="Cancel Owner Switch"
+                variant="ghost"
+                onPress={onCancel}
+              />
+            ) : null}
+          </View>
         </View>
       </SafeAreaView>
     </View>

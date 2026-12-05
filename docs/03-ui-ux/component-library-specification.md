@@ -173,6 +173,6 @@
    - `SettingsRow`: `{ icon: AppIconName; title: string; subtitle?: string; badgeText?: string; badgeTone?: UiStatusTone; danger?: boolean; rightSlot?: ReactNode; onPress?: () => void; disabled?: boolean; testID?: string }` (`>= 48 dp`).
 8. **`StateBanner` (`RED-003.9`):**
    - Props: `{ kind: 'offline' | 'readonly' | 'archived' | 'error' | 'success' | 'info' | 'disabled'; title: string; description?: string; actionLabel?: string; onAction?: () => void; testID?: string }`.
-9. **`BottomTabBar` (`RED-003.10`):**
+9. **`BottomTabBar` (`RED-003.10` -> Wired in `RED-004`):**
    - Props: `{ activeTab: MainTabKey; onSelectTab: (tab: MainTabKey) => void; includeBottomSafeArea?: boolean; testID?: string }`.
-   - Renders `CANONICAL_BOTTOM_TABS` (`Home`, `Money`, `Team`, `Reports`, `More`) strictly preserving navigation contracts (`src/navigation/types.ts`), with `48 dp+` touch targets, `AppIcon`, and active `primarySoft` highlight. *(Wiring into `WorkspaceShellScreen.tsx` is scheduled for `RED-004`, not `RED-003`.)*
+   - Renders `CANONICAL_BOTTOM_TABS` (`Home`, `Money`, `Team`, `Reports`, `More`) strictly preserving navigation contracts (`src/navigation/types.ts`), with `48 dp+` touch targets, `AppIcon`, and active `primarySoft` highlight. Wired into [WorkspaceShellScreen.tsx](file:///d:/learning/RUVILO/src/navigation/WorkspaceShellScreen.tsx) during `RED-004`.

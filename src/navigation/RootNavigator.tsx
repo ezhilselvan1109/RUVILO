@@ -62,7 +62,7 @@ export function RootNavigator() {
     <NavigationContainer>
       <StatusBar
         barStyle={mode === 'light' ? 'dark-content' : 'light-content'}
-        backgroundColor={tokens.colors.surface}
+        backgroundColor={isLocked || !hasOwners ? tokens.colors.background : tokens.colors.surface}
       />
       {!hasOwners ? (
         <BottomSheetPortalProvider>

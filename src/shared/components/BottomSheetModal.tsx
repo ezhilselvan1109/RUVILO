@@ -170,18 +170,21 @@ export function BottomSheetModal({
     onContainerLayout: handleBackdropLayout,
   } = useKeyboardOverlap(visible && !isDisabledInPortal);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!visible || isDisabledInPortal) {
       return;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
+      onCloseRef.current();
       return true;
     });
     return () => {
       sub.remove();
     };
-  }, [visible, isDisabledInPortal, onClose]);
+  }, [visible, isDisabledInPortal]);
 
   const effectiveHeight = Math.max(240, backdropHeight - keyboardOverlapPadding);
   const effectiveRatio = keyboardOpen ? Math.max(maxHeightRatio, 0.94) : maxHeightRatio;
