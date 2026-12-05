@@ -3,7 +3,7 @@
 **Task:** `RED-003 — Shared Component Library`  
 **Branch:** `ui-redesign`  
 **Approval Reference:** [REDESIGN-APPROVAL-RECORD.md](file:///d:/learning/RUVILO/docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md) (`D1`–`D5`)  
-**Status:** `COMPLETED / OWNER_APPROVAL_PENDING` *(Authorized on `2026-12-05`; stopped cleanly before `RED-004` awaiting Owner review.)*
+**Status:** `COMPLETED / OWNER_APPROVAL_PENDING` *(Implementation submitted for owner review on `2026-12-05`; owner acceptance not yet recorded. RED-004 remains unauthorized.)*
 
 ---
 
