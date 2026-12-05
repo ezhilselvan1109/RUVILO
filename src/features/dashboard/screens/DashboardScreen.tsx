@@ -13,11 +13,15 @@ import type {
 import type { DashboardSnapshotQueryResult } from '@features/dashboard/use-cases/GetDashboardSnapshotUseCase';
 import {
   AppButton,
+  AppIcon,
+  type AppIconName,
   BottomSheetModal,
   EmptyState,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
   MetricCard,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
@@ -52,6 +56,15 @@ const ACTIVITY_TYPE_LABEL: Record<DashboardActivityType, string> = {
   CASH_ADJUSTMENT: 'Cash Adjustment',
   SALARY_ADVANCE: 'Salary Advance',
   ADVANCE_REPAYMENT: 'Advance Repayment',
+};
+
+const ACTIVITY_TYPE_ICON: Record<DashboardActivityType, AppIconName> = {
+  INCOME: 'wallet',
+  EXPENSE: 'sliders',
+  SALARY_PAYMENT: 'payroll',
+  CASH_ADJUSTMENT: 'refresh',
+  SALARY_ADVANCE: 'users',
+  ADVANCE_REPAYMENT: 'check',
 };
 
 function formatSafeDisplayDate(isoDate: string): string {
@@ -199,6 +212,7 @@ export function DashboardScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={{
         padding: tokens.spacing.md,
         gap: tokens.spacing.md,
@@ -207,6 +221,7 @@ export function DashboardScreen({
     >
       {!activeBusinessId ? (
         <EmptyState
+          icon="building"
           title="No Active Business Workspace"
           description={`Owner "${activeOwnerName ?? 'Active Owner'}" has no active business selected. Create a business or switch from an existing one.`}
           actionLabel="+ Create First Business"
@@ -216,47 +231,92 @@ export function DashboardScreen({
         />
       ) : (
         <>
-          {/* Workspace Header Card */}
+          {/* Workspace Context Card */}
           <ListCard padding="md">
             <View style={{ gap: tokens.spacing.sm }}>
-              <View style={styles.rowBetween}>
+              <View style={styles.workspaceHeader}>
+                <View
+                  style={[
+                    styles.workspaceIcon,
+                    {
+                      backgroundColor: tokens.colors.primarySoft,
+                      borderColor: tokens.colors.border,
+                      borderRadius: tokens.radius.medium,
+                    },
+                  ]}
+                >
+                  <AppIcon name="building" size={20} color={tokens.colors.primary} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}
+                    numberOfLines={1}
+                    style={{
+                      color: tokens.colors.textPrimary,
+                      fontSize: tokens.typography.headingLg.fontSize,
+                      fontWeight: '700',
+                    }}
                   >
                     {activeBusinessName}
                   </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 12, marginTop: 2 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                      marginTop: 2,
+                    }}
+                  >
                     Owner: {activeOwnerName ?? 'Active Owner'} · Currency: {activeCurrency}
                   </Text>
                 </View>
                 <StatusPill
                   label={isArchivedBusiness ? 'Archived' : 'Active'}
                   tone={isArchivedBusiness ? 'neutral' : 'success'}
+                  iconName={isArchivedBusiness ? 'lock' : 'check'}
                 />
               </View>
 
               <View style={styles.pillWrap}>
-                <StatusPill label="Offline Ready · Encrypted" tone="info" />
+                <StatusPill label="Offline Ready · Encrypted" tone="info" iconName="shield" />
                 <StatusPill
                   label={pinEnabled ? 'App Lock: Enabled' : 'App Lock: Off'}
                   tone={pinEnabled ? 'success' : 'neutral'}
+                  iconName="lock"
                 />
               </View>
 
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                Categories: {incomeCategoryCount} Income · {expenseCategoryCount} Expense
-              </Text>
+              <View
+                style={[
+                  styles.categoryStrip,
+                  {
+                    backgroundColor: tokens.colors.surfaceTint,
+                    borderColor: tokens.colors.divider,
+                    borderRadius: tokens.radius.small,
+                  },
+                ]}
+              >
+                <AppIcon name="sliders" size={14} color={tokens.colors.primary} />
+                <Text
+                  style={{
+                    color: tokens.colors.textSecondary,
+                    fontSize: tokens.typography.captionSm.fontSize,
+                    fontWeight: '600',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  Categories: {incomeCategoryCount} Income · {expenseCategoryCount} Expense
+                </Text>
+              </View>
 
-              <View style={styles.btnPair}>
-                <View style={{ flex: 1 }}>
+              <View style={styles.responsiveBtnRow}>
+                <View style={styles.responsiveBtnItem}>
                   <AppButton
                     title="Edit / Archive Business"
                     variant="secondary"
                     onPress={() => onEditActiveBusiness(activeBusinessId)}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.responsiveBtnItem}>
                   <AppButton
                     title="Security & PIN"
                     variant="outline"
@@ -289,6 +349,7 @@ export function DashboardScreen({
               <AppButton
                 title="Retry"
                 variant="primary"
+                leftIcon="refresh"
                 onPress={() => {
                   loadDashboard().catch(() => undefined);
                 }}
@@ -310,27 +371,31 @@ export function DashboardScreen({
             <>
               {/* Empty Business Onboarding Card */}
               {!isArchivedBusiness && visibleSnapshot.hasEmptyBusinessData ? (
-                <ListCard padding="md" testID="home-empty-onboarding-card">
+                <ListCard padding="md" variant="tinted" testID="home-empty-onboarding-card">
                   <View style={{ gap: tokens.spacing.sm }}>
-                    <StatusPill label="Quick Start" tone="info" />
+                    <StatusPill label="Quick Start" tone="info" iconName="info" />
                     <Text
-                      style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: tokens.typography.headingMd.fontSize,
+                        fontWeight: '700',
+                      }}
                     >
                       Workspace Ready — Start Offline Tracking
                     </Text>
                     <Text
                       style={{
                         color: tokens.colors.textSecondary,
-                        fontSize: 13,
+                        fontSize: tokens.typography.captionSm.fontSize,
                         lineHeight: 19,
                       }}
                     >
                       Record your first income, add staff, or set opening cash. All business records stay encrypted offline on this device.
                     </Text>
                     {onRecordIncome || onAddEmployee ? (
-                      <View style={styles.btnPair}>
+                      <View style={styles.responsiveBtnRow}>
                         {onRecordIncome ? (
-                          <View style={{ flex: 1 }}>
+                          <View style={styles.responsiveBtnItem}>
                             <AppButton
                               title="+ Record First Income"
                               variant="primary"
@@ -340,7 +405,7 @@ export function DashboardScreen({
                           </View>
                         ) : null}
                         {onAddEmployee ? (
-                          <View style={{ flex: 1 }}>
+                          <View style={styles.responsiveBtnItem}>
                             <AppButton
                               title="+ Add Employee"
                               variant="outline"
@@ -355,9 +420,10 @@ export function DashboardScreen({
                 </ListCard>
               ) : null}
 
-              {/* Hero Card: Physical Cash Balance (FIN-REC-001) */}
+              {/* 1. Hero Metric: Physical Cash Balance (FIN-REC-001) */}
               <MetricCard
                 title="Physical Cash Balance"
+                iconName="wallet"
                 formattedAmount={formatMinorUnits(
                   visibleSnapshot.todaySummary.physicalCashBalancePaise,
                   activeCurrency
@@ -389,19 +455,119 @@ export function DashboardScreen({
                 />
               ) : null}
 
+              {/* Quick Actions Command Grid (FR-DASH-002) */}
+              {hasQuickActions ? (
+                <ListCard padding="md">
+                  <View style={{ gap: tokens.spacing.mdCompact }}>
+                    <SectionHeader
+                      title="Quick Actions"
+                      subtitle={
+                        isArchivedBusiness
+                          ? 'Mutations locked for archived workspace'
+                          : '1-tap offline business workflows'
+                      }
+                    />
+
+                    {onMarkAttendance || onRecordIncome ? (
+                      <View style={styles.btnPair}>
+                        {onMarkAttendance ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="Mark Attendance"
+                              variant="primary"
+                              disabled={isArchivedBusiness}
+                              onPress={onMarkAttendance}
+                              testID="home-mark-attendance-btn"
+                            />
+                          </View>
+                        ) : null}
+                        {onRecordIncome ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="+ Record Income"
+                              variant="primary"
+                              disabled={isArchivedBusiness}
+                              onPress={onRecordIncome}
+                              testID="home-record-income-btn"
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {onRecordExpense || onOpenAdvances ? (
+                      <View style={styles.btnPair}>
+                        {onRecordExpense ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="+ Record Expense"
+                              variant="outline"
+                              disabled={isArchivedBusiness}
+                              onPress={onRecordExpense}
+                              testID="home-record-expense-btn"
+                            />
+                          </View>
+                        ) : null}
+                        {onOpenAdvances ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="Issue Advance"
+                              variant="outline"
+                              disabled={isArchivedBusiness}
+                              onPress={onOpenAdvances}
+                              testID="home-salary-advances-btn"
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {onOpenPayroll || onOpenCashDrawer ? (
+                      <View style={styles.btnPair}>
+                        {onOpenPayroll ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title={isArchivedBusiness ? 'Payroll Runs' : 'Run Payroll'}
+                              variant="secondary"
+                              onPress={onOpenPayroll}
+                              testID="home-payroll-runs-btn"
+                            />
+                          </View>
+                        ) : null}
+                        {onOpenCashDrawer ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="Cash Drawer"
+                              variant="outline"
+                              disabled={isArchivedBusiness}
+                              onPress={onOpenCashDrawer}
+                              testID="home-cash-drawer-btn"
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {onOpenMoneyTab ? (
+                      <AppButton
+                        title="Money & Cash"
+                        variant="tertiary"
+                        rightIcon="chevronRight"
+                        onPress={onOpenMoneyTab}
+                        testID="home-open-money-btn"
+                      />
+                    ) : null}
+                  </View>
+                </ListCard>
+              ) : null}
+
               {/* Cumulative Channel Closing Balances */}
               <ListCard padding="md" testID="home-cumulative-channels-card">
                 <View style={{ gap: tokens.spacing.sm }}>
-                  <View style={styles.rowBetween}>
-                    <Text
-                      style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}
-                    >
-                      Cumulative Channel Balances
-                    </Text>
-                    <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                      As of {formatSafeDisplayDate(visibleSnapshot.referenceToday)}
-                    </Text>
-                  </View>
+                  <SectionHeader
+                    title="Cumulative Channel Balances"
+                    subtitle={`As of ${formatSafeDisplayDate(visibleSnapshot.referenceToday)}`}
+                  />
 
                   <View style={styles.channelGrid}>
                     {(
@@ -436,7 +602,7 @@ export function DashboardScreen({
                             {
                               borderColor: tokens.colors.border,
                               backgroundColor: tokens.colors.surfaceElevated,
-                              borderRadius: tokens.radius.md,
+                              borderRadius: tokens.radius.medium,
                             },
                           ]}
                         >
@@ -450,7 +616,7 @@ export function DashboardScreen({
                             <Text
                               style={{
                                 color: tokens.colors.textMuted,
-                                fontSize: 12,
+                                fontSize: tokens.typography.captionSm.fontSize,
                                 fontWeight: '600',
                               }}
                             >
@@ -463,7 +629,7 @@ export function DashboardScreen({
                             style={{
                               color:
                                 item.amount < 0 ? tokens.colors.warning : tokens.colors.textPrimary,
-                              fontSize: 15,
+                              fontSize: tokens.typography.bodyLg.fontSize,
                               fontWeight: '700',
                               fontVariant: ['tabular-nums'],
                             }}
@@ -477,182 +643,21 @@ export function DashboardScreen({
                 </View>
               </ListCard>
 
-              {/* Quick Actions (FR-DASH-002) */}
-              {hasQuickActions ? (
-                <View style={{ gap: 10 }}>
-                  {onMarkAttendance || onRecordIncome ? (
-                    <View style={styles.btnPair}>
-                      {onMarkAttendance ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="Mark Attendance"
-                            variant="primary"
-                            disabled={isArchivedBusiness}
-                            onPress={onMarkAttendance}
-                            testID="home-mark-attendance-btn"
-                          />
-                        </View>
-                      ) : null}
-                      {onRecordIncome ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="+ Record Income"
-                            variant="primary"
-                            disabled={isArchivedBusiness}
-                            onPress={onRecordIncome}
-                            testID="home-record-income-btn"
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {onRecordExpense || onOpenAdvances ? (
-                    <View style={styles.btnPair}>
-                      {onRecordExpense ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="+ Record Expense"
-                            variant="outline"
-                            disabled={isArchivedBusiness}
-                            onPress={onRecordExpense}
-                            testID="home-record-expense-btn"
-                          />
-                        </View>
-                      ) : null}
-                      {onOpenAdvances ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="Issue Advance"
-                            variant="outline"
-                            disabled={isArchivedBusiness}
-                            onPress={onOpenAdvances}
-                            testID="home-salary-advances-btn"
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {onOpenPayroll || onOpenCashDrawer ? (
-                    <View style={styles.btnPair}>
-                      {onOpenPayroll ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title={isArchivedBusiness ? 'Payroll Runs' : 'Run Payroll'}
-                            variant="secondary"
-                            onPress={onOpenPayroll}
-                            testID="home-payroll-runs-btn"
-                          />
-                        </View>
-                      ) : null}
-                      {onOpenCashDrawer ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="Cash Drawer"
-                            variant="outline"
-                            disabled={isArchivedBusiness}
-                            onPress={onOpenCashDrawer}
-                            testID="home-cash-drawer-btn"
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {onOpenMoneyTab ? (
-                    <AppButton
-                      title="Money & Cash"
-                      variant="secondary"
-                      onPress={onOpenMoneyTab}
-                      testID="home-open-money-btn"
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-
-              {/* Today's Financial Snapshot */}
+              {/* This Month Financial Summary — 4 Separate FIN-REC-001 Metrics */}
               <View style={{ gap: tokens.spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <Text
-                    style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}
-                  >
-                    Today&apos;s Financial Snapshot
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                    {formatSafeDisplayDate(visibleSnapshot.referenceToday)}
-                  </Text>
-                </View>
+                <SectionHeader
+                  title="This Month Financial Summary"
+                  subtitle={`${formatSafeDisplayDate(visibleSnapshot.monthStartDate)} – ${formatSafeDisplayDate(visibleSnapshot.referenceToday)}`}
+                  onInfoPress={() => setShowFinRecInfo(true)}
+                  infoAccessibilityLabel="Explain Financial Metrics Policy"
+                />
 
                 <View style={styles.btnPair}>
                   <View style={{ flex: 1 }}>
                     <MetricCard
                       compact
-                      title="Today Income"
-                      formattedAmount={formatMinorUnits(
-                        visibleSnapshot.todaySummary.finRec.totalActiveIncomePaise,
-                        activeCurrency
-                      )}
-                      accentColor={tokens.colors.success}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <MetricCard
-                      compact
-                      title="Today Paid Exp."
-                      formattedAmount={formatMinorUnits(
-                        visibleSnapshot.todaySummary.finRec.nonSalaryExpensePaise +
-                          visibleSnapshot.todaySummary.finRec.paidSalaryExpensePaise,
-                        activeCurrency
-                      )}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.btnPair}>
-                  <View style={{ flex: 1 }}>
-                    <MetricCard
-                      compact
-                      title="Today Cash Net"
-                      formattedAmount={formatSignedCurrency(
-                        visibleSnapshot.todaySummary.channels.CASH.netPaise,
-                        'NET',
-                        activeCurrency
-                      )}
-                      accentColor={tokens.colors.channels.cash}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <MetricCard
-                      compact
-                      title="Today Op. Surplus"
-                      formattedAmount={formatMinorUnits(
-                        visibleSnapshot.todaySummary.finRec.operatingSurplusPaise,
-                        activeCurrency
-                      )}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              {/* This Month Financial Summary (FIN-REC-001) */}
-              <View style={{ gap: tokens.spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <Text
-                    style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}
-                  >
-                    This Month Financial Summary
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                    {formatSafeDisplayDate(visibleSnapshot.monthStartDate)} –{' '}
-                    {formatSafeDisplayDate(visibleSnapshot.referenceToday)}
-                  </Text>
-                </View>
-
-                <View style={styles.btnPair}>
-                  <View style={{ flex: 1 }}>
-                    <MetricCard
-                      compact
+                      tint="primary"
+                      iconName="chart"
                       title="Operating Surplus"
                       formattedAmount={formatMinorUnits(
                         visibleSnapshot.monthSummary.finRec.operatingSurplusPaise,
@@ -667,6 +672,12 @@ export function DashboardScreen({
                   <View style={{ flex: 1 }}>
                     <MetricCard
                       compact
+                      tint={
+                        visibleSnapshot.monthSummary.finRec.cashBasisNetProfitPaise < 0
+                          ? 'warning'
+                          : 'success'
+                      }
+                      iconName="wallet"
                       title="Cash-Basis Net Profit"
                       formattedAmount={formatMinorUnits(
                         visibleSnapshot.monthSummary.finRec.cashBasisNetProfitPaise,
@@ -680,6 +691,8 @@ export function DashboardScreen({
 
                 <MetricCard
                   compact
+                  tint="warning"
+                  iconName="payroll"
                   title="Payable Salaries (Shown Separately)"
                   formattedAmount={formatMinorUnits(
                     visibleSnapshot.monthSummary.finRec.payableSalariesPaise,
@@ -693,20 +706,10 @@ export function DashboardScreen({
 
                 <ListCard padding="md" testID="home-month-channels-card">
                   <View style={{ gap: tokens.spacing.sm }}>
-                    <View style={styles.rowBetween}>
-                      <Text
-                        style={{
-                          color: tokens.colors.textPrimary,
-                          fontSize: 15,
-                          fontWeight: '700',
-                        }}
-                      >
-                        This Month Channel Movement
-                      </Text>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                        In / Out / Net
-                      </Text>
-                    </View>
+                    <SectionHeader
+                      title="This Month Channel Movement"
+                      subtitle="In / Out / Net across all sources"
+                    />
 
                     <View style={styles.channelGrid}>
                       {CHANNEL_META.map((ch) => (
@@ -723,24 +726,107 @@ export function DashboardScreen({
                 </ListCard>
               </View>
 
+              {/* Today's Financial Snapshot */}
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Today's Financial Snapshot"
+                  subtitle={formatSafeDisplayDate(visibleSnapshot.referenceToday)}
+                />
+
+                <View style={styles.btnPair}>
+                  <View style={{ flex: 1 }}>
+                    <MetricCard
+                      compact
+                      tint="success"
+                      iconName="wallet"
+                      title="Today Income"
+                      formattedAmount={formatMinorUnits(
+                        visibleSnapshot.todaySummary.finRec.totalActiveIncomePaise,
+                        activeCurrency
+                      )}
+                      accentColor={tokens.colors.success}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <MetricCard
+                      compact
+                      iconName="sliders"
+                      title="Today Paid Exp."
+                      formattedAmount={formatMinorUnits(
+                        visibleSnapshot.todaySummary.finRec.nonSalaryExpensePaise +
+                          visibleSnapshot.todaySummary.finRec.paidSalaryExpensePaise,
+                        activeCurrency
+                      )}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.btnPair}>
+                  <View style={{ flex: 1 }}>
+                    <MetricCard
+                      compact
+                      iconName="wallet"
+                      title="Today Cash Net"
+                      formattedAmount={formatSignedCurrency(
+                        visibleSnapshot.todaySummary.channels.CASH.netPaise,
+                        'NET',
+                        activeCurrency
+                      )}
+                      accentColor={tokens.colors.channels.cash}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <MetricCard
+                      compact
+                      tint="primary"
+                      iconName="chart"
+                      title="Today Op. Surplus"
+                      formattedAmount={formatMinorUnits(
+                        visibleSnapshot.todaySummary.finRec.operatingSurplusPaise,
+                        activeCurrency
+                      )}
+                    />
+                  </View>
+                </View>
+              </View>
+
               {/* Today's Attendance Summary */}
               <ListCard padding="md" testID="home-attendance-card">
                 <View style={{ gap: tokens.spacing.sm }}>
                   <View style={styles.rowBetween}>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          color: tokens.colors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: '700',
-                        }}
+                    <View style={styles.cardHeaderLeft}>
+                      <View
+                        style={[
+                          styles.sectionIconBox,
+                          {
+                            backgroundColor: tokens.colors.primarySoft,
+                            borderRadius: tokens.radius.small,
+                          },
+                        ]}
                       >
-                        Today&apos;s Attendance
-                      </Text>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 12, marginTop: 2 }}>
-                        Active Staff: {visibleSnapshot.attendance.activeEmployeeCount} ·{' '}
-                        {formatSafeDisplayDate(visibleSnapshot.attendance.referenceDate)}
-                      </Text>
+                        <AppIcon name="calendar" size={16} color={tokens.colors.primary} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={{
+                            color: tokens.colors.textPrimary,
+                            fontSize: tokens.typography.headingMd.fontSize,
+                            fontWeight: '700',
+                          }}
+                        >
+                          Today&apos;s Attendance
+                        </Text>
+                        <Text
+                          style={{
+                            color: tokens.colors.textMuted,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            marginTop: 2,
+                          }}
+                        >
+                          Active Staff: {visibleSnapshot.attendance.activeEmployeeCount} ·{' '}
+                          {formatSafeDisplayDate(visibleSnapshot.attendance.referenceDate)}
+                        </Text>
+                      </View>
                     </View>
                     <StatusPill
                       label={`${visibleSnapshot.attendance.markedCount} / ${visibleSnapshot.attendance.activeEmployeeCount} Marked`}
@@ -799,11 +885,28 @@ export function DashboardScreen({
               <ListCard padding="md" testID="home-open-advances-card">
                 <View style={{ gap: 6 }}>
                   <View style={styles.rowBetween}>
-                    <Text
-                      style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}
-                    >
-                      Open Salary Advances
-                    </Text>
+                    <View style={styles.cardHeaderLeft}>
+                      <View
+                        style={[
+                          styles.sectionIconBox,
+                          {
+                            backgroundColor: tokens.colors.warningBg,
+                            borderRadius: tokens.radius.small,
+                          },
+                        ]}
+                      >
+                        <AppIcon name="payroll" size={16} color={tokens.colors.warning} />
+                      </View>
+                      <Text
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: tokens.typography.headingMd.fontSize,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Open Salary Advances
+                      </Text>
+                    </View>
                     <StatusPill
                       label={`${visibleSnapshot.openAdvances.openAdvanceCount} Active`}
                       tone={
@@ -812,6 +915,8 @@ export function DashboardScreen({
                     />
                   </View>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={{
                       color: tokens.colors.textPrimary,
                       fontSize: tokens.typography.headingLg.fontSize,
@@ -824,7 +929,7 @@ export function DashboardScreen({
                       activeCurrency
                     )}
                   </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+                  <Text style={{ color: tokens.colors.textMuted, fontSize: tokens.typography.captionSm.fontSize }}>
                     Total outstanding employee advances (tracked separately from P&amp;L per FIN-REC-001)
                   </Text>
                 </View>
@@ -834,16 +939,38 @@ export function DashboardScreen({
               <ListCard padding="md" testID="home-recent-activity-card">
                 <View style={{ gap: tokens.spacing.sm }}>
                   <View style={styles.rowBetween}>
-                    <Text
-                      style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}
-                    >
-                      Recent Activity
-                    </Text>
+                    <View style={styles.cardHeaderLeft}>
+                      <View
+                        style={[
+                          styles.sectionIconBox,
+                          {
+                            backgroundColor: tokens.colors.primarySoft,
+                            borderRadius: tokens.radius.small,
+                          },
+                        ]}
+                      >
+                        <AppIcon name="chart" size={16} color={tokens.colors.primary} />
+                      </View>
+                      <Text
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: tokens.typography.headingMd.fontSize,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Recent Activity
+                      </Text>
+                    </View>
                     <StatusPill label="Latest 10" tone="neutral" />
                   </View>
 
                   {visibleSnapshot.recentActivities.length === 0 ? (
-                    <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
+                    <Text
+                      style={{
+                        color: tokens.colors.textMuted,
+                        fontSize: tokens.typography.bodyMd.fontSize,
+                      }}
+                    >
                       No recorded activity yet.
                     </Text>
                   ) : (
@@ -870,14 +997,33 @@ export function DashboardScreen({
         subtitle="Cash-basis management metrics, not accrual or tax accounting"
         onClose={() => setShowFinRecInfo(false)}
       >
-        <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-          • Physical Cash Balance reflects physical cash drawer inflows minus outflows.
+        <KeyValueRow
+          label="1. Cash Balance"
+          value="Physical drawer liquidity"
+          showDivider
+        />
+        <Text style={{ color: tokens.colors.textSecondary, fontSize: 13, lineHeight: 19 }}>
+          Strictly CASH drawer inflows minus outflows across Opening Cash, Adjustments, Cash Income, Cash Expenses, Cash Payroll, Advances, and Repayments.
         </Text>
-        <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-          • Cash-Basis Net Profit = Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses).
-        </Text>
-        <Text style={{ color: tokens.colors.warning, fontSize: 14, lineHeight: 20 }}>
-          • Payable Salaries (unpaid finalized payroll) and Salary Advances are tracked and shown separately.
+        <KeyValueRow
+          label="2. Operating Surplus"
+          value="Active Income − Paid Expenses"
+          valueTone="info"
+          showDivider
+        />
+        <KeyValueRow
+          label="3. Cash-Basis Net Profit"
+          value="Income − Non-Salary OpEx − Paid Salaries"
+          valueTone="success"
+          showDivider
+        />
+        <KeyValueRow
+          label="4. Payable Salaries"
+          value="Shown Separately"
+          valueTone="warning"
+        />
+        <Text style={{ color: tokens.colors.warning, fontSize: 13, lineHeight: 19 }}>
+          Unpaid finalized payroll obligations and employee Salary Advances are tracked separately and never mixed into Cash-Basis Net Profit.
         </Text>
       </BottomSheetModal>
     </ScrollView>
@@ -912,13 +1058,19 @@ function ChannelMovementCell({
         {
           borderColor: tokens.colors.border,
           backgroundColor: tokens.colors.surfaceElevated,
-          borderRadius: tokens.radius.md,
+          borderRadius: tokens.radius.medium,
         },
       ]}
     >
       <View style={styles.dotRow}>
         <View style={[styles.dot, { backgroundColor: dotColor }]} />
-        <Text style={{ color: tokens.colors.textMuted, fontSize: 12, fontWeight: '600' }}>
+        <Text
+          style={{
+            color: tokens.colors.textMuted,
+            fontSize: tokens.typography.captionSm.fontSize,
+            fontWeight: '600',
+          }}
+        >
           {label}
         </Text>
       </View>
@@ -927,7 +1079,7 @@ function ChannelMovementCell({
         adjustsFontSizeToFit
         style={{
           color: tokens.colors.textPrimary,
-          fontSize: 15,
+          fontSize: tokens.typography.bodyLg.fontSize,
           fontWeight: '700',
           fontVariant: ['tabular-nums'],
         }}
@@ -935,6 +1087,8 @@ function ChannelMovementCell({
         {netFormatted}
       </Text>
       <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
         style={{
           color: tokens.colors.textMuted,
           fontSize: 11,
@@ -969,7 +1123,7 @@ function AttendanceStatTile({
         {
           borderColor: tokens.colors.border,
           backgroundColor: tokens.colors.surfaceElevated,
-          borderRadius: tokens.radius.md,
+          borderRadius: tokens.radius.medium,
         },
       ]}
     >
@@ -999,11 +1153,15 @@ function ReadOnlyRecentActivityRow({
 }) {
   const { tokens } = useAppTheme();
   const typeLabel = ACTIVITY_TYPE_LABEL[item.activityType];
+  const iconName = ACTIVITY_TYPE_ICON[item.activityType];
   const channelMeta = CHANNEL_BY_METHOD[item.paymentMethod];
   const channelColor = tokens.colors.channels[channelMeta.colorKey];
   const displayDate = formatSafeDisplayDate(item.transactionDate);
   const signedAmount = formatSignedCurrency(item.amountPaise, item.direction, currencyCode);
-  const amountColor = item.direction === 'INFLOW' ? tokens.colors.success : tokens.colors.error;
+  const isInflow = item.direction === 'INFLOW';
+  const amountColor = isInflow ? tokens.colors.success : tokens.colors.error;
+  const iconBg = isInflow ? tokens.colors.successBg : tokens.colors.primarySoft;
+  const iconColor = isInflow ? tokens.colors.success : tokens.colors.primary;
   const a11yLabel = `${typeLabel}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}, ${channelMeta.label}, ${displayDate}, ${signedAmount}`;
 
   return (
@@ -1015,12 +1173,21 @@ function ReadOnlyRecentActivityRow({
         {
           borderColor: tokens.colors.border,
           backgroundColor: tokens.colors.surfaceElevated,
-          borderRadius: tokens.radius.md,
+          borderRadius: tokens.radius.medium,
           paddingHorizontal: tokens.spacing.mdCompact,
           paddingVertical: tokens.spacing.sm,
         },
       ]}
     >
+      <View
+        style={[
+          styles.activityIconBox,
+          { backgroundColor: iconBg, borderRadius: tokens.radius.small },
+        ]}
+      >
+        <AppIcon name={iconName} size={16} color={iconColor} />
+      </View>
+
       <View style={styles.activityLeft}>
         <Text
           numberOfLines={1}
@@ -1061,11 +1228,15 @@ function ReadOnlyRecentActivityRow({
       </View>
 
       <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
         style={{
           color: amountColor,
           fontSize: tokens.typography.bodyMd.fontSize,
           fontWeight: '700',
           fontVariant: ['tabular-nums'],
+          maxWidth: '38%',
+          textAlign: 'right',
         }}
       >
         {signedAmount}
@@ -1080,6 +1251,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  workspaceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  workspaceIcon: {
+    width: 42,
+    height: 42,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  sectionIconBox: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  responsiveBtnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  responsiveBtnItem: {
+    flexGrow: 1,
+    minWidth: 180,
   },
   btnPair: {
     flexDirection: 'row',
@@ -1096,7 +1308,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   channelTile: {
-    width: '48%',
+    flexBasis: '48%',
+    flexGrow: 1,
     borderWidth: 1,
     padding: 10,
     gap: 4,
@@ -1123,6 +1336,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+  },
+  activityIconBox: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   activityLeft: {
     flex: 1,

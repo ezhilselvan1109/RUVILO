@@ -1438,4 +1438,118 @@ describe('W4-F2 / F2-T04 DashboardScreen, SettingsHubScreen & WorkspaceShellScre
     expect(collectText(lightTree)).toContain('Physical Cash Balance');
     expect(collectText(lightTree)).toContain('₹5,000.00');
   });
+
+  test('13. RED-006 layout: FIN-REC-001 explainer modal KeyValueRows, Quick Actions SectionHeader, large currency values & 360dp responsive header buttons', async () => {
+    const largeSnapshot = computeDashboardSnapshot({
+      referenceToday: '2026-12-05' as BusinessDate,
+      activeEmployeeCount: 15,
+      todayAttendanceRows: [
+        { status: 'PRESENT', isPaid: true },
+        { status: 'ABSENT', isPaid: false },
+      ],
+      cumulativeNetByMethod: {
+        CASH: 1_234_567_89,
+        UPI: 2_345_678_90,
+        BANK: 3_456_789_01,
+        CARD: 120_000,
+      },
+      todayTotals: {
+        paymentAggregates: [
+          { paymentMethod: 'CASH', direction: 'INFLOW', sourceType: 'INCOME', totalPaise: 800_000 },
+        ],
+        activeIncomePaise: 800_000,
+        nonSalaryExpensePaise: 150_000,
+        paidSalaryExpensePaise: 0,
+      },
+      monthTotals: {
+        paymentAggregates: [
+          { paymentMethod: 'CASH', direction: 'INFLOW', sourceType: 'INCOME', totalPaise: 9_876_543_21 },
+          { paymentMethod: 'BANK', direction: 'OUTFLOW', sourceType: 'EXPENSE', totalPaise: 4_567_890_12 },
+        ],
+        activeIncomePaise: 9_876_543_21,
+        nonSalaryExpensePaise: 4_567_890_12,
+        paidSalaryExpensePaise: 1_234_567_89,
+      },
+      payableSalariesPaise: 987_654_32,
+      openAdvanceCount: 3,
+      openAdvanceOutstandingPaise: 250_000,
+      recentActivities: [makeActivity(1, { amountPaise: 1_234_567_89 })],
+    });
+    mockGetDashboardSnapshotExecute.mockResolvedValue({
+      ...largeSnapshot,
+      isArchivedBusiness: false,
+    });
+
+    const app = await mountAndFlush(() => <DashboardScreen {...makeDashboardCallbacks()} />);
+    const tree = app.getTree();
+    const text = collectText(tree);
+
+    // 1. All 4 FIN-REC-001 metrics remain independent and visible
+    expect(text).toContain('Physical Cash Balance');
+    expect(text).toContain('₹12,34,567.89');
+    expect(text).toContain('Operating Surplus');
+    expect(text).toContain('₹40,74,085.20');
+    expect(text).toContain('Cash-Basis Net Profit');
+    expect(text).toContain('Payable Salaries (Shown Separately)');
+    expect(text).toContain('₹9,87,654.32');
+    expect(text).toContain('Quick Actions');
+
+    // 2. Monetary figures use single-line auto-fit + tabular-nums to prevent overflow on 360dp viewports
+    const tabularAmountTexts = findNodes(tree, (node) => {
+      if (node.type !== 'Text') return false;
+      const style = flattenStyle(node.props.style);
+      return (
+        Array.isArray(style.fontVariant) &&
+        style.fontVariant.includes('tabular-nums') &&
+        node.props.adjustsFontSizeToFit === true &&
+        node.props.numberOfLines === 1
+      );
+    });
+    expect(tabularAmountTexts.length).toBeGreaterThanOrEqual(4);
+
+    // 3. Workspace header buttons use responsive wrapping (minWidth >= 180) and >=48dp targets
+    const editBusinessBtn = findNodes(
+      tree,
+      (node) => node.type === 'Pressable' && collectText(node).includes('Edit / Archive Business')
+    )[0];
+    const securityPinBtn = findNodes(
+      tree,
+      (node) => node.type === 'Pressable' && collectText(node).includes('Security & PIN')
+    )[0];
+    expect(editBusinessBtn).toBeDefined();
+    expect(securityPinBtn).toBeDefined();
+    expect(extractTouchDimensions(editBusinessBtn).minHeight).toBeGreaterThanOrEqual(48);
+    expect(extractTouchDimensions(securityPinBtn).minHeight).toBeGreaterThanOrEqual(48);
+
+    const responsiveButtonContainers = findNodes(tree, (node) => {
+      if (node.type !== 'View') return false;
+      const style = flattenStyle(node.props.style);
+      return (
+        typeof style.minWidth === 'number' &&
+        style.minWidth >= 180 &&
+        collectText(node).includes('Edit / Archive Business')
+      );
+    });
+    expect(responsiveButtonContainers.length).toBeGreaterThan(0);
+
+    // 4. Pressing hero info icon opens FIN-REC-001 explainer BottomSheetModal with structured KeyValueRows
+    const infoBtn = findNodes(
+      tree,
+      (node) =>
+        node.type === 'Pressable' &&
+        node.props.accessibilityLabel === 'Explain Physical Cash Balance'
+    )[0];
+    expect(infoBtn).toBeDefined();
+    expect(extractTouchDimensions(infoBtn).minHeight).toBeGreaterThanOrEqual(48);
+    expect(extractTouchDimensions(infoBtn).minWidth).toBeGreaterThanOrEqual(48);
+
+    (infoBtn.props.onPress as () => void)();
+    const modalTree = await app.flush();
+    const modalText = collectText(modalTree);
+    expect(modalText).toContain('Financial Metrics Policy (FIN-REC-001)');
+    expect(modalText).toContain('1. Cash Balance');
+    expect(modalText).toContain('2. Operating Surplus');
+    expect(modalText).toContain('3. Cash-Basis Net Profit');
+    expect(modalText).toContain('4. Payable Salaries');
+  });
 });
