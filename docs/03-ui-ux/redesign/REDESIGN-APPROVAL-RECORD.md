@@ -365,3 +365,32 @@ This decision does not waive any existing RED-005 onboarding or biometric QA exc
 **RED-007 gate:** The previously recorded sequential authorization for RED-007 through RED-015 remains valid. RED-007 is now **AUTHORIZED / UNBLOCKED / NOT_STARTED**. This closure does not itself start RED-007. The project owner must still explicitly instruct the start of RED-007. RED-008 through RED-015 remain blocked by their immediate predecessor approval gates.
 
 This closure does not waive the documented RED-005 onboarding walkthrough and physical biometric QA exceptions, and it does not independently certify reported tests or device evidence.
+
+
+## 16. RED-007 Owner Approval — Employee and Attendance
+
+**Owner decision:** The project owner explicitly approves the RED-007 Employee and Attendance UI redesign on **2026-12-05**, based on the submitted implementation report and the implementation evidence on the `ui-redesign` branch.
+
+- **Implementation commit:** `743a4926caa615d6ebe4957cb650d8c7d4227e44`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md`
+- **Implementation status:** `COMPLETED`
+- **Owner review:** `OWNER_APPROVED`
+- **Owner acceptance:** `OWNER_APPROVED` (`2026-12-05`)
+
+### Accepted scope
+
+The owner accepts the visual redesign of Employee Directory, Employee Profile, Attendance Board, and Attendance History, including the reported reuse of shared UI components and the accompanying UI tests. The implementation report records text-only employee presentation and preservation of schema v3, repositories/use cases/domain policies, salary/payroll behavior, app lock, backup/restore, navigation routes, and the canonical five bottom tabs.
+
+### Evidence and limitations retained
+
+The implementation report records `36/36` Jest suites and `164/164` tests passing, TypeScript and ESLint with zero errors/warnings, a successful Android `arm64-v8a` Release APK build, and OPPO A16 live visual QA for the four screen groups and audit sheet. These are accepted as submitted implementation evidence; this approval does not claim that the assistant independently reran tests or reproduced the device QA.
+
+The report also records that live Dark Ledger screenshots for the secondary stack screens and an Attendance History Summary-tab device screenshot were not separately captured; profile edit layout and Dark Ledger compatibility were verified through automated tests. These evidence limitations remain documented and are not represented as completed physical-device checks.
+
+### Sequential execution gate
+
+**RED-007:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-008 — Salary Configuration and Templates:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`, under the previously recorded sequential authorization for RED-008 through RED-015. This approval removes the RED-007 predecessor gate only. It does not start RED-008; the project owner must provide its explicit start instruction. All later tasks remain sequentially gated by their immediate predecessor's owner acceptance.
+
+This decision does not waive the previously documented RED-005 onboarding and physical biometric QA exceptions, nor does it authorize changes outside the exact task scopes and existing D1–D5 governance constraints.
