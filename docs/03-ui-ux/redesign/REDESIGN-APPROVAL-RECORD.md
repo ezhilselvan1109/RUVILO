@@ -200,10 +200,27 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 ## 9. RED-005 Authorization Status — Onboarding & App Lock
 
 **Task:** `RED-005 — Onboarding & App Lock`  
-**Implementation status:** `NOT_STARTED`  
+**Implementation status:** `APPROVAL_PENDING`  
 **Owner authorization:** `AUTHORIZED`  
 **Recorded:** `2026-12-05`
 
 The project owner explicitly authorized RED-005 on `2026-12-05` in this conversation. Implementation may begin within the exact scope and constraints defined for RED-005 in `REDESIGN-WORKFLOW.md`.
 
 **Execution boundary:** This authorization applies only to RED-005. It does not authorize RED-006 or any later redesign task. Preserve all existing authentication, PIN, biometric, lockout, relock, foreground/background, and privacy behavior; do not alter database schema, business rules, repositories, use cases, backup protocols, or route contracts.
+
+
+## 10. RED-005 Implementation Submitted for Owner Review
+
+**Implementation commit:** `fd56f9e6136a88e0cd0b676eb2c769498b6162b7`  
+**Implementation report:** [RED-005-IMPLEMENTATION-REPORT.md](RED-005-IMPLEMENTATION-REPORT.md)  
+**Submitted status:** `APPROVAL_PENDING`  
+**Owner acceptance:** `PENDING`  
+**Submitted:** `2026-12-05`
+
+The implementation report records passing TypeScript, ESLint, and the full Jest suite (`35/35` suites; `158/158` tests), successful Android prebuild and `arm64-v8a` Release APK build, plus OPPO A16 live App Lock and privacy-guard verification.
+
+**Outstanding verification limitations retained from the report:**
+- Fresh `OnboardingScreen` walkthrough was not performed on the physical device because the device already has initialized owner/business records; automated test coverage is reported.
+- Physical biometric fingerprint authentication remains `NOT_VERIFIED`.
+
+This entry records submission evidence only. It does not constitute owner approval. RED-005 must remain `APPROVAL_PENDING` until the project owner explicitly accepts or requests changes. RED-006 and later tasks remain gated.
