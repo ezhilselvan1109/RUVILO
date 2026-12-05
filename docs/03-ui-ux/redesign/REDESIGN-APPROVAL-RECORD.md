@@ -139,7 +139,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 - RED-004 was subsequently and separately authorized by the project owner on `2026-12-05`; implementation may begin within the scope recorded in Section 8.
 - All tasks after RED-004 remain gated and require their own sequential review/authorization.
 
-**Current decision:** RED-003 owner-approved; RED-004 separately authorized; RED-005 and later tasks remain gated.
+**Current decision:** RED-003 and RED-004 owner-approved; RED-005 separately authorized; RED-006 and later tasks remain gated.
 
 ## 7. Current Redesign Workflow Status
 
@@ -164,9 +164,9 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 - **Owner acceptance:** The project owner explicitly accepts RED-004 as `OWNER_APPROVED` on `2026-12-05`, based on the submitted implementation report and its recorded automated/build evidence.
 - **Current RED-004 status:** `COMPLETED / OWNER_APPROVED`.
 - **Accepted QA limitation:** OPPO A16 physical-device QA remains `NOT VERIFIED`; acceptance does not claim device installation, runtime interaction checks, or screenshots were completed. Reconnection and device verification remain a follow-up QA item.
-- **RED-005 authorization:** `NOT_AUTHORIZED`. This acceptance does not authorize RED-005 or any subsequent redesign task. Each later task requires separate explicit owner authorization.
+- **RED-005 authorization:** `AUTHORIZED` separately by the project owner on `2026-12-05`. This does not authorize RED-006 or any subsequent redesign task.
 
-**Current workflow:** RED-003 completed & owner-approved → RED-004 completed & owner-approved (device QA gap recorded) → RED-005 `NOT_AUTHORIZED`.
+**Current workflow:** RED-003 completed & owner-approved → RED-004 completed & owner-approved (device QA gap recorded) → RED-005 `AUTHORIZED` (implementation not started).
 
 
 ## 8. RED-004 Owner Authorization — App Shell & Navigation Presentation
@@ -194,16 +194,16 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 
 **Owner acceptance recorded:** The project owner explicitly accepts the submitted RED-004 implementation on `2026-12-05`. The OPPO A16 physical-device QA gap remains visible as `NOT VERIFIED` and is not represented as passed.
 
-**Execution boundary:** RED-004 is accepted. RED-005 and later tasks remain `NOT_AUTHORIZED` until the project owner separately authorizes the next task. This acceptance does not authorize unrelated feature/business logic changes.
+**Execution boundary:** RED-004 is accepted and RED-005 is separately authorized. RED-006 and later tasks remain `NOT_AUTHORIZED` until separately authorized. This authorization does not permit unrelated feature/business logic changes.
 
 
 ## 9. RED-005 Authorization Status — Onboarding & App Lock
 
 **Task:** `RED-005 — Onboarding & App Lock`  
 **Implementation status:** `NOT_STARTED`  
-**Owner authorization:** `NOT_AUTHORIZED`  
+**Owner authorization:** `AUTHORIZED`  
 **Recorded:** `2026-12-05`
 
-The project owner has not authorized RED-005 to begin. No RED-005 implementation work may start, including onboarding presentation changes or App Lock visual redesign. Existing security behavior and the RED-004 AppLock implementation remain unchanged.
+The project owner explicitly authorized RED-005 on `2026-12-05` in this conversation. Implementation may begin within the exact scope and constraints defined for RED-005 in `REDESIGN-WORKFLOW.md`.
 
-**Execution gate:** Do not analyze implementation files for changes, design, implement, test, or commit RED-005 work until the project owner explicitly authorizes RED-005. RED-006 and all later redesign tasks also remain gated.
+**Execution boundary:** This authorization applies only to RED-005. It does not authorize RED-006 or any later redesign task. Preserve all existing authentication, PIN, biometric, lockout, relock, foreground/background, and privacy behavior; do not alter database schema, business rules, repositories, use cases, backup protocols, or route contracts.
