@@ -166,7 +166,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 - **Accepted QA limitation:** OPPO A16 physical-device QA remains `NOT VERIFIED`; acceptance does not claim device installation, runtime interaction checks, or screenshots were completed. Reconnection and device verification remain a follow-up QA item.
 - **RED-005 authorization:** `NOT_AUTHORIZED`. This acceptance does not authorize RED-005 or any subsequent redesign task. Each later task requires separate explicit owner authorization.
 
-**Current workflow:** RED-003 completed & owner-approved → RED-004 implementation submitted and owner-approved with device QA gap recorded → RED-005 remains not authorized.
+**Current workflow:** RED-003 completed & owner-approved → RED-004 completed & owner-approved (device QA gap recorded) → RED-005 `NOT_AUTHORIZED`.
 
 
 ## 8. RED-004 Owner Authorization — App Shell & Navigation Presentation
@@ -195,3 +195,15 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 **Owner acceptance recorded:** The project owner explicitly accepts the submitted RED-004 implementation on `2026-12-05`. The OPPO A16 physical-device QA gap remains visible as `NOT VERIFIED` and is not represented as passed.
 
 **Execution boundary:** RED-004 is accepted. RED-005 and later tasks remain `NOT_AUTHORIZED` until the project owner separately authorizes the next task. This acceptance does not authorize unrelated feature/business logic changes.
+
+
+## 9. RED-005 Authorization Status — Onboarding & App Lock
+
+**Task:** `RED-005 — Onboarding & App Lock`  
+**Implementation status:** `NOT_STARTED`  
+**Owner authorization:** `NOT_AUTHORIZED`  
+**Recorded:** `2026-12-05`
+
+The project owner has not authorized RED-005 to begin. No RED-005 implementation work may start, including onboarding presentation changes or App Lock visual redesign. Existing security behavior and the RED-004 AppLock implementation remain unchanged.
+
+**Execution gate:** Do not analyze implementation files for changes, design, implement, test, or commit RED-005 work until the project owner explicitly authorizes RED-005. RED-006 and all later redesign tasks also remain gated.
