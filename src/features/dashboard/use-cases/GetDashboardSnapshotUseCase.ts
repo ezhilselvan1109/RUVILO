@@ -8,6 +8,8 @@ import type {
   GetDashboardSnapshotOptions,
 } from '../repositories/DashboardSummaryQueryRepository';
 
+export type { DashboardSnapshotQueryResult, GetDashboardSnapshotOptions };
+
 export interface GetDashboardSnapshotUseCaseOptions extends GetDashboardSnapshotOptions {
   /**
    * Optional caller-supplied tenant scope. Never trusted as the authority on its own:

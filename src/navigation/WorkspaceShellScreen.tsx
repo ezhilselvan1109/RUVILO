@@ -168,10 +168,14 @@ export function WorkspaceShellScreen({
               navigation.navigate('BusinessForm', { mode: 'edit', businessId: id })
             }
             onOpenSecuritySettings={() => setActiveTab('More')}
+            onMarkAttendance={() => navigation.navigate('AttendanceBoard', {})}
+            onAddEmployee={() => navigation.navigate('EmployeeProfile', { mode: 'create' })}
             onRecordIncome={() => navigation.navigate('IncomeLedger', { initialOpenAdd: true })}
             onRecordExpense={() => navigation.navigate('ExpenseLedger', { initialOpenAdd: true })}
             onOpenCashDrawer={() => navigation.navigate('CashAdjustment')}
-            onOpenAdvances={() => navigation.navigate('SalaryAdvanceLedger', {})}
+            onOpenAdvances={() =>
+              navigation.navigate('SalaryAdvanceLedger', { initialOpenIssue: true })
+            }
             onOpenPayroll={() => navigation.navigate('PayrollPeriods', {})}
             onOpenMoneyTab={() => setActiveTab('Money')}
           />

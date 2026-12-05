@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
+import {
+  runProductionCryptoVerification,
+  type CryptoSelfTestSummary,
+} from '@infra/crypto/NativeCryptoSelfTest';
 import { syncFlagSecurePreference } from '@infra/security/FlagSecureService';
 import {
   AppButton,
@@ -45,11 +49,21 @@ export function SettingsHubScreen({
   onWorkspaceReset: () => void;
 }) {
   const { mode, tokens, setThemeMode } = useAppTheme();
+  const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeOwnerName = useSessionStore((s) => s.activeOwnerName);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
+  const schemaVersion = useSessionStore((s) => s.dbSchemaVersion);
+  const sqlCipherVersion = useSessionStore((s) => s.sqlCipherVersion);
   const setLocked = useSessionStore((s) => s.setLocked);
+
+  const [ownerCount, setOwnerCount] = useState(0);
+  const [businessCount, setBusinessCount] = useState(0);
+  const [cryptoBusy, setCryptoBusy] = useState(false);
+  const [cryptoReport, setCryptoReport] = useState<CryptoSelfTestSummary | null>(null);
+  const healthRequestIdRef = useRef(0);
 
   const [pinEnabled, setPinEnabled] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
@@ -82,6 +96,7 @@ export function SettingsHubScreen({
   const [resetBusy, setResetBusy] = useState(false);
 
   const loadSettingsState = useCallback(async () => {
+    if (isLocked) return;
     const { securityUseCases } = getAppContainer();
     const [hasPin, prefs, bioCap] = await Promise.all([
       securityUseCases.isAppLockEnabled(),
@@ -94,11 +109,68 @@ export function SettingsHubScreen({
     setAutoLockSeconds(String(prefs.security.autoLockSeconds));
     setFlagSecure(prefs.security.flagSecureEnabled);
     await syncFlagSecurePreference(prefs.security.flagSecureEnabled);
-  }, []);
+  }, [isLocked]);
 
   useEffect(() => {
     loadSettingsState().catch(() => undefined);
   }, [loadSettingsState]);
+
+  const loadWorkspaceHealth = useCallback(async () => {
+    const requestId = ++healthRequestIdRef.current;
+    if (isLocked) {
+      setOwnerCount(0);
+      setBusinessCount(0);
+      return;
+    }
+
+    const container = getAppContainer();
+    const owners = await container.ownerUseCases.listOwnersWithCounts();
+    if (healthRequestIdRef.current !== requestId || useSessionStore.getState().isLocked) {
+      return;
+    }
+    setOwnerCount(owners.length);
+
+    if (activeOwnerId) {
+      const businesses = await container.businessUseCases.listBusinesses(false);
+      if (healthRequestIdRef.current !== requestId || useSessionStore.getState().isLocked) {
+        return;
+      }
+      setBusinessCount(businesses.length);
+    } else {
+      setBusinessCount(0);
+    }
+  }, [activeOwnerId, isLocked]);
+
+  useEffect(() => {
+    loadWorkspaceHealth().catch(() => undefined);
+    return () => {
+      healthRequestIdRef.current += 1;
+    };
+  }, [loadWorkspaceHealth, activeBusinessId]);
+
+  const handleVerifyNativeCrypto = async () => {
+    if (cryptoBusy) return;
+    setCryptoBusy(true);
+    try {
+      const result = await runProductionCryptoVerification(getAppContainer().cryptoProvider);
+      setCryptoReport(result);
+      setToast({
+        visible: true,
+        tone: 'success',
+        title: 'Native Cryptography Verified',
+        message: `PBKDF2 600k median ${result.pbkdf2MedianMs} ms · RVBAK2 passed`,
+      });
+    } catch (err) {
+      setToast({
+        visible: true,
+        tone: 'error',
+        title: 'Crypto Verification Failed',
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setCryptoBusy(false);
+    }
+  };
 
   const loadCategories = useCallback(
     async (kind: 'INCOME' | 'EXPENSE') => {
@@ -398,6 +470,34 @@ export function SettingsHubScreen({
               </View>
             </View>
           ) : null}
+        </View>
+      </ListCard>
+
+      {/* Offline Encrypted Workspace Health */}
+      <ListCard padding="md">
+        <View style={{ gap: tokens.spacing.sm }}>
+          <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
+            Offline Encrypted Workspace Health
+          </Text>
+          <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
+            Owners: {ownerCount} · Active Businesses for Owner: {businessCount}
+          </Text>
+          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+            SQLCipher {sqlCipherVersion ?? 'unknown'} · Schema v{schemaVersion ?? 0} ·{' '}
+            {getAppContainer().backupCoordinator.getCryptoProviderName()}
+          </Text>
+          {cryptoReport ? (
+            <Text style={{ color: tokens.colors.success, fontSize: 12 }}>
+              Verified: PBKDF2 600k median {cryptoReport.pbkdf2MedianMs} ms · RVBAK2 PASS
+            </Text>
+          ) : null}
+          <AppButton
+            title={cryptoBusy ? 'Verifying...' : 'Verify Crypto'}
+            variant="secondary"
+            loading={cryptoBusy}
+            onPress={handleVerifyNativeCrypto}
+            testID="settings-verify-crypto-btn"
+          />
         </View>
       </ListCard>
 
