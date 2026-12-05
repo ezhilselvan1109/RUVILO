@@ -306,3 +306,42 @@ The implementation summary records four distinct financial metrics and preservat
 **Push/merge reconciliation:** The local RED-006 implementation commit was initially reported as rejected by a non-fast-forward push. The current remote branch head is `82935e82b82fd22764107db61430f06f968d9e41`, a merge commit whose parents include implementation commit `39657150d91d4b20a52292178b0bf7ae2d17c588` and tracker/governance commit `4db0a2bbc319fe7cc754cb60d223fda960085f0e`. Thus the implementation commit is reachable from the remote branch.
 
 **Owner decision required:** RED-006 remains pending. Do not begin RED-007 until the owner explicitly accepts RED-006 after reviewing the actual source changes and implementation evidence.
+
+
+## 14. RED-006 Owner Approval — Home Dashboard
+
+**Owner decision:** The project owner explicitly approves the RED-006 Home Dashboard implementation on **2026-12-05**, based on the submitted implementation report, dashboard source review, financial metric source mapping, and reported automated/device verification.
+
+- **Implementation commit:** `39657150d91d4b20a52292178b0bf7ae2d17c588`
+- **Remote branch merge containing implementation:** `82935e82b82fd22764107db61430f06f968d9e41`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-006-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `OWNER_APPROVED_WITH_REQUIRED_TERMINOLOGY_FOLLOW_UP`
+- **Approval date:** `2026-12-05`
+
+### Review findings
+
+The dashboard reads its financial snapshot through the existing `getDashboardSnapshot.execute()` path; `GetDashboardSnapshotUseCase` delegates aggregation to the existing `DashboardSummaryQueryRepository` under the active `SessionGuard` tenant scope. The reviewed dashboard rendering uses distinct values for:
+- Cash Balance source: `todaySummary.physicalCashBalancePaise`
+- Operating Surplus: `monthSummary.finRec.operatingSurplusPaise`
+- Cash-Basis Net Profit: `monthSummary.finRec.cashBasisNetProfitPaise`
+- Payable Salaries: `monthSummary.finRec.payableSalariesPaise`
+
+The approved design-system definition states that Cash Balance is physical drawer cash across `CASH` inflows minus outflows. The implementation uses the corresponding physical cash balance source, and the other three values remain independently sourced. This review found no evidence that financial calculations or the use-case layer were changed.
+
+### Required terminology follow-up
+
+The first hero card currently displays the title **“Physical Cash Balance”**. The approved metric name in the RED-006 task and `FIN-REC-001` is **“Cash Balance”**. The underlying source value is consistent with the approved definition, but the user-facing title must be corrected to exactly **“Cash Balance”** in a focused follow-up commit, with the relevant UI assertion updated and the dashboard UI test rerun. Do not change its source value or calculation.
+
+### Verification status and limitations
+
+The submitted implementation report records typecheck, lint, dashboard UI tests (`13/13`), full Jest (`35/35` suites, `159/159` tests), Android arm64 Release APK build, and OPPO A16 visual QA. These results are accepted as submitted evidence; they were not independently rerun during owner review.
+
+This approval is for the RED-006 visual implementation subject to the terminology correction above. No database schema, financial formula, repository, use case, navigation contract, security behavior, or offline-first architecture change is approved.
+
+### Sequential execution gate
+
+**RED-006:** `OWNER_APPROVED_WITH_REQUIRED_TERMINOLOGY_FOLLOW_UP`.
+
+**RED-007:** Remains `BLOCKED_PENDING_RED006_TERMINOLOGY_FIX_AND_VERIFICATION`. The next task may begin only after the focused “Cash Balance” label correction is committed and the relevant checks pass. RED-008 through RED-015 remain authorized for sequential execution but blocked by their predecessor gates.
+
+This decision does not waive any existing RED-005 onboarding or biometric QA exceptions.
