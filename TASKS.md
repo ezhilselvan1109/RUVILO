@@ -59,3 +59,16 @@ Project task tracker for **RUVILO** (`dev` branch).
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.
 
 **Governance note:** The RED-003 implementation report records the implementation and verification results. Those results are implementation-reported evidence, not a new independent verification by the project owner. RED-003 remains pending owner review and approval. RED-004 and all later redesign tasks remain gated.
+
+## Current UI Redesign Workflow
+
+| Sequence | Task | Status | Owner Approval / Authorization |
+| :---: | :--- | :--- | :--- |
+| 1 | `RED-003 — Shared Component Library` | `COMPLETED` (implementation submitted for review) | `PENDING_OWNER_REVIEW` |
+| 2 | `RED-003 — Owner Approval` | `PENDING` | Not yet granted |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_AUTHORIZED` |
+
+**Current workflow:** RED-003 implementation completed → owner approval pending → RED-004 not authorized.
+
+**Execution gate:** Do not begin RED-004 or any later redesign task until RED-003 is explicitly owner-approved and RED-004 receives separate explicit authorization. This section records status only and does not grant approval.
+
