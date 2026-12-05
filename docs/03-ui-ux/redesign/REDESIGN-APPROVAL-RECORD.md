@@ -1,0 +1,92 @@
+# RUVILO UI Redesign — Owner Approval Record
+
+**Decision:** RED-000 and RED-001 accepted; authorize RED-002 to begin  
+**Branch:** `ui-redesign`  
+**Approved decisions:** D1–D5  
+**Scope:** Approval of the supplied `redesign_analysis_and_plan.md` and its reference-driven redesign plan.
+
+## 1. Approval Summary
+
+The project owner approves the RED-000 repository analysis and baseline, RED-001 reference mapping and specification, the redesign plan, and the five decisions below. Proceed to `RED-002 — Design Token Foundation`.
+
+This approval authorizes the planned design-token foundation work only. It does not authorize unrelated product, business-rule, database, or backend changes.
+
+## 2. Decisions
+
+### D1 — Theme Coexistence: Option A Approved
+
+- Replace the existing `DaylightLightTokens` palette with **RUVILO Violet Light**, matching the supplied purple/lavender/white reference images.
+- Set `ThemeProvider initialMode="light"` as the application default.
+- Retain `DarkLedgerTokens` as a selectable theme in Settings.
+- Preserve the theme mode API and compatibility for existing consumers where possible.
+- Update theme tests and design-system documentation to reflect the approved palette.
+- Do not remove Dark Ledger or the user's ability to select it.
+
+### D2 — Gradient and Iconography Dependencies: Option A Approved
+
+- Add Expo SDK 55-compatible `expo-linear-gradient` and `react-native-svg` dependencies.
+- Use `expo-linear-gradient` for the purple gradient headers.
+- Use `react-native-svg` for consistent line icon rendering.
+- Keep dependency additions limited to this approved UI purpose.
+- Run the required Android prebuild and Release APK verification after installation.
+- Record exact installed versions and build evidence.
+
+### D3 — Schema v3 and Existing Business Behavior: Approved
+
+Preserve the current approved schema v3 models and application behavior. Reference images are visual guidance only.
+
+Explicit exclusions:
+- No expense `Approved` / `Pending` approval states or expense approval workflow.
+- No arbitrary custom multi-row salary component model. Render the approved salary structure fields: Salary Type, Base Salary, Allowances, Standard Deductions, Half-Day Ratio, Overtime Rule, Proration Basis, Standard Work Minutes/Day, and Effective Date.
+- No advance installment schedule fields or `Edit Advance`. Preserve FIFO payroll deduction, manual repayments, and zero-repaid cancellation rules.
+- No fake account registration/login action, mandatory owner password, or unsupported owner fields.
+- No unsupported business branches, tax settings, or document numbering features.
+- No toggle to disable local data encryption; SQLCipher protection remains mandatory.
+- No cartoon person illustration.
+- Preserve canonical tabs: `Home / Money / Team / Reports / More`.
+- **No employee photos, avatars, profile pictures, initials, or avatar placeholders.** Use text-only employee code badges and employee details.
+
+### D4 — Duplicate AppLockScreen Mount: Approved
+
+Deduplicate the global lock overlay during `RED-004`:
+- `RootNavigator` remains the owner of global `isLocked` presentation.
+- `WorkspaceShellScreen` may retain the pending owner-switch PIN challenge only, without rendering a second global lock instance.
+- Preserve app lock, PIN, biometric, owner-switch authentication, foreground/background relock, and privacy behavior.
+- Add or update regression tests before considering the task complete.
+
+### D5 — Wave 4 Scope Boundary: Approved
+
+- `W4-F2` remains `OWNER_APPROVAL_PENDING`; `RED-006` is visual-only and must not claim Wave 4 feature approval.
+- `W4-F11` (`SCR-22` and `SCR-23`, Business and Owner Consolidated Reports) remains `NOT_IMPLEMENTED`.
+- `W4-F12` (`SCR-24`–`SCR-26` and `SCR-28`, Drive Backup/Restore UI) remains `NOT_IMPLEMENTED`.
+- Do not implement or claim completion of Wave 4 functionality as part of the visual redesign unless separately authorized.
+
+## 3. Authorization Boundary
+
+**Authorized next task:** `RED-002 — Design Token Foundation`, limited to the approved violet light palette, default light mode, preservation of Dark Ledger, theme tests, and design-system documentation, plus the approved gradient/icon package additions and their Android compatibility verification.
+
+All other redesign work remains governed by the task sequence in `REDESIGN-WORKFLOW.md`. Work one task at a time; test and review before proceeding.
+
+This approval does not authorize changes to:
+- SQLite schema or migrations.
+- Repositories, domain models, use cases, business calculations, or financial recognition.
+- Security design or backup/restore protocols.
+- Product requirements or feature scope.
+- Canonical route contracts or tab semantics.
+
+Any newly discovered requirement/architecture conflict must be documented and brought back for explicit owner approval.
+
+## 4. Required RED-002 Exit Criteria
+
+RED-002 may be marked complete only after:
+1. Violet Light tokens are implemented consistently and match the reference palette.
+2. The initial app theme is Light; Dark Ledger remains selectable.
+3. All consuming screens/components render without regressions.
+4. Theme and accessibility/contrast tests pass.
+5. Dependencies are Expo SDK-compatible and Android prebuild completes.
+6. Android Release APK builds successfully and is verified on the available target device where possible.
+7. `npm run typecheck`, `npm run lint`, and relevant tests pass.
+8. `design-system.md`, `TASKS.md`, and `CHANGELOG.md` are synchronized.
+9. The implementation report lists changed files, versions, commands, test results, screenshots/device evidence, and remaining gaps.
+
+**Status:** Owner approval granted for RED-002. Application implementation beyond this authorized scope remains gated by the documented workflow.
