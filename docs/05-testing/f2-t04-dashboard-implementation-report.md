@@ -3,8 +3,8 @@
 - **Date:** `2026-12-05`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
-- **Starting Approved Baseline:** `1ddb26995c53fd971ddd2f0828a52692dfb47c96` *(aligned with `origin/dev`; clean working tree at start)*
-- **Workspace Mode:** Uncommitted local changes *(strictly `F2-T04`; zero commits or pushes performed; `F2-T05` and `F2-T06` untouched)*
+- **Starting Pre-Commit Baseline:** `1ddb26995c53fd971ddd2f0828a52692dfb47c96` *(Pre-`F2-T04` Blocker Resolution)*
+- **Committed `F2-T04` Baseline:** `723a72611fb8b20785295c2d37eaf49f241607ef` *(aligned with `origin/dev`; `F2-T05` and `F2-T06` remain `NOT_STARTED`; post-commit audit factual corrections tracked in [f2-t04-final-readiness-audit.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-final-readiness-audit.md))*
 
 ---
 
@@ -103,15 +103,15 @@ Added [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/feature
 
 ## 8. Independent Code Review Findings
 
-- **Architecture Audit (`F2-T04 Architecture Auditor`):** **`APPROVED_FOR_IMPLEMENTATION`** pre-coding (`eslint.config.mjs` verified, `All >` deferred confirmation, non-pressable row design, `!isLocked` concurrency guard).
-- **Post-Edit Code Review Status:** Separate `research` subagent (`7bf8adfa`) hit API `RESOURCE_EXHAUSTED (429)` on startup. Coordinator performed a complete direct diff inspection across `GetDashboardSnapshotUseCase.ts`, `DashboardScreen.tsx`, `SettingsHubScreen.tsx`, and `WorkspaceShellScreen.tsx`, confirming `0` repository imports in screens, `0` duplicate SQL/business calculations, `!isLocked` + monotonic `requestIdRef` guards, Decision 1–3 compliance, and untouched `SessionGuard.ts` / migrations / `DashboardSummaryQueryRepository.ts`.
+- **Architecture Audit (`F2-T04 Architecture Auditor` & Commit Audit `8c7da7fd`):** **`PASS`** — pre-coding audit (`APPROVED_FOR_IMPLEMENTATION`) and post-commit audit of `723a72611fb8b20785295c2d37eaf49f241607ef` (`PASS`: `eslint.config.mjs` verified, zero repo imports/SQL/domain math in screens, `!isLocked` + `requestIdRef` guards, `SessionGuard` untouched, `Recent Activity All > = DEFERRED`).
+- **Independent Commit Code Review (`5ae72cba`):** **`PASS`** (`0` Blocker/High/Medium/Low blocking issues across `GetDashboardSnapshotUseCase.ts`, `DashboardScreen.tsx`, `SettingsHubScreen.tsx`, `WorkspaceShellScreen.tsx`; notes `2` non-blocking Low unmount/cleanup observations on `SettingsHubScreen.tsx:98-112, 151-173`). *(Note: earlier pre-commit Code Review slot `7bf8adfa` hit API `429` before commit `723a7261`; superseded by post-commit `5ae72cba` `PASS`.)*
 
 ---
 
 ## 9. QA, Accessibility & Documentation Review Findings
 
-- **Independent QA Verification (`F2-T04 QA Verification Reviewer` `8241ace0`):** **`PASS`** (`0 issues`) — verified real `DashboardScreen`, `SettingsHubScreen`, and `WorkspaceShellScreen` coverage across all `12` test cases in `dashboardScreenUi.test.tsx`, `>= 48 dp` quick actions & `Retry`, `accessibilityLabel`/`accessibilityRole` attributes, Dark/Light themes, and ran `dashboardScreenUi.test.tsx` + `dashboardPolicy.test.ts` + `dashboardManagement.test.ts` (`3/3` suites, **`25/25` tests PASS**).
-- **Documentation Audit Status:** Separate `research` subagent (`9fbb3093`) hit API `RESOURCE_EXHAUSTED (429)`. Coordinator directly reconciled [TASKS.md](file:///d:/learning/RUVILO/TASKS.md), [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md), [wave-4-feature-breakdown.md](file:///d:/learning/RUVILO/docs/04-planning/wave-4-feature-breakdown.md), [comprehensive-implementation-audit.md](file:///d:/learning/RUVILO/docs/05-testing/comprehensive-implementation-audit.md), and this report against `git status --short` (`8` modified + `2` created files) with `0` dangling references.
+- **Independent QA Reviews (`8241ace0` pre-commit & `321c531f` post-commit):** **`PASS`** — verified real `DashboardScreen`, `SettingsHubScreen`, and `WorkspaceShellScreen` coverage across all `12` test cases in `dashboardScreenUi.test.tsx`, `>= 48 dp` quick actions & `Retry`, `accessibilityLabel`/`accessibilityRole` attributes, Dark/Light themes, and ran `dashboardScreenUi.test.tsx` + `dashboardPolicy.test.ts` + `dashboardManagement.test.ts` (`3/3` suites, **`25/25` tests PASS**; documents Node hook/RN mock limitations & non-blocking `[?]` modal / `WorkspaceShellScreen` lock observations prior to `F2-T05` hardware captures).
+- **Independent Commit Documentation Audit (`f41d4fd4`):** Reconciled [TASKS.md](file:///d:/learning/RUVILO/TASKS.md), [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md), [wave-4-feature-breakdown.md](file:///d:/learning/RUVILO/docs/04-planning/wave-4-feature-breakdown.md), [comprehensive-implementation-audit.md](file:///d:/learning/RUVILO/docs/05-testing/comprehensive-implementation-audit.md), and this report against committed `723a72611fb8b20785295c2d37eaf49f241607ef` (`10` changed files: `8` modified + `2` created), replacing stale pre-commit `"uncommitted"` / `"429"` notes cleanly *(see [f2-t04-final-readiness-audit.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-final-readiness-audit.md))*.
 
 ---
 
@@ -137,10 +137,11 @@ Added [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/feature
 
 ---
 
-## 12. Git Status & Changed-File List (Uncommitted)
+## 12. Committed Git Scope & Changed-File List (`723a72611fb8b20785295c2d37eaf49f241607ef`)
 
-- Modified (`8`): [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md), [TASKS.md](file:///d:/learning/RUVILO/TASKS.md), [wave-4-feature-breakdown.md](file:///d:/learning/RUVILO/docs/04-planning/wave-4-feature-breakdown.md), [comprehensive-implementation-audit.md](file:///d:/learning/RUVILO/docs/05-testing/comprehensive-implementation-audit.md), [DashboardScreen.tsx](file:///d:/learning/RUVILO/src/features/dashboard/screens/DashboardScreen.tsx), [GetDashboardSnapshotUseCase.ts](file:///d:/learning/RUVILO/src/features/dashboard/use-cases/GetDashboardSnapshotUseCase.ts), [SettingsHubScreen.tsx](file:///d:/learning/RUVILO/src/features/settings/screens/SettingsHubScreen.tsx), [WorkspaceShellScreen.tsx](file:///d:/learning/RUVILO/src/navigation/WorkspaceShellScreen.tsx).
-- Created (`2`): [f2-t04-dashboard-implementation-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-dashboard-implementation-report.md), [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/features/dashboardScreenUi.test.tsx).
+- Committed in `723a72611fb8b20785295c2d37eaf49f241607ef` (`1ddb2699..723a7261`, `10 files changed`):
+  - Modified (`8`): [CHANGELOG.md](file:///d:/learning/RUVILO/CHANGELOG.md), [TASKS.md](file:///d:/learning/RUVILO/TASKS.md), [wave-4-feature-breakdown.md](file:///d:/learning/RUVILO/docs/04-planning/wave-4-feature-breakdown.md), [comprehensive-implementation-audit.md](file:///d:/learning/RUVILO/docs/05-testing/comprehensive-implementation-audit.md), [DashboardScreen.tsx](file:///d:/learning/RUVILO/src/features/dashboard/screens/DashboardScreen.tsx), [GetDashboardSnapshotUseCase.ts](file:///d:/learning/RUVILO/src/features/dashboard/use-cases/GetDashboardSnapshotUseCase.ts), [SettingsHubScreen.tsx](file:///d:/learning/RUVILO/src/features/settings/screens/SettingsHubScreen.tsx), [WorkspaceShellScreen.tsx](file:///d:/learning/RUVILO/src/navigation/WorkspaceShellScreen.tsx).
+  - Created (`2`): [f2-t04-dashboard-implementation-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-dashboard-implementation-report.md), [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/features/dashboardScreenUi.test.tsx).
 
 ---
 
@@ -148,10 +149,10 @@ Added [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/feature
 
 | Dimension | Status | Notes |
 |---|---|---|
-| **Code Implementation** | **`IMPLEMENTED`** | `DashboardScreen.tsx`, `SettingsHubScreen.tsx`, `GetDashboardSnapshotUseCase.ts`, `WorkspaceShellScreen.tsx` |
+| **Code Implementation** | **`IMPLEMENTED`** | `DashboardScreen.tsx`, `SettingsHubScreen.tsx`, `GetDashboardSnapshotUseCase.ts`, `WorkspaceShellScreen.tsx` (`723a7261`) |
 | **Automated Tests** | **`AUTOMATED_TESTED`** | `tsc=0`, `eslint=0`, `33/33` suites, `148/148` tests (`dashboardScreenUi.test.tsx` `12/12`) |
 | **Android Runtime Verification** | **`ANDROID_RUNTIME_VERIFIED`** | Release `45,556,413` B APK (`SQLCipher 4.7.0 v3`, zero financial logs, `PBKDF2 119 ms`) |
-| **Physical Device Verification** | **`PHYSICAL_DEVICE_VERIFIED`** | Live OPPO A16 `CPH2269` verified (Dark/Light, switch, empty, locked gate, Verify Crypto) |
-| **Code Review** | **`PARTIAL` (`Architecture + QA Subagents PASS`; External Code/Docs Subagents `429`)** | Pre-code Architecture Audit `PASS` + Independent QA Review `PASS` (`0 issues`) + Coordinator direct diff/doc verification; separate post-edit Code/Docs subagents hit API `429` quota |
-| **Owner Approval** | **`NOT OWNER_APPROVED`** | Awaiting explicit Project Owner approval (plus `F2-T05` / `F2-T06` sequence) |
+| **Physical Device Verification** | **`PHYSICAL_DEVICE_VERIFIED`** | Live OPPO A16 `CPH2269` verified (Dark/Light, switch, empty, locked gate, Verify Crypto; formal `F2-T05` `f2_*.png` captures remain `NOT_STARTED`) |
+| **Code & Architecture Review** | **`CODE_REVIEWED`** | Independent post-commit Code (`5ae72cba`), Architecture (`8c7da7fd`), & QA (`321c531f`) reviews `PASS`; Documentation audit (`f41d4fd4`) factual doc sync applied in [f2-t04-final-readiness-audit.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-final-readiness-audit.md) |
+| **Owner Approval** | **`NOT OWNER_APPROVED`** | Awaiting explicit Project Owner acceptance & `F2-T05` authorization |
 | **Deferred / Untouched** | **`DEFERRED` / `NOT_VERIFIED`** | `Recent Activity All >` (`DEFERRED`); `F2-T05`, `F2-T06`, `W4-F11`, `W4-F12`, `MW-05`–`10` untouched |
