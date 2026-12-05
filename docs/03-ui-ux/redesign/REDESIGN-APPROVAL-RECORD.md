@@ -194,7 +194,7 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 
 **Owner acceptance recorded:** The project owner explicitly accepts the submitted RED-004 implementation on `2026-12-05`. The OPPO A16 physical-device QA gap remains visible as `NOT VERIFIED` and is not represented as passed.
 
-**Execution boundary:** RED-004 is accepted and RED-005 is separately authorized. RED-006 and later tasks remain `NOT_AUTHORIZED` until separately authorized. This authorization does not permit unrelated feature/business logic changes.
+**Execution boundary:** RED-004 is accepted; RED-005 is owner-approved with documented QA exceptions; RED-006 is separately authorized and its implementation is now submitted for owner review. RED-007 through RED-015 are authorized for sequential execution but remain blocked until each predecessor is explicitly owner-approved. This does not permit unrelated feature/business logic changes.
 
 
 ## 9. RED-005 Authorization Status — Onboarding & App Lock
@@ -206,7 +206,7 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 
 The project owner explicitly authorized RED-005 on `2026-12-05` in this conversation. Implementation may begin within the exact scope and constraints defined for RED-005 in `REDESIGN-WORKFLOW.md`.
 
-**Execution boundary:** This authorization applies only to RED-005. It does not authorize RED-006 or any later redesign task. Preserve all existing authentication, PIN, biometric, lockout, relock, foreground/background, and privacy behavior; do not alter database schema, business rules, repositories, use cases, backup protocols, or route contracts.
+**Execution boundary:** This authorization applied only to RED-005. RED-005 is now owner-approved with documented QA exceptions. RED-006 is separately authorized; RED-007 through RED-015 are sequentially authorized but remain blocked until predecessor owner approval. Preserve all existing authentication, PIN, biometric, lockout, relock, foreground/background, and privacy behavior; do not alter database schema, business rules, repositories, use cases, backup protocols, or route contracts.
 
 
 ## 10. RED-005 Implementation Submitted for Owner Review
@@ -223,7 +223,7 @@ The implementation report records passing TypeScript, ESLint, and the full Jest 
 - Fresh `OnboardingScreen` walkthrough was not performed on the physical device because the device already has initialized owner/business records; automated test coverage is reported.
 - Physical biometric fingerprint authentication remains `NOT_VERIFIED`.
 
-This entry records submission evidence only. It does not constitute owner approval. RED-005 must remain `APPROVAL_PENDING` until the project owner explicitly accepts or requests changes. RED-006 and later tasks remain gated.
+This entry records the original submission evidence. The project owner subsequently accepted RED-005 with the two documented QA exceptions in §11.
 
 
 ## 11. RED-005 Owner Acceptance and RED-006 Authorization
@@ -290,3 +290,19 @@ These exceptions do not block acceptance of the submitted visual implementation.
 - `RED-015` — Documentation and Release Gate
 
 **Current authorization state:** RED-006 `AUTHORIZED / NOT_STARTED`; RED-007–RED-015 `AUTHORIZED / BLOCKED_PENDING_PREDECESSOR_APPROVAL`. This is authorization to execute the remaining plan sequentially, not permission to skip gates or start multiple tasks in parallel.
+
+
+## 13. RED-006 Implementation Submitted for Owner Review
+
+**Implementation commit:** `39657150d91d4b20a52292178b0bf7ae2d17c588` (included in remote branch merge commit `82935e82b82fd22764107db61430f06f968d9e41`).  
+**Implementation report path recorded by the submitted task tracker:** `docs/03-ui-ux/redesign/RED-006-IMPLEMENTATION-REPORT.md`. The report file itself was not found at that path through the GitHub contents endpoint during this review and must be added/verified before owner acceptance.  
+**Status:** `APPROVAL_PENDING`  
+**Submitted:** `2026-12-05`
+
+The merged `TASKS.md` and `CHANGELOG.md` record the RED-006 implementation summary and report the following results: dashboard UI suite `13/13` tests; full Jest `35/35` suites and `159/159` tests; typecheck and lint passing; Android `arm64-v8a` Release APK build successful; OPPO A16 visual QA for light/dark theme, dashboard scrolling, and the `FIN-REC-001` explainer. These are recorded as Antigravity-submitted results and have not been independently rerun in this review.
+
+The implementation summary records four distinct financial metrics and preservation of dashboard routes, data/use-case layer, schema v3, lock guard, and archived-business read-only guard. Before owner acceptance, inspect the actual dashboard diff and verify the source mapping/calculation semantics for each metric. The summary labels the first item `Physical Cash Balance`, whereas the authorized requirement names `Cash Balance`; confirm this terminology against `FIN-REC-001` and existing use-case output rather than assuming equivalence.
+
+**Push/merge reconciliation:** The local RED-006 implementation commit was initially reported as rejected by a non-fast-forward push. The current remote branch head is `82935e82b82fd22764107db61430f06f968d9e41`, a merge commit whose parents include implementation commit `39657150d91d4b20a52292178b0bf7ae2d17c588` and tracker/governance commit `4db0a2bbc319fe7cc754cb60d223fda960085f0e`. Thus the implementation commit is reachable from the remote branch.
+
+**Owner decision required:** RED-006 remains pending. Do not begin RED-007 until the owner explicitly accepts RED-006 after reviewing the actual source changes and implementation evidence.
