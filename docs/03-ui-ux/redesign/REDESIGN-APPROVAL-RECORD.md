@@ -345,3 +345,23 @@ This approval is for the RED-006 visual implementation subject to the terminolog
 **RED-007:** Remains `BLOCKED_PENDING_RED006_TERMINOLOGY_FIX_AND_VERIFICATION`. The next task may begin only after the focused “Cash Balance” label correction is committed and the relevant checks pass. RED-008 through RED-015 remain authorized for sequential execution but blocked by their predecessor gates.
 
 This decision does not waive any existing RED-005 onboarding or biometric QA exceptions.
+
+
+## 15. RED-006 Terminology Follow-Up Closure — Cash Balance
+
+**Owner decision:** The project owner supplied the completed correction report on **2026-12-05**. The existing RED-006 owner approval and its required terminology follow-up are now fully satisfied.
+
+- **Terminology correction commit:** `e3e224dac62c65bc70962af9966737f4a34b1d95`
+- **Task tracker commit:** `fed9e9d422dc3838dccaa0b7aa5bf50e62eca362`
+- **Verified branch:** `ui-redesign` at `fed9e9d422dc3838dccaa0b7aa5bf50e62eca362`
+- **Dashboard title:** `Cash Balance`; the former hero title `Physical Cash Balance` is absent.
+- **Source preserved:** `visibleSnapshot.todaySummary.physicalCashBalancePaise` remains unchanged; no calculation or layout change was introduced by this correction.
+- **UI assertions:** confirm `Cash Balance`, reject the former hero title, preserve the distinct Operating Surplus, Cash-Basis Net Profit, and Payable Salaries metrics, and assert the explanatory accessibility label.
+- **Reported checks:** dashboard UI suite `13/13 PASS`, typecheck `0` errors, lint `0` errors. These are results reported by the project owner from the local final post-edit run; they were not independently rerun here.
+- **Push:** the branch head on GitHub is the task-tracker commit `fed9e9d`, whose parent is the terminology correction commit `e3e224d`.
+
+**Final RED-006 status:** `COMPLETED / OWNER_APPROVED`. The required terminology follow-up is closed.
+
+**RED-007 gate:** The previously recorded sequential authorization for RED-007 through RED-015 remains valid. RED-007 is now **AUTHORIZED / UNBLOCKED / NOT_STARTED**. This closure does not itself start RED-007. The project owner must still explicitly instruct the start of RED-007. RED-008 through RED-015 remain blocked by their immediate predecessor approval gates.
+
+This closure does not waive the documented RED-005 onboarding walkthrough and physical biometric QA exceptions, and it does not independently certify reported tests or device evidence.
