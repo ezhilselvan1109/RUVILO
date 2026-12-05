@@ -56,6 +56,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `RED-003` | Shared Component Library | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Project owner explicitly accepted the submitted implementation report/evidence on `2026-12-05` |
 | `RED-004` | App Shell & Navigation Presentation | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Project owner accepted implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`; OPPO A16 device QA remains `NOT VERIFIED`; RED-005 remains `NOT_AUTHORIZED` |
+| `RED-005` | Onboarding & App Lock | `NOT_STARTED` | `RED-004` (`OWNER_APPROVED 2026-12-05`) | Onboarding and App Lock presentation redesign, preserving all existing authentication, PIN, biometric, lockout, relock, and privacy behavior. | Not started | Not started | Not run | Not started | `NOT_AUTHORIZED` | Explicit project-owner authorization required before any RED-005 work begins |
 
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.  
 **RED-004 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-004-IMPLEMENTATION-REPORT.md), implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`.
@@ -70,7 +71,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 2 | `RED-003 — Owner Approval` | `COMPLETED` | Explicit owner acceptance recorded (`2026-12-05`) |
 | 3 | `RED-004 — App Shell & Navigation Presentation` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-05`; implementation `f2756496e34205cd5f1fcf5df37839b769237183`; device QA `NOT VERIFIED`) |
 
-**Current workflow:** RED-003 completed & owner approved → RED-004 completed & owner approved (device QA gap recorded) → RED-005 `NOT_AUTHORIZED`.
+**Current workflow:** RED-003 completed & owner approved → RED-004 completed & owner approved (device QA gap recorded) → RED-005 `NOT_STARTED / NOT_AUTHORIZED`.
 
-**Execution gate:** RED-004 is owner-approved. RED-005 and all later redesign tasks remain unauthorized until separately authorized by the project owner.
+**Execution gate:** RED-004 is owner-approved. RED-005 is explicitly `NOT_AUTHORIZED`; do not start implementation. RED-006 and all later redesign tasks also remain unauthorized until separately authorized by the project owner.
 
