@@ -54,11 +54,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | Task ID | Task Name | Status | Review Status | Owner Approval | Authorization |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `RED-003` | Shared Component Library | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Project owner explicitly accepted the submitted implementation report/evidence on `2026-12-05` |
-| `RED-004` | App Shell & Navigation Presentation | `BLOCKED` | `NOT_STARTED` | `NOT_AUTHORIZED` | Must not start until explicit owner approval of RED-003 and separate RED-004 authorization |
+| `RED-004` | App Shell & Navigation Presentation | `NOT_STARTED` | `NOT_STARTED` | `AUTHORIZED` (`2026-12-05`) | Owner separately authorized RED-004 after RED-003 approval; implement only the scope in `REDESIGN-WORKFLOW.md` § RED-004 and the Approval Record § 8 |
 
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.
 
-**Governance note:** The RED-003 implementation report records the implementation and verification results. The project owner accepted RED-003 on `2026-12-05` based on the submitted report/evidence; this acceptance does not claim a separate independent test/device rerun in this update. RED-004 remains `NOT_AUTHORIZED` until separately authorized; all later redesign tasks remain gated.
+**Governance note:** The RED-003 implementation report records the implementation and verification results. The project owner accepted RED-003 on `2026-12-05` based on the submitted report/evidence; this acceptance does not claim a separate independent test/device rerun in this update. RED-004 was separately authorized by the project owner on `2026-12-05`; implementation is authorized only within the documented RED-004 scope. All later redesign tasks remain gated.
 
 ## Current UI Redesign Workflow
 
@@ -66,9 +66,9 @@ Project task tracker for **RUVILO** (`dev` branch).
 | :---: | :--- | :--- | :--- |
 | 1 | `RED-003 — Shared Component Library` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-05`) |
 | 2 | `RED-003 — Owner Approval` | `COMPLETED` | Explicit owner acceptance recorded (`2026-12-05`) |
-| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_AUTHORIZED` |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `AUTHORIZED` (`2026-12-05`) |
 
-**Current workflow:** RED-003 implementation completed → owner approved → RED-004 not authorized.
+**Current workflow:** RED-003 implementation completed → owner approved → RED-004 authorized to begin.
 
-**Execution gate:** Do not begin RED-004 or any later redesign task until RED-004 receives separate explicit authorization. This update records RED-003 owner approval only and does not authorize RED-004.
+**Execution gate:** RED-004 may proceed only within its approved task scope and must stop for owner review on completion. RED-005 and all later redesign tasks remain unauthorized until separately approved.
 
