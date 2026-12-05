@@ -1,35 +1,59 @@
-# RUVILO Component Library Specification (`19` Reusable Components — Step 12)
+# RUVILO Component Library Specification (`36` Shared Components — Step 12 + `RED-003`)
 
-**Document Version:** `1.0.0` (`2026-12-03`)  
-**Phase / Step:** Phase 3 — Step 12 (`COMPLETED` pending Phase 3 Owner Gate)  
-**Target Directory (`Phase 4 Step 24`):** `src/shared/components/`  
-**Constraints:** Strict TypeScript (`strict: true`), [design-system.md](file:///d:/learning/RUVILO/docs/03-ui-ux/design-system.md) tokens, Android `>= 48×48 dp` touch target (`NFR-ACCESSIBILITY-001`), ESLint 5-layer isolation (UI components never import repositories directly).
+**Document Version:** `2.0.0` (`2026-12-05`)  
+**Phase / Step:** `RED-003` Shared Component Library (`ui-redesign` branch; evolved from Step 12 `19`-component baseline)  
+**Target Directory:** `src/shared/components/`  
+**Constraints:** Strict TypeScript (`strict: true`, zero `any`), zero hardcoded color hex/rgba literals in `src/shared/components/`, [design-system.md](file:///d:/learning/RUVILO/docs/03-ui-ux/design-system.md) (`VioletLightTokens` default + `DarkLedgerTokens`), Android `>= 48×48 dp` touch target (`NFR-ACCESSIBILITY-001`), ESLint 5-layer isolation (UI components never import repositories directly), and **strictly text-only employee records (no photographs, avatars, initials circles, or avatar placeholders)**.
 
 ---
 
-## 1. Component Inventory (`19` Core Components)
+## 1. Component Inventory (`36` Exported Shared Components)
 
-| # | Component | Category | Primary Role | Already Seeded / Status |
+### Original Step 12 Core Components (`19`)
+
+| # | Component | Category | Primary Role | `RED-003` Status / File |
 |---|---|---|---|---|
-| 1 | `AppButton` | Action | Primary, secondary, ghost, and destructive actions (`48 dp+`) | Phase 4 |
-| 2 | `AppInput` | Form | Validated text/numeric input with error & hint | Phase 4 |
-| 3 | `CurrencyInput` | Form | Minor-unit integer (`paise`) currency input with live grouping | Phase 4 |
-| 4 | `DatePickerField` | Form | `YYYY-MM-DD` local business date & `YYYY-MM` picker | Phase 4 |
-| 5 | `SelectDropdown` | Form | Searchable bottom-sheet single selector (`Categories`, `Currency`, `Type`) | Phase 4 |
-| 6 | `MetricCard` | Display | Hero cash/profit/KPI card with `tabular-nums` & optional info tip | Phase 4 |
-| 7 | `ListCard` | Display | Elevated bordered row container for entities & summaries | Phase 4 |
-| 8 | `EmptyState` | Feedback | Centered action-driven empty placeholder | Seeded ([EmptyState.tsx](file:///d:/learning/RUVILO/src/shared/components/EmptyState.tsx)) |
-| 9 | `LoadingSkeleton` | Feedback | Smooth placeholder bars matching row/card height | Phase 4 |
-| 10 | `ToastBanner` | Feedback | Non-blocking success / warning / offline / error notification banner | Phase 4 |
-| 11 | `ConfirmationModal` | Guardrail | High-impact guardrail dialog (Finalize Payroll, Delete, Overwrite Restore) | Phase 4 |
-| 12 | `BottomSheetModal` | Overlay | Drag/back-dismissible Android sheet for forms & pickers | Phase 4 |
-| 13 | `ContextHeader` | Context | Persistent top bar displaying active Owner, Business, Currency & Offline state | Seeded ([ContextHeader.tsx](file:///d:/learning/RUVILO/src/shared/components/ContextHeader.tsx)) |
-| 14 | `BusinessSwitcherModal` | Context | Fast `ACTIVE` business switcher (`OD-001` archive aware) | Phase 4 |
-| 15 | `OwnerSwitcherModal` | Context | Multi-owner switcher gating PIN/biometrics before switching | Phase 4 |
-| 16 | `AttendanceRow` | Domain UI | 5-state pill selector (`P/A/H/L/Hol`) + paid toggle + OT chip | Phase 4 |
-| 17 | `TransactionRow` | Domain UI | Unified Income/Expense/Advance/Payment row with channel badge & amount | Phase 4 |
-| 18 | `ReportChartCard` | Visualization | Lightweight SVG bar/donut breakdown card (`react-native-svg` or View bars) | Phase 4 |
-| 19 | `AppSwitch` | Form | Accessible `48×48 dp` labeled toggle switch (`OD-009`, `FLAG_SECURE`, `Paid Leave`) | Phase 4 |
+| 1 | `AppButton` | Action | Primary, secondary, tertiary, outline, ghost & destructive actions (`48 dp+`) | Upgraded ([AppButton.tsx](file:///d:/learning/RUVILO/src/shared/components/AppButton.tsx)) |
+| 2 | `AppInput` | Form | Validated text/numeric input with focus border, `inputBackground` & error hint | Upgraded ([AppInput.tsx](file:///d:/learning/RUVILO/src/shared/components/AppInput.tsx)) |
+| 3 | `CurrencyInput` | Form | Minor-unit integer (`MoneyPaise`) currency input with live grouping | Upgraded ([CurrencyInput.tsx](file:///d:/learning/RUVILO/src/shared/components/CurrencyInput.tsx)) |
+| 4 | `DatePickerField` | Form | `YYYY-MM-DD` local business date & `YYYY-MM` picker | Upgraded ([DatePickerField.tsx](file:///d:/learning/RUVILO/src/shared/components/DatePickerField.tsx)) |
+| 5 | `SelectDropdown` | Form | Searchable bottom-sheet single selector (`Categories`, `Currency`, `Type`) | Upgraded ([SelectDropdown.tsx](file:///d:/learning/RUVILO/src/shared/components/SelectDropdown.tsx)) |
+| 6 | `MetricCard` | Display | Hero cash/profit/KPI card with tints, `AppIcon`, `tabular-nums` & info tip | Upgraded ([MetricCard.tsx](file:///d:/learning/RUVILO/src/shared/components/MetricCard.tsx)) |
+| 7 | `ListCard` | Display | Elevated bordered row container (`default`, `tinted`, `outlined`) | Upgraded ([ListCard.tsx](file:///d:/learning/RUVILO/src/shared/components/ListCard.tsx)) |
+| 8 | `EmptyState` | Feedback | Centered action-driven empty placeholder with lavender SVG icon badge | Upgraded ([EmptyState.tsx](file:///d:/learning/RUVILO/src/shared/components/EmptyState.tsx)) |
+| 9 | `LoadingSkeleton` | Feedback | Smooth placeholder bars matching metric/row/detail card height | Upgraded ([LoadingSkeleton.tsx](file:///d:/learning/RUVILO/src/shared/components/LoadingSkeleton.tsx)) |
+| 10 | `ToastBanner` | Feedback | Non-blocking success / warning / offline / error notification banner | Upgraded ([ToastBanner.tsx](file:///d:/learning/RUVILO/src/shared/components/ToastBanner.tsx)) |
+| 11 | `ConfirmationModal` | Guardrail | High-impact guardrail dialog (Finalize Payroll, Delete, Overwrite Restore) | Upgraded ([ConfirmationModal.tsx](file:///d:/learning/RUVILO/src/shared/components/ConfirmationModal.tsx)) |
+| 12 | `BottomSheetModal` | Overlay | Drag/back-dismissible Android sheet for forms & pickers | Upgraded ([BottomSheetModal.tsx](file:///d:/learning/RUVILO/src/shared/components/BottomSheetModal.tsx)) |
+| 13 | `ContextHeader` | Context | Purple gradient top bar displaying active Owner, Business, Currency & Offline state | Upgraded ([ContextHeader.tsx](file:///d:/learning/RUVILO/src/shared/components/ContextHeader.tsx)) |
+| 14 | `BusinessSwitcherModal` | Context | Fast `ACTIVE` business switcher (`OD-001` archive aware) | Preserved ([BusinessSwitcherModal.tsx](file:///d:/learning/RUVILO/src/shared/components/BusinessSwitcherModal.tsx)) |
+| 15 | `OwnerSwitcherModal` | Context | Multi-owner switcher gating PIN/biometrics before switching | Preserved ([OwnerSwitcherModal.tsx](file:///d:/learning/RUVILO/src/shared/components/OwnerSwitcherModal.tsx)) |
+| 16 | `AttendanceRow` | Domain UI | 5-state pill selector (`P/A/H/L/Hol`) + paid toggle + OT chip | Preserved ([AttendanceRow.tsx](file:///d:/learning/RUVILO/src/shared/components/AttendanceRow.tsx)) |
+| 17 | `TransactionRow` | Domain UI | Unified Income/Expense/Advance/Payment row with tinted SVG icon box & amount | Upgraded ([TransactionRow.tsx](file:///d:/learning/RUVILO/src/shared/components/TransactionRow.tsx)) |
+| 18 | `ReportChartCard` | Visualization | Lightweight View/SVG bar breakdown card (`tabular-nums`) | Preserved ([ReportChartCard.tsx](file:///d:/learning/RUVILO/src/shared/components/ReportChartCard.tsx)) |
+| 19 | `AppSwitch` | Form | Accessible `48×48 dp` labeled toggle switch (`OD-009`, `FLAG_SECURE`, `Paid Leave`) | Upgraded ([AppSwitch.tsx](file:///d:/learning/RUVILO/src/shared/components/AppSwitch.tsx)) |
+
+### `RED-002`, `RED-003`, & Infrastructure Additions (`17` Additional Exports)
+
+| # | Component | Group | Primary Role | File |
+|---|---|---|---|---|
+| 20 | `GradientSurface` | Foundation (`RED-002`) | `expo-linear-gradient` wrapper (`header`, `accent`, `subtleSurface`) | [GradientSurface.tsx](file:///d:/learning/RUVILO/src/shared/components/GradientSurface.tsx) |
+| 21 | `AppIcon` | Foundation (`RED-002`) | `react-native-svg` line icon component (`34` typed `AppIconName` glyphs) | [AppIcon.tsx](file:///d:/learning/RUVILO/src/shared/components/AppIcon.tsx) |
+| 22 | `GradientHeader` | `RED-003.1` | Purple gradient top header with optional back button (`48×48 dp`), brand mark & slots | [GradientHeader.tsx](file:///d:/learning/RUVILO/src/shared/components/GradientHeader.tsx) |
+| 23 | `PageSurface` | `RED-003.2` | Rounded white/canvas sheet surface supporting scroll, keyboard avoidance & sticky footer | [PageSurface.tsx](file:///d:/learning/RUVILO/src/shared/components/PageSurface.tsx) |
+| 24 | `SectionHeader` | `RED-003.3` | Section title, subtitle, optional `48×48 dp` info icon & `actionLabel` button | [SectionHeader.tsx](file:///d:/learning/RUVILO/src/shared/components/SectionHeader.tsx) |
+| 25 | `IconButton` | `RED-003.4` | Standalone SVG icon button (`header`, `headerTranslucent`, `surface`, `tinted`, `ghost`; `>= 48 dp`) | [IconButton.tsx](file:///d:/learning/RUVILO/src/shared/components/IconButton.tsx) |
+| 26 | `SegmentedControl` | `RED-003.6` | Two/multi-segment rounded pill switcher (`tablist`/`tab` roles, `>= 48 dp` height) | [SegmentedControl.tsx](file:///d:/learning/RUVILO/src/shared/components/SegmentedControl.tsx) |
+| 27 | `FilterChipGroup` | `RED-003.6` | Horizontally scrollable or wrapped filter chips with optional numeric counts (`>= 48 dp`) | [FilterChipGroup.tsx](file:///d:/learning/RUVILO/src/shared/components/FilterChipGroup.tsx) |
+| 28 | `StatusPill` | `RED-003.6` | Semantic rounded pill (`success`, `warning`, `danger`, `info`, `neutral`) with optional `AppIcon` | [StatusPill.tsx](file:///d:/learning/RUVILO/src/shared/components/StatusPill.tsx) |
+| 29 | `CodeBadge` | `RED-003.7` | Lavender monospace-aligned code badge (`EMP001`, category/period codes) | [CodeBadge.tsx](file:///d:/learning/RUVILO/src/shared/components/CodeBadge.tsx) |
+| 30 | `EmployeeRow` | `RED-003.7` | **Text-only** employee directory/selection card (`CodeBadge` + name + subtitle + `StatusPill`; **no avatars or initials**) | [EmployeeRow.tsx](file:///d:/learning/RUVILO/src/shared/components/EmployeeRow.tsx) |
+| 31 | `KeyValueRow` | `RED-003.7` | Structured financial/summary row with `tabular-nums` value tone & optional divider | [KeyValueRow.tsx](file:///d:/learning/RUVILO/src/shared/components/KeyValueRow.tsx) |
+| 32 | `SettingsRow` | `RED-003.7` | Icon-prefixed settings navigation/action row (`>= 48 dp`, badge, danger variant, right slot) | [SettingsRow.tsx](file:///d:/learning/RUVILO/src/shared/components/SettingsRow.tsx) |
+| 33 | `StateBanner` | `RED-003.9` | Persistent status banner (`offline`, `readonly`, `archived`, `error`, `success`, `info`, `disabled`) | [StateBanner.tsx](file:///d:/learning/RUVILO/src/shared/components/StateBanner.tsx) |
+| 34 | `BottomTabBar` | `RED-003.10` | Canonical 5-tab bar (`Home`, `Money`, `Team`, `Reports`, `More`; `>= 48 dp` targets) | [BottomTabBar.tsx](file:///d:/learning/RUVILO/src/shared/components/BottomTabBar.tsx) |
+| 35 | `ErrorBoundary` | Infrastructure | Fallback crash boundary UI (`AppTheme`-styled) | [ErrorBoundary.tsx](file:///d:/learning/RUVILO/src/shared/components/ErrorBoundary.tsx) |
+| 36 | `LoadingScreen` | Infrastructure | Full-screen startup/migration loader | [LoadingScreen.tsx](file:///d:/learning/RUVILO/src/shared/components/LoadingScreen.tsx) |
 
 ---
 
@@ -120,3 +144,35 @@
 ### 2.19 `AppSwitch`
 - **Props:** `{ label: string; description?: string; value: boolean; onValueChange: (next: boolean) => void; disabled?: boolean; testID?: string }`
 - **Accessibility:** Full row clickable (`minHeight: 56 dp`), `accessibilityRole="switch"`, `accessibilityState={{ checked: value, disabled }}`.
+
+---
+
+## 3. `RED-002` & `RED-003` Shared Component Specifications (`src/shared/components/`)
+
+1. **`GradientSurface` & `AppIcon` (`RED-002`):**
+   - `GradientSurface`: `{ preset?: 'header' | 'accent' | 'subtleSurface'; start?; end?; style?; children; testID? }` rendering `expo-linear-gradient` bound to active theme tokens.
+   - `AppIcon`: `{ name: AppIconName; size?: number; color?: string; strokeWidth?: number; accessibilityLabel?; testID? }` supporting `34` typed SVG line glyphs.
+2. **`GradientHeader` (`RED-003.1`):**
+   - Props: `{ title: string; subtitle?: string; showBrandMark?: boolean; onBack?: () => void; backAccessibilityLabel?: string; rightSlot?: ReactNode; children?: ReactNode; includeTopSafeArea?: boolean; overlapBottom?: boolean; testID?: string }`
+   - Back action uses `48×48 dp` `Pressable` with `AppIcon('arrowLeft')` and `accessibilityRole="button"`.
+3. **`PageSurface` (`RED-003.2`):**
+   - Props: `{ children: ReactNode; scrollable?: boolean; keyboardAware?: boolean; overlapHeader?: boolean; surfaceTone?: 'background' | 'surface'; stickyFooter?: ReactNode; safeBottom?: boolean; contentContainerStyle?; style?; testID? }`
+   - Provides white rounded top-edge sheet (`radius.sheet`) or `#F6F4FC` canvas backing and safe-area sticky footer bar.
+4. **`SectionHeader` (`RED-003.3`):**
+   - Props: `{ title: string; subtitle?: string; actionLabel?: string; onAction?: () => void; onInfoPress?: () => void; infoAccessibilityLabel?: string; rightSlot?: ReactNode; testID?: string }` (`>= 48 dp` info and action buttons).
+5. **`IconButton` (`RED-003.4`):**
+   - Props: `{ icon: AppIconName; accessibilityLabel: string; accessibilityHint?: string; onPress: () => void; variant?: 'header' | 'headerTranslucent' | 'surface' | 'tinted' | 'ghost'; size?: number; iconSize?: number; iconColor?: string; disabled?: boolean; loading?: boolean; testID?: string }` (`minWidth/minHeight >= 48 dp`).
+6. **`SegmentedControl`, `FilterChipGroup`, `StatusPill` (`RED-003.6`):**
+   - `SegmentedControl<T>`: `{ options: Array<{ label: string; value: T; disabled?: boolean; testID?: string }>; value: T; onChange: (value: T) => void; disabled?: boolean; testID?: string }` (`tablist` / `tab`, `>= 48 dp`).
+   - `FilterChipGroup<T>`: `{ options: Array<{ label: string; value: T; count?: number; disabled?: boolean; testID?: string }>; value: T; onChange: (value: T) => void; scrollable?: boolean; testID?: string }` (`>= 48 dp` height).
+   - `StatusPill`: `{ label: string; tone?: UiStatusTone; prefixSymbol?: string; iconName?: AppIconName; testID?: string }`.
+7. **`CodeBadge`, `EmployeeRow`, `KeyValueRow`, `SettingsRow` (`RED-003.7`):**
+   - `CodeBadge`: `{ code: string; inactive?: boolean; testID?: string }` with `tabular-nums`.
+   - `EmployeeRow`: `{ employeeCode: string; fullName: string; subtitle?: string; metadataLine?: string; statusLabel: string; statusTone?: UiStatusTone; inactive?: boolean; onPress: () => void; testID?: string }` — **strictly text-only layout (`CodeBadge` + name + subtitle + `StatusPill`; no photos, avatars, initials circles, or avatar placeholders)**.
+   - `KeyValueRow`: `{ label: string; value?: string; valueTone?: 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'muted'; rightSlot?: ReactNode; showDivider?: boolean; boldValue?: boolean; testID?: string }`.
+   - `SettingsRow`: `{ icon: AppIconName; title: string; subtitle?: string; badgeText?: string; badgeTone?: UiStatusTone; danger?: boolean; rightSlot?: ReactNode; onPress?: () => void; disabled?: boolean; testID?: string }` (`>= 48 dp`).
+8. **`StateBanner` (`RED-003.9`):**
+   - Props: `{ kind: 'offline' | 'readonly' | 'archived' | 'error' | 'success' | 'info' | 'disabled'; title: string; description?: string; actionLabel?: string; onAction?: () => void; testID?: string }`.
+9. **`BottomTabBar` (`RED-003.10`):**
+   - Props: `{ activeTab: MainTabKey; onSelectTab: (tab: MainTabKey) => void; includeBottomSafeArea?: boolean; testID?: string }`.
+   - Renders `CANONICAL_BOTTOM_TABS` (`Home`, `Money`, `Team`, `Reports`, `More`) strictly preserving navigation contracts (`src/navigation/types.ts`), with `48 dp+` touch targets, `AppIcon`, and active `primarySoft` highlight. *(Wiring into `WorkspaceShellScreen.tsx` is scheduled for `RED-004`, not `RED-003`.)*

@@ -1,17 +1,25 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSessionStore } from '@core/session/SessionStore';
 import { useAppTheme } from '@theme/theme';
+import { AppIcon } from './AppIcon';
+import { GradientSurface } from './GradientSurface';
 
 export interface ContextHeaderProps {
   onPressOwnerSwitcher?: () => void;
   onPressBusinessSwitcher?: () => void;
   showOfflineBadge?: boolean;
+  testID?: string;
 }
 
+/**
+ * Persistent owner/business context switcher header styled with the RUVILO violet
+ * gradient surface while preserving active tenant isolation signals (`RED-003.1`).
+ */
 export function ContextHeader({
   onPressOwnerSwitcher,
   onPressBusinessSwitcher,
   showOfflineBadge = true,
+  testID,
 }: ContextHeaderProps = {}) {
   const { tokens } = useAppTheme();
   const ownerName = useSessionStore((s) => s.activeOwnerName);
@@ -20,12 +28,13 @@ export function ContextHeader({
   const hasBusiness = Boolean(businessName);
 
   return (
-    <View
+    <GradientSurface
+      testID={testID}
+      preset="header"
       style={[
         styles.bar,
         {
-          backgroundColor: tokens.colors.surface,
-          borderBottomColor: tokens.colors.border,
+          borderBottomColor: tokens.colors.headerBorder,
           paddingHorizontal: tokens.spacing.md,
           paddingVertical: tokens.spacing.sm,
         },
@@ -43,22 +52,26 @@ export function ContextHeader({
               {
                 minHeight: tokens.minTouchTargetDp,
                 borderRadius: tokens.radius.pill,
-                borderColor: tokens.colors.border,
-                backgroundColor: pressed ? tokens.colors.surfacePressed : tokens.colors.surfaceElevated,
+                borderColor: tokens.colors.headerBorder,
+                backgroundColor: pressed ? tokens.colors.headerBorder : tokens.colors.headerSurface,
                 paddingHorizontal: tokens.spacing.mdCompact,
               },
             ]}
           >
+            <AppIcon name="user" size={14} color={tokens.colors.headerText} />
             <Text
               numberOfLines={1}
               style={{
-                color: tokens.colors.textPrimary,
+                color: tokens.colors.headerText,
                 fontSize: tokens.typography.captionSm.fontSize,
                 fontWeight: '600',
               }}
             >
-              {ownerName ?? 'No Owner'}{onPressOwnerSwitcher ? ' ▾' : ''}
+              {ownerName ?? 'No Owner'}
             </Text>
+            {onPressOwnerSwitcher ? (
+              <AppIcon name="chevronDown" size={14} color={tokens.colors.headerSubtext} />
+            ) : null}
           </Pressable>
 
           <Pressable
@@ -72,27 +85,39 @@ export function ContextHeader({
                 flexShrink: 1,
                 minHeight: tokens.minTouchTargetDp,
                 borderRadius: tokens.radius.pill,
-                borderColor: hasBusiness ? tokens.colors.border : tokens.colors.warning,
+                borderColor: hasBusiness ? tokens.colors.headerBorder : tokens.colors.warning,
                 backgroundColor: hasBusiness
                   ? pressed
-                    ? tokens.colors.surfacePressed
-                    : tokens.colors.surfaceElevated
+                    ? tokens.colors.headerBorder
+                    : tokens.colors.headerSurface
                   : tokens.colors.warningBg,
                 paddingHorizontal: tokens.spacing.mdCompact,
               },
             ]}
           >
+            <AppIcon
+              name="building"
+              size={14}
+              color={hasBusiness ? tokens.colors.headerText : tokens.colors.warning}
+            />
             <Text
               numberOfLines={1}
               style={{
-                color: hasBusiness ? tokens.colors.textPrimary : tokens.colors.warning,
+                flexShrink: 1,
+                color: hasBusiness ? tokens.colors.headerText : tokens.colors.warning,
                 fontSize: tokens.typography.captionSm.fontSize,
                 fontWeight: '700',
               }}
             >
               {businessName ? `${businessName} (${currency})` : 'Select Business'}
-              {onPressBusinessSwitcher ? ' ▾' : ''}
             </Text>
+            {onPressBusinessSwitcher ? (
+              <AppIcon
+                name="chevronDown"
+                size={14}
+                color={hasBusiness ? tokens.colors.headerSubtext : tokens.colors.warning}
+              />
+            ) : null}
           </Pressable>
         </View>
 
@@ -109,6 +134,7 @@ export function ContextHeader({
               },
             ]}
           >
+            <AppIcon name="shield" size={12} color={tokens.colors.success} />
             <Text
               style={{
                 color: tokens.colors.success,
@@ -116,12 +142,12 @@ export function ContextHeader({
                 fontWeight: '700',
               }}
             >
-              ● Offline · Encrypted
+              Offline · Encrypted
             </Text>
           </View>
         ) : null}
       </View>
-    </View>
+    </GradientSurface>
   );
 }
 
@@ -143,11 +169,16 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   pillBtn: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
+    gap: 6,
   },
   offlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     borderWidth: 1,
     paddingHorizontal: 9,
     paddingVertical: 4,

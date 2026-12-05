@@ -1,9 +1,16 @@
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
+  const contextStack = new Map<unknown, unknown[]>();
   return {
     ...actual,
-    useContext: <T>(ctx: React.Context<T>): T =>
-      (ctx as unknown as { _currentValue: T })._currentValue,
+    __contextStack: contextStack,
+    useContext: <T>(ctx: React.Context<T>): T => {
+      const stack = contextStack.get(ctx);
+      if (stack && stack.length > 0) {
+        return stack[stack.length - 1] as T;
+      }
+      return (ctx as unknown as { _currentValue: T })._currentValue;
+    },
     useState: <T>(initial: T | (() => T)) => [
       typeof initial === 'function' ? (initial as () => T)() : initial,
       jest.fn(),
@@ -12,6 +19,7 @@ jest.mock('react', () => {
     useRef: <T>(initial: T) => ({ current: initial }),
     useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
     useMemo: <T>(factory: () => T) => factory(),
+    useId: () => ':r1:',
     useSyncExternalStore: <T>(
       _subscribe: (onStoreChange: () => void) => () => void,
       getSnapshot: () => T
@@ -21,6 +29,7 @@ jest.mock('react', () => {
 });
 
 import React from 'react';
+import type { MoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
   AttendanceStatusValue,
@@ -60,12 +69,16 @@ jest.mock('react-native', () => {
     Text: mk('Text'),
     TextInput: mk('TextInput'),
     Pressable: mk('Pressable'),
+    TouchableOpacity: mk('TouchableOpacity'),
     ScrollView: mk('ScrollView'),
     Modal: mk('Modal'),
     ActivityIndicator: mk('ActivityIndicator'),
     KeyboardAvoidingView: mk('KeyboardAvoidingView'),
     Platform: { OS: 'android' },
-    StyleSheet: { create: <T extends Record<string, unknown>>(s: T) => s },
+    StyleSheet: {
+      create: <T extends Record<string, unknown>>(s: T) => s,
+      flatten: (s: unknown) => s,
+    },
     Dimensions: { get: () => ({ width: 360, height: 780 }) },
     BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
     AccessibilityInfo: { isReduceMotionEnabled: async () => false },
@@ -89,6 +102,8 @@ jest.mock('react-native-safe-area-context', () => ({
     React.createElement('SafeAreaView', props, props.children as React.ReactNode),
   SafeAreaProvider: (props: Record<string, unknown>) =>
     React.createElement('SafeAreaProvider', props, props.children as React.ReactNode),
+  SafeAreaInsetsContext: React.createContext({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 jest.mock('expo-linear-gradient', () => ({
@@ -201,7 +216,7 @@ describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', ()
     expect(typeof providerProps.value.toggleThemeMode).toBe('function');
   });
 
-  it('exports all 19 specified reusable components plus GradientSurface and AppIcon cleanly', () => {
+  it('exports all 32 shared RED-003 components cleanly', () => {
     const requiredNames = [
       'AppButton',
       'AppIcon',
@@ -209,19 +224,34 @@ describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', ()
       'AppSwitch',
       'AttendanceRow',
       'BottomSheetModal',
+      'BottomTabBar',
       'BusinessSwitcherModal',
+      'CodeBadge',
       'ConfirmationModal',
       'ContextHeader',
       'CurrencyInput',
       'DatePickerField',
+      'EmployeeRow',
       'EmptyState',
+      'ErrorBoundary',
+      'FilterChipGroup',
+      'GradientHeader',
       'GradientSurface',
+      'IconButton',
+      'KeyValueRow',
       'ListCard',
+      'LoadingScreen',
       'LoadingSkeleton',
       'MetricCard',
       'OwnerSwitcherModal',
+      'PageSurface',
       'ReportChartCard',
+      'SectionHeader',
+      'SegmentedControl',
       'SelectDropdown',
+      'SettingsRow',
+      'StateBanner',
+      'StatusPill',
       'ToastBanner',
       'TransactionRow',
     ] as const;
@@ -326,6 +356,10 @@ describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', ()
       children: RenderedNode[];
     }
 
+    const contextStack =
+      (React as unknown as { __contextStack?: Map<unknown, unknown[]> }).__contextStack ??
+      new Map<unknown, unknown[]>();
+
     const renderTree = (node: unknown): RenderedNode | null => {
       if (node === null || node === undefined || typeof node === 'boolean') return null;
       if (typeof node === 'string' || typeof node === 'number') {
@@ -336,6 +370,30 @@ describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', ()
       if (typeof el.type === 'function') {
         const fn = el.type as (p: Record<string, unknown>) => unknown;
         return renderTree(fn(el.props));
+      }
+      if (
+        el.type &&
+        typeof el.type === 'object' &&
+        ('value' in el.props || '_context' in (el.type as Record<string, unknown>))
+      ) {
+        const providerType = el.type as { _context?: unknown };
+        const ctxKey = providerType._context ?? el.type;
+        const stack = contextStack.get(ctxKey) ?? [];
+        stack.push(el.props.value);
+        contextStack.set(ctxKey, stack);
+        try {
+          const rawChildren = Array.isArray(el.props.children)
+            ? el.props.children
+            : [el.props.children];
+          const children: RenderedNode[] = [];
+          for (const child of rawChildren.flat(Infinity)) {
+            const rendered = renderTree(child);
+            if (rendered) children.push(rendered);
+          }
+          return { type: 'ContextProvider', props: el.props, children };
+        } finally {
+          stack.pop();
+        }
       }
       const rawChildren = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
       const children: RenderedNode[] = [];
@@ -497,5 +555,503 @@ describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', ()
     expect(svgs).toHaveLength(1);
     expect(svgs[0].props.width).toBe(22);
     expect(svgs[0].props.accessibilityLabel).toBe('Wallet icon');
+  });
+
+  it('covers all RED-003.1–RED-003.10 components, variants, text-only EmployeeRow, 48 dp targets, and Light/Dark themes', () => {
+    const contextStack =
+      (React as unknown as { __contextStack?: Map<unknown, unknown[]> }).__contextStack ??
+      new Map<unknown, unknown[]>();
+
+    interface RenderedNode {
+      type: unknown;
+      props: Record<string, unknown>;
+      children: RenderedNode[];
+    }
+
+    const renderTree = (node: unknown): RenderedNode | null => {
+      if (node === null || node === undefined || typeof node === 'boolean') return null;
+      if (typeof node === 'string' || typeof node === 'number') {
+        return { type: '#text', props: { value: String(node) }, children: [] };
+      }
+      if (!React.isValidElement(node)) return null;
+      const el = node as React.ReactElement<Record<string, unknown>>;
+      if (typeof el.type === 'function') {
+        const fn = el.type as (p: Record<string, unknown>) => unknown;
+        return renderTree(fn(el.props));
+      }
+      if (
+        el.type &&
+        typeof el.type === 'object' &&
+        ('value' in el.props || '_context' in (el.type as Record<string, unknown>))
+      ) {
+        const providerType = el.type as { _context?: unknown };
+        const ctxKey = providerType._context ?? el.type;
+        const stack = contextStack.get(ctxKey) ?? [];
+        stack.push(el.props.value);
+        contextStack.set(ctxKey, stack);
+        try {
+          const rawChildren = Array.isArray(el.props.children)
+            ? el.props.children
+            : [el.props.children];
+          const children: RenderedNode[] = [];
+          for (const child of rawChildren.flat(Infinity)) {
+            const rendered = renderTree(child);
+            if (rendered) children.push(rendered);
+          }
+          return { type: 'ContextProvider', props: el.props, children };
+        } finally {
+          stack.pop();
+        }
+      }
+      const rawChildren = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
+      const children: RenderedNode[] = [];
+      for (const child of rawChildren.flat(Infinity)) {
+        const rendered = renderTree(child);
+        if (rendered) children.push(rendered);
+      }
+      return { type: el.type, props: el.props, children };
+    };
+
+    const findByType = (root: RenderedNode | null, typeName: string): RenderedNode[] => {
+      if (!root) return [];
+      const matches: RenderedNode[] = root.type === typeName ? [root] : [];
+      for (const child of root.children) {
+        matches.push(...findByType(child, typeName));
+      }
+      return matches;
+    };
+
+    const collectText = (root: RenderedNode | null): string[] => {
+      if (!root) return [];
+      if (root.type === '#text') return [String(root.props.value)];
+      return root.children.flatMap(collectText);
+    };
+
+    const flattenStyle = (styleProp: unknown): Record<string, unknown> => {
+      const resolved = typeof styleProp === 'function' ? styleProp({ pressed: false }) : styleProp;
+      const list = Array.isArray(resolved) ? resolved.flat(Infinity) : [resolved];
+      const merged: Record<string, unknown> = {};
+      for (const item of list) {
+        if (item && typeof item === 'object') {
+          Object.assign(merged, item);
+        }
+      }
+      return merged;
+    };
+
+    // RED-003.1 GradientHeader + ContextHeader
+    const onBack = jest.fn();
+    const ghTree = renderTree(
+      React.createElement(Components.GradientHeader, {
+        title: 'Payroll Management',
+        subtitle: 'December 2026',
+        showBrandMark: true,
+        onBack,
+      })
+    );
+    expect(findByType(ghTree, 'LinearGradient')).toHaveLength(1);
+    const ghButtons = findByType(ghTree, 'Pressable');
+    expect(ghButtons).toHaveLength(1);
+    expect(flattenStyle(ghButtons[0].props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flattenStyle(ghButtons[0].props.style).minWidth).toBeGreaterThanOrEqual(48);
+    (ghButtons[0].props.onPress as () => void)();
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    // RED-003.2 PageSurface
+    const psTree = renderTree(
+      React.createElement(Components.PageSurface, {
+        scrollable: true,
+        overlapHeader: true,
+        stickyFooter: React.createElement('View', { testID: 'sticky-footer' }),
+        children: React.createElement('Text', null, 'Body content'),
+      })
+    );
+    expect(findByType(psTree, 'ScrollView')).toHaveLength(1);
+    expect(collectText(psTree)).toContain('Body content');
+
+    // RED-003.3 SectionHeader, ListCard variants, MetricCard tints + tabular-nums + loading
+    const onSectionAction = jest.fn();
+    const onSectionInfo = jest.fn();
+    const shTree = renderTree(
+      React.createElement(Components.SectionHeader, {
+        title: 'Recent Activity',
+        subtitle: 'Latest 10 entries',
+        actionLabel: 'All',
+        onAction: onSectionAction,
+        onInfoPress: onSectionInfo,
+      })
+    );
+    const shBtns = findByType(shTree, 'Pressable');
+    expect(shBtns).toHaveLength(2);
+    for (const btn of shBtns) {
+      expect(flattenStyle(btn.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+    (shBtns[0].props.onPress as () => void)();
+    (shBtns[1].props.onPress as () => void)();
+    expect(onSectionInfo).toHaveBeenCalledTimes(1);
+    expect(onSectionAction).toHaveBeenCalledTimes(1);
+
+    const cardDefault = renderTree(
+      React.createElement(Components.ListCard, {
+        variant: 'outlined',
+        selected: true,
+        children: React.createElement('Text', null, 'Row'),
+      })
+    );
+    expect(flattenStyle(findByType(cardDefault, 'View')[0].props.style).borderColor).toBe(
+      VioletLightTokens.colors.borderFocus
+    );
+
+    const metricInfo = jest.fn();
+    const metricTree = renderTree(
+      React.createElement(Components.MetricCard, {
+        title: 'Cash Balance',
+        formattedAmount: '₹42,000.00',
+        tint: 'success',
+        iconName: 'wallet',
+        onInfoPress: metricInfo,
+      })
+    );
+    expect(flattenStyle(findByType(metricTree, 'View')[0].props.style).backgroundColor).toBe(
+      VioletLightTokens.colors.successBg
+    );
+    expect(flattenStyle(findByType(metricTree, 'Pressable')[0].props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(
+      findByType(metricTree, 'Text').some((t) => {
+        const fv = flattenStyle(t.props.style).fontVariant;
+        return Array.isArray(fv) && fv.includes('tabular-nums');
+      })
+    ).toBe(true);
+
+    const metricLoadingTree = renderTree(
+      React.createElement(Components.MetricCard, {
+        title: 'Cash Balance',
+        formattedAmount: '₹0.00',
+        loading: true,
+      })
+    );
+    expect(findByType(metricLoadingTree, 'Animated.View').length).toBeGreaterThan(0);
+
+    // RED-003.4 AppButton (tertiary + icons + loading) & IconButton
+    const btnTertiary = renderTree(
+      React.createElement(Components.AppButton, {
+        title: 'Export',
+        variant: 'tertiary',
+        leftIcon: 'share',
+        rightIcon: 'chevronRight',
+        loading: true,
+        onPress: () => undefined,
+      })
+    );
+    expect(findByType(btnTertiary, 'ActivityIndicator')).toHaveLength(1);
+    expect(findByType(btnTertiary, 'Pressable')[0].props.accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    });
+
+    const onIconPress = jest.fn();
+    const iconBtnTree = renderTree(
+      React.createElement(Components.IconButton, {
+        icon: 'settings',
+        accessibilityLabel: 'Open settings',
+        variant: 'headerTranslucent',
+        onPress: onIconPress,
+      })
+    );
+    const iconBtnPressable = findByType(iconBtnTree, 'Pressable')[0];
+    expect(iconBtnPressable.props.accessibilityRole).toBe('button');
+    expect(flattenStyle(iconBtnPressable.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flattenStyle(iconBtnPressable.props.style).minWidth).toBeGreaterThanOrEqual(48);
+    (iconBtnPressable.props.onPress as () => void)();
+    expect(onIconPress).toHaveBeenCalledTimes(1);
+
+    // RED-003.5 Form Controls: CurrencyInput, DatePickerField, SelectDropdown
+    const currencyTree = renderTree(
+      React.createElement(Components.CurrencyInput, {
+        label: 'Salary',
+        amountPaise: 250000 as MoneyPaise,
+        onChangePaise: () => undefined,
+        currencyCode: 'INR',
+      })
+    );
+    expect(findByType(currencyTree, 'TextInput')[0].props.value).toBe('2500');
+
+    const dateTree = renderTree(
+      React.createElement(Components.DatePickerField, {
+        label: 'Business Date',
+        valueIsoDate: '2026-12-05',
+        onChangeIsoDate: () => undefined,
+      })
+    );
+    expect(flattenStyle(findByType(dateTree, 'Pressable')[0].props.style).minHeight).toBeGreaterThanOrEqual(48);
+
+    const selectTree = renderTree(
+      React.createElement(Components.SelectDropdown, {
+        label: 'Category',
+        value: 'sales',
+        options: [{ label: 'Sales', value: 'sales' }],
+        onSelect: () => undefined,
+      })
+    );
+    expect(flattenStyle(findByType(selectTree, 'Pressable')[0].props.style).minHeight).toBeGreaterThanOrEqual(48);
+
+    // RED-003.6 SegmentedControl, FilterChipGroup, StatusPill
+    const onSegmentChange = jest.fn();
+    const segTree = renderTree(
+      React.createElement(Components.SegmentedControl, {
+        options: [
+          { label: 'Income', value: 'income' },
+          { label: 'Expense', value: 'expense' },
+        ],
+        value: 'income',
+        onChange: onSegmentChange,
+      })
+    );
+    const segTabs = findByType(segTree, 'Pressable');
+    expect(segTabs).toHaveLength(2);
+    expect(segTabs[0].props.accessibilityRole).toBe('tab');
+    expect(segTabs[0].props.accessibilityState).toEqual({ selected: true, disabled: false });
+    expect(flattenStyle(segTabs[0].props.style).minHeight).toBeGreaterThanOrEqual(48);
+    (segTabs[1].props.onPress as () => void)();
+    expect(onSegmentChange).toHaveBeenCalledWith('expense');
+
+    const onChipChange = jest.fn();
+    const chipTree = renderTree(
+      React.createElement(Components.FilterChipGroup, {
+        options: [
+          { label: 'All', value: 'all', count: 12 },
+          { label: 'Cash', value: 'cash', count: 5 },
+        ],
+        value: 'all',
+        onChange: onChipChange,
+      })
+    );
+    const chipBtns = findByType(chipTree, 'Pressable');
+    expect(chipBtns).toHaveLength(2);
+    expect(flattenStyle(chipBtns[1].props.style).minHeight).toBeGreaterThanOrEqual(48);
+    (chipBtns[1].props.onPress as () => void)();
+    expect(onChipChange).toHaveBeenCalledWith('cash');
+
+    const pillTree = renderTree(
+      React.createElement(Components.StatusPill, {
+        label: 'Finalized',
+        tone: 'success',
+        iconName: 'check',
+      })
+    );
+    expect(findByType(pillTree, 'Svg')).toHaveLength(1);
+    expect(collectText(pillTree)).toContain('Finalized');
+
+    // RED-003.7 CodeBadge, EmployeeRow (strictly text-only — no avatars/initials/images), KeyValueRow, SettingsRow
+    const onEmployeePress = jest.fn();
+    const empTree = renderTree(
+      React.createElement(Components.EmployeeRow, {
+        employeeCode: 'EMP001',
+        fullName: 'Arjun Kumar',
+        subtitle: 'Store Cashier · Monthly',
+        metadataLine: 'Joined 01 Jan 2026',
+        statusLabel: 'Active',
+        statusTone: 'success',
+        onPress: onEmployeePress,
+      })
+    );
+    const empBtn = findByType(empTree, 'Pressable')[0];
+    expect(flattenStyle(empBtn.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(findByType(empTree, 'Image')).toHaveLength(0);
+    expect(collectText(empTree)).not.toContain('AK');
+    expect(collectText(empTree)).toContain('EMP001');
+    expect(collectText(empTree)).toContain('Arjun Kumar');
+    (empBtn.props.onPress as () => void)();
+    expect(onEmployeePress).toHaveBeenCalledTimes(1);
+
+    const kvTree = renderTree(
+      React.createElement(Components.KeyValueRow, {
+        label: 'Net Payable',
+        value: '₹18,500.00',
+        valueTone: 'success',
+        boldValue: true,
+        showDivider: true,
+      })
+    );
+    expect(collectText(kvTree)).toEqual(['Net Payable', '₹18,500.00']);
+
+    const onSettingsPress = jest.fn();
+    const settingsTree = renderTree(
+      React.createElement(Components.SettingsRow, {
+        icon: 'cloudUpload',
+        title: 'Google Drive Backup',
+        subtitle: 'Manual & encrypted .rvbak backup',
+        badgeText: 'Manual',
+        badgeTone: 'info',
+        onPress: onSettingsPress,
+      })
+    );
+    const settingsBtn = findByType(settingsTree, 'Pressable')[0];
+    expect(flattenStyle(settingsBtn.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    (settingsBtn.props.onPress as () => void)();
+    expect(onSettingsPress).toHaveBeenCalledTimes(1);
+
+    // RED-003.8 BottomSheetModal, ConfirmationModal, ToastBanner
+    const sheetTree = renderTree(
+      React.createElement(Components.BottomSheetModal, {
+        visible: true,
+        title: 'Select Business',
+        onClose: () => undefined,
+        children: React.createElement('Text', null, 'Sheet Body'),
+      })
+    );
+    expect(findByType(sheetTree, 'Modal')[0].props.visible).toBe(true);
+    expect(findByType(sheetTree, 'Pressable').some((p) => flattenStyle(p.props.style).minHeight === 48)).toBe(
+      true
+    );
+
+    const confirmTree = renderTree(
+      React.createElement(Components.ConfirmationModal, {
+        visible: true,
+        tone: 'warning',
+        title: 'Finalize Payroll',
+        description: 'Locks attendance edits for December 2026.',
+        bulletWarnings: ['Cannot undo once finalized'],
+        confirmLabel: 'Finalize',
+        onConfirm: () => undefined,
+        onCancel: () => undefined,
+      })
+    );
+    expect(collectText(confirmTree)).toContain('Finalize Payroll');
+
+    const toastTree = renderTree(
+      React.createElement(Components.ToastBanner, {
+        visible: true,
+        tone: 'error',
+        title: 'Restore Failed',
+        message: 'Wrong passphrase.',
+        actionLabel: 'Retry',
+        onAction: () => undefined,
+        onDismiss: () => undefined,
+      })
+    );
+    expect(findByType(toastTree, 'View')[0].props.accessibilityLiveRegion).toBe('assertive');
+
+    // RED-003.9 StateBanner, EmptyState, LoadingSkeleton
+    const bannerKinds: Components.StateBannerKind[] = [
+      'offline',
+      'readonly',
+      'archived',
+      'error',
+      'success',
+      'info',
+      'disabled',
+    ];
+    for (const kind of bannerKinds) {
+      const bannerTree = renderTree(
+        React.createElement(Components.StateBanner, {
+          kind,
+          title: `State ${kind}`,
+          actionLabel: 'Fix',
+          onAction: () => undefined,
+        })
+      );
+      expect(findByType(bannerTree, 'View')[0].props.accessibilityRole).toBe(
+        kind === 'error' ? 'alert' : 'text'
+      );
+    }
+
+    const skelDetail = renderTree(
+      React.createElement(Components.LoadingSkeleton, { variant: 'detail', count: 2 })
+    );
+    expect(findByType(skelDetail, 'Animated.View')).toHaveLength(2);
+    expect(findByType(skelDetail, 'View').length).toBeGreaterThanOrEqual(8);
+
+    // RED-003.10 BottomTabBar (canonical 5 tabs, 48 dp+ targets, active selection)
+    const onSelectTab = jest.fn();
+    const tabTree = renderTree(
+      React.createElement(Components.BottomTabBar, {
+        activeTab: 'Money',
+        onSelectTab,
+      })
+    );
+    const tabs = findByType(tabTree, 'Pressable');
+    expect(tabs).toHaveLength(5);
+    expect(Components.CANONICAL_BOTTOM_TABS.map((t) => t.key)).toEqual([
+      'Home',
+      'Money',
+      'Team',
+      'Reports',
+      'More',
+    ]);
+    expect(tabs[1].props.accessibilityState).toEqual({ selected: true });
+    for (const tab of tabs) {
+      expect(flattenStyle(tab.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+    (tabs[2].props.onPress as () => void)();
+    expect(onSelectTab).toHaveBeenCalledWith('Team');
+
+    const allAppIcons: Components.AppIconName[] = [
+      'home',
+      'wallet',
+      'users',
+      'chart',
+      'more',
+      'settings',
+      'calendar',
+      'payroll',
+      'arrowLeft',
+      'chevronRight',
+      'chevronLeft',
+      'chevronDown',
+      'plus',
+      'close',
+      'check',
+      'search',
+      'filter',
+      'edit',
+      'trash',
+      'lock',
+      'fingerprint',
+      'shield',
+      'eye',
+      'eyeOff',
+      'cloudUpload',
+      'download',
+      'share',
+      'info',
+      'warning',
+      'building',
+      'user',
+      'paperclip',
+      'sliders',
+      'refresh',
+    ];
+    expect(allAppIcons).toHaveLength(34);
+    for (const iconName of allAppIcons) {
+      const iconTree = renderTree(
+        React.createElement(Components.AppIcon, { name: iconName, size: 18 })
+      );
+      expect(findByType(iconTree, 'Svg')).toHaveLength(1);
+    }
+
+    // Dual-theme verification: Violet Light vs Dark Ledger propagated via ThemeProvider
+    const lightPage = renderTree(
+      React.createElement(ThemeProvider, {
+        initialMode: 'light',
+        children: React.createElement(Components.PageSurface, {
+          children: React.createElement('Text', null, 'Light'),
+        }),
+      })
+    );
+    const darkPage = renderTree(
+      React.createElement(ThemeProvider, {
+        initialMode: 'dark',
+        children: React.createElement(Components.PageSurface, {
+          children: React.createElement('Text', null, 'Dark'),
+        }),
+      })
+    );
+    expect(flattenStyle(findByType(lightPage, 'View')[0].props.style).backgroundColor).toBe(
+      VioletLightTokens.colors.background
+    );
+    expect(flattenStyle(findByType(darkPage, 'View')[0].props.style).backgroundColor).toBe(
+      DarkLedgerTokens.colors.background
+    );
   });
 });

@@ -6,6 +6,7 @@ import {
   type TransactionStatusBadgeKind,
 } from '@shared/utils/uiFormatters';
 import { useAppTheme, type RuviloDesignTokens } from '@theme/theme';
+import { AppIcon, type AppIconName } from './AppIcon';
 import { StatusPill } from './StatusPill';
 
 export type PaymentChannelMethod = 'CASH' | 'UPI' | 'BANK' | 'CARD';
@@ -19,6 +20,7 @@ export interface TransactionRowProps {
   direction: 'INFLOW' | 'OUTFLOW';
   paymentMethod: PaymentChannelMethod;
   statusBadge?: TransactionStatusBadgeKind;
+  iconName?: AppIconName;
   onPress: () => void;
   testID?: string;
 }
@@ -34,6 +36,11 @@ function getChannelColor(tokens: RuviloDesignTokens, method: PaymentChannelMetho
   return tokens.colors.channels[METHOD_META[method].key];
 }
 
+/**
+ * Unified Income/Expense/Advance/Payment row (`RED-003.7`).
+ * Features tinted leading icon container, channel indicator dot, right-aligned
+ * tabular numerals, and explicit human-readable status pills.
+ */
 export function TransactionRow({
   title,
   categoryName,
@@ -43,6 +50,7 @@ export function TransactionRow({
   direction,
   paymentMethod,
   statusBadge,
+  iconName = 'wallet',
   onPress,
   testID,
 }: TransactionRowProps) {
@@ -56,6 +64,7 @@ export function TransactionRow({
     : direction === 'INFLOW'
       ? tokens.colors.success
       : tokens.colors.error;
+  const iconColor = isReversed ? tokens.colors.textMuted : tokens.colors.primary;
 
   let displayDate = dateIso;
   try {
@@ -72,17 +81,30 @@ export function TransactionRow({
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
+        tokens.elevation.card,
         {
-          minHeight: 62,
-          borderRadius: tokens.radius.lg,
+          minHeight: 64,
+          borderRadius: tokens.radius.card,
           borderColor: tokens.colors.border,
-          backgroundColor: pressed ? tokens.colors.surfacePressed : tokens.colors.surface,
+          backgroundColor: pressed ? tokens.colors.surfacePressed : tokens.colors.card,
           paddingHorizontal: tokens.spacing.mdCompact,
           paddingVertical: tokens.spacing.sm,
           opacity: isReversed ? 0.72 : 1,
         },
       ]}
     >
+      <View
+        style={[
+          styles.iconBox,
+          {
+            backgroundColor: isReversed ? tokens.colors.surfaceAlt : tokens.colors.surfaceTint,
+            borderRadius: tokens.radius.medium,
+          },
+        ]}
+      >
+        <AppIcon name={iconName} size={18} color={iconColor} />
+      </View>
+
       <View style={styles.leftCol}>
         <Text
           numberOfLines={1}
@@ -90,7 +112,7 @@ export function TransactionRow({
             styles.title,
             {
               color: isReversed ? tokens.colors.textMuted : tokens.colors.textPrimary,
-              fontSize: tokens.typography.bodyLg.fontSize,
+              fontSize: tokens.typography.body.fontSize,
               textDecorationLine: isReversed ? 'line-through' : 'none',
             },
           ]}
@@ -119,7 +141,7 @@ export function TransactionRow({
             styles.amount,
             {
               color: amountColor,
-              fontSize: tokens.typography.bodyLg.fontSize,
+              fontSize: tokens.typography.body.fontSize,
               textDecorationLine: isReversed ? 'line-through' : 'none',
             },
           ]}
@@ -139,6 +161,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderWidth: 1,
     gap: 10,
+  },
+  iconBox: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   leftCol: {
     flex: 1,

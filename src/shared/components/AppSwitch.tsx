@@ -66,8 +66,8 @@ export function AppSwitch({
         style={[
           styles.track,
           {
-            backgroundColor: value ? tokens.colors.success : tokens.colors.surfaceAlt,
-            borderColor: value ? tokens.colors.success : tokens.colors.border,
+            backgroundColor: value ? tokens.colors.primary : tokens.colors.surfaceAlt,
+            borderColor: value ? tokens.colors.primary : tokens.colors.border,
           },
         ]}
       >
@@ -75,7 +75,7 @@ export function AppSwitch({
           style={[
             styles.thumb,
             {
-              backgroundColor: '#FFFFFF',
+              backgroundColor: tokens.colors.primaryText,
               transform: [{ translateX: value ? 20 : 0 }],
             },
           ]}
