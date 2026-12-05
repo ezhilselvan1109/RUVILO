@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { TenantIsolationError } from '@core/errors/AppError';
 import { Logger } from '@core/logging/Logger';
 import { useSessionStore } from '@core/session/SessionStore';
 import { LoadingScreen } from '@shared/components/LoadingScreen';
@@ -9,6 +10,8 @@ import { getAppContainer, initializeAppContainer } from '../container';
 export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const { setThemeMode } = useAppTheme();
   const dbStatus = useSessionStore((s) => s.dbStatus);
+  const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
+  const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const lastError = useSessionStore((s) => s.lastError);
   const setDatabaseInitializing = useSessionStore((s) => s.setDatabaseInitializing);
   const setDatabaseReady = useSessionStore((s) => s.setDatabaseReady);
@@ -26,6 +29,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       setDatabaseInitializing();
       try {
         const container = await initializeAppContainer();
+        let blockedInitialEmptyScope = false;
+        try {
+          await container.getDashboardSnapshot.execute();
+        } catch (probeErr) {
+          blockedInitialEmptyScope = probeErr instanceof TenantIsolationError;
+        }
+        Logger.info('F2T03RuntimeCheck', 'Pre-session SessionGuard gate checked', {
+          blockedInitialEmptyScope,
+        });
+
         const prefs = await container.securityUseCases.loadPreferences();
         if (!cancelled) {
           setThemeMode(prefs.themeMode);
@@ -74,6 +87,67 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     setLocked,
     setThemeMode,
   ]);
+
+  useEffect(() => {
+    if (dbStatus !== 'READY') return;
+    let cancelled = false;
+    (async () => {
+      const container = getAppContainer();
+      if (!activeOwnerId || !activeBusinessId) {
+        let missingScopeBlocked = false;
+        try {
+          await container.getDashboardSnapshot.execute();
+        } catch (err) {
+          missingScopeBlocked = err instanceof TenantIsolationError;
+        }
+        if (!cancelled) {
+          Logger.info('F2T03RuntimeCheck', 'Session scope transition verified (no active business)', {
+            hasActiveOwner: Boolean(activeOwnerId),
+            hasActiveBusiness: Boolean(activeBusinessId),
+            missingScopeBlocked,
+          });
+        }
+        return;
+      }
+
+      let crossOwnerBlocked = false;
+      try {
+        await container.getDashboardSnapshot.execute({
+          requestedScope: { ownerId: 'cross-owner-probe', businessId: activeBusinessId },
+        });
+      } catch (err) {
+        crossOwnerBlocked = err instanceof TenantIsolationError;
+      }
+
+      const startMs = Date.now();
+      const snapshot = await container.getDashboardSnapshot.execute({
+        requestedScope: { ownerId: activeOwnerId, businessId: activeBusinessId },
+      });
+      const elapsedMs = Date.now() - startMs;
+
+      if (!cancelled) {
+        Logger.info('F2T03RuntimeCheck', 'Dashboard snapshot loaded cleanly on Android runtime', {
+          activeOwnerId,
+          activeBusinessId,
+          crossOwnerBlocked,
+          elapsedMs,
+          activeEmployeeCount: snapshot.attendance.activeEmployeeCount,
+          physicalCashBalancePaise: snapshot.todaySummary.physicalCashBalancePaise,
+          monthIncomePaise: snapshot.monthSummary.finRec.totalActiveIncomePaise,
+          payableSalariesPaise: snapshot.monthSummary.finRec.payableSalariesPaise,
+          openAdvanceCount: snapshot.openAdvances.openAdvanceCount,
+          recentCount: snapshot.recentActivities.length,
+          hasEmptyBusinessData: snapshot.hasEmptyBusinessData,
+          isArchivedBusiness: snapshot.isArchivedBusiness,
+        });
+      }
+    })().catch((err) => {
+      Logger.error('F2T03RuntimeCheck', 'Dashboard runtime verification failed', err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dbStatus, activeOwnerId, activeBusinessId]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {

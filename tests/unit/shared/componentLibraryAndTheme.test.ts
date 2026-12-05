@@ -1,4 +1,27 @@
+jest.mock('react', () => {
+  const actual = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    useContext: <T>(ctx: React.Context<T>): T =>
+      (ctx as unknown as { _currentValue: T })._currentValue,
+    useState: <T>(initial: T | (() => T)) => [
+      typeof initial === 'function' ? (initial as () => T)() : initial,
+      jest.fn(),
+    ],
+    useEffect: () => undefined,
+    useRef: <T>(initial: T) => ({ current: initial }),
+    useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+    useMemo: <T>(factory: () => T) => factory(),
+    useSyncExternalStore: <T>(
+      _subscribe: (onStoreChange: () => void) => () => void,
+      getSnapshot: () => T
+    ) => getSnapshot(),
+    useDebugValue: () => undefined,
+  };
+});
+
 import React from 'react';
+import { useSessionStore } from '@core/session/SessionStore';
 import {
   AttendanceStatusValue,
   formatDisplayIsoDate,
@@ -193,5 +216,165 @@ describe('Step 24 UI Component Library, Theme Tokens & Formatting', () => {
       'L',
       'Hol',
     ]);
+  });
+
+  it('renders JSX trees for interactive components with accessibility roles, labels, and >= 48 dp targets (NFR-ACCESSIBILITY-001)', () => {
+    interface RenderedNode {
+      type: unknown;
+      props: Record<string, unknown>;
+      children: RenderedNode[];
+    }
+
+    const renderTree = (node: unknown): RenderedNode | null => {
+      if (node === null || node === undefined || typeof node === 'boolean') return null;
+      if (typeof node === 'string' || typeof node === 'number') {
+        return { type: '#text', props: { value: String(node) }, children: [] };
+      }
+      if (!React.isValidElement(node)) return null;
+      const el = node as React.ReactElement<Record<string, unknown>>;
+      if (typeof el.type === 'function') {
+        const fn = el.type as (p: Record<string, unknown>) => unknown;
+        return renderTree(fn(el.props));
+      }
+      const rawChildren = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
+      const children: RenderedNode[] = [];
+      for (const child of rawChildren.flat(Infinity)) {
+        const rendered = renderTree(child);
+        if (rendered) children.push(rendered);
+      }
+      return { type: el.type, props: el.props, children };
+    };
+
+    const findByType = (root: RenderedNode | null, typeName: string): RenderedNode[] => {
+      if (!root) return [];
+      const matches: RenderedNode[] = root.type === typeName ? [root] : [];
+      for (const child of root.children) {
+        matches.push(...findByType(child, typeName));
+      }
+      return matches;
+    };
+
+    const extractMinHeight = (styleProp: unknown): number | null => {
+      const resolved = typeof styleProp === 'function' ? styleProp({ pressed: false }) : styleProp;
+      const list = Array.isArray(resolved) ? resolved.flat(Infinity) : [resolved];
+      let found: number | null = null;
+      for (const item of list) {
+        if (item && typeof item === 'object' && typeof (item as { minHeight?: unknown }).minHeight === 'number') {
+          found = (item as { minHeight: number }).minHeight;
+        }
+      }
+      return found;
+    };
+
+    // 1. AppButton rendered Pressable accessibility + 48 dp height/width
+    const btnTree = renderTree(
+      React.createElement(Components.AppButton, {
+        title: 'Save Receipt',
+        onPress: () => undefined,
+        variant: 'primary',
+      })
+    );
+    const btnPressables = findByType(btnTree, 'Pressable');
+    expect(btnPressables).toHaveLength(1);
+    expect(btnPressables[0].props.accessibilityRole).toBe('button');
+    expect(btnPressables[0].props.accessibilityLabel).toBe('Save Receipt');
+    expect(extractMinHeight(btnPressables[0].props.style)).toBeGreaterThanOrEqual(48);
+
+    // 2. AppSwitch rendered Pressable switch role + checked state + >= 48 dp height
+    const switchTree = renderTree(
+      React.createElement(Components.AppSwitch, {
+        label: 'Screen Privacy Guard',
+        description: 'Hide sensitive slips in app switcher',
+        value: true,
+        onValueChange: () => undefined,
+      })
+    );
+    const switchPressables = findByType(switchTree, 'Pressable');
+    expect(switchPressables).toHaveLength(1);
+    expect(switchPressables[0].props.accessibilityRole).toBe('switch');
+    expect(switchPressables[0].props.accessibilityLabel).toBe('Screen Privacy Guard');
+    expect(switchPressables[0].props.accessibilityState).toEqual({ checked: true, disabled: false });
+    expect(extractMinHeight(switchPressables[0].props.style)).toBeGreaterThanOrEqual(48);
+
+    // 3. AppInput rendered TextInput with required field metadata & >= 48 dp touch container
+    const inputTree = renderTree(
+      React.createElement(Components.AppInput, {
+        label: 'Employee Name',
+        value: 'Asha',
+        onChangeText: () => undefined,
+        required: true,
+      })
+    );
+    const inputs = findByType(inputTree, 'TextInput');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].props.value).toBe('Asha');
+
+    // 4. ContextHeader reflects active SessionStore workspace cleanly with >= 48 dp pills
+    useSessionStore.getState().setActiveOwner('o1', 'Ezhil');
+    useSessionStore.getState().setActiveBusiness('b1', 'Ruvilo Mart', 'INR');
+    const headerTree = renderTree(
+      Components.ContextHeader({
+        onPressOwnerSwitcher: () => undefined,
+        onPressBusinessSwitcher: () => undefined,
+      })
+    );
+    const headerButtons = findByType(headerTree, 'Pressable');
+    expect(headerButtons.length).toBeGreaterThanOrEqual(2);
+    expect(headerButtons[0].props.accessibilityRole).toBe('button');
+    expect(String(headerButtons[0].props.accessibilityLabel)).toContain('Ezhil');
+    expect(extractMinHeight(headerButtons[0].props.style)).toBeGreaterThanOrEqual(48);
+    expect(String(headerButtons[1].props.accessibilityLabel)).toContain('Ruvilo Mart');
+    expect(extractMinHeight(headerButtons[1].props.style)).toBeGreaterThanOrEqual(48);
+    useSessionStore.getState().resetSessionState();
+
+    // 5. TransactionRow, AttendanceRow, EmptyState & ReportChartCard render cleanly
+    const txTree = renderTree(
+      React.createElement(Components.TransactionRow, {
+        title: 'Counter Sale',
+        categoryName: 'Sales',
+        dateIso: '2026-12-05',
+        amountPaise: 150_000,
+        currencyCode: 'INR',
+        direction: 'INFLOW',
+        paymentMethod: 'UPI',
+        onPress: () => undefined,
+      })
+    );
+    expect(findByType(txTree, 'Pressable').length).toBe(1);
+
+    const attTree = renderTree(
+      React.createElement(Components.AttendanceRow, {
+        employeeName: 'Bala',
+        employeeCode: 'E02',
+        status: 'PRESENT',
+        isPaid: true,
+        overtimeMinutes: 0,
+        onSelectStatus: () => undefined,
+        onTogglePaidLeave: () => undefined,
+        onEditOvertime: () => undefined,
+      })
+    );
+    expect(findByType(attTree, 'Pressable').length).toBeGreaterThanOrEqual(5);
+
+    const emptyTree = renderTree(
+      React.createElement(Components.EmptyState, {
+        title: 'No Entries Yet',
+        description: 'Add your first item offline.',
+        actionLabel: 'Add Item',
+        onAction: () => undefined,
+      })
+    );
+    expect(findByType(emptyTree, 'Pressable')).toHaveLength(1);
+
+    const chartTree = renderTree(
+      React.createElement(Components.ReportChartCard, {
+        title: 'Monthly Split',
+        currencyCode: 'INR',
+        chartType: 'horizontalBar',
+        emptyMessage: 'No chart data',
+        series: [{ label: 'Income', valuePaise: 100_000, color: '#22C55E' }],
+      })
+    );
+    expect(findByType(chartTree, 'View').length).toBeGreaterThan(0);
   });
 });

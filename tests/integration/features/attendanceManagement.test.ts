@@ -200,7 +200,8 @@ describe('Feature 4 — Attendance Management Integration (SQLite, OD-002, OD-01
 
       expect(bulkRes.createdCount).toBe(200);
       expect(bulkRes.updatedCount).toBe(0);
-      expect(elapsedMs).toBeLessThan(2500);
+      // Enforce NFR-PERF-001 target (<= 600 ms for 200 employees bulk attendance)
+      expect(elapsedMs).toBeLessThanOrEqual(600);
 
       const board = await attendanceUseCases.getDailyBoard({ attendanceDate: '2026-12-03' });
       expect(board.summary.totalEmployees).toBe(200);

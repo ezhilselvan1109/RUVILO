@@ -284,5 +284,12 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     },
   };
 
+  Logger.info('AppBootstrap', 'AppContainer DI ready', {
+    schemaVersion,
+    sqlCipherVersion,
+    dashboardSummaryRepoRegistered: Boolean(activeContainer.dashboardSummaryRepo),
+    getDashboardSnapshotRegistered: Boolean(activeContainer.getDashboardSnapshot),
+  });
+
   return activeContainer;
 }
