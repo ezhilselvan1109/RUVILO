@@ -4,7 +4,7 @@
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
 - **Audited Commit (`HEAD` & `origin/dev`):** `723a72611fb8b20785295c2d37eaf49f241607ef` *(parent `1ddb26995c53fd971ddd2f0828a52692dfb47c96`)*
-- **Audit Scope:** Strictly audit-only *(zero `src/` or `tests/` code modified; zero commits or pushes performed; `F2-T05` and `F2-T06` not started; factual documentation corrections applied cleanly in working tree)*
+- **Audit Scope:** Strictly audit-only *(historical `723a7261` readiness audit preserved verbatim below; working-tree doc updates noted in §4 were subsequently committed at `9858fa00e457190fa6c3f55fc835ef1aad80a283`, and `F2-T05` / `F2-T06` later superseded the pre-`F2-T05` state — see [f2-t06-dashboard-final-completion-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t06-dashboard-final-completion-report.md))*
 
 ---
 
@@ -73,5 +73,5 @@ Per §2, only factual doc corrections were applied (preserving historical record
 - **Accepted Non-Blocking Gaps & Preserved Deferrals:**
   1. `Recent Activity -> All >` remains **`DEFERRED`** (Decision 2).
   2. Non-blocking **Low** review items (`SettingsHubScreen.tsx:98-112, 151-173` unmount/post-lock polish; `[?]` modal & additional shell callback UI assertions; Node hook/RN mock limitations) require no code change prior to `F2-T05` (`360 dp` real Yoga layout & formal `f2_*.png` captures belong explicitly to `F2-T05`).
-  3. Post-commit factual documentation updates (above + this audit report) are **uncommitted** in the working tree awaiting Owner approval.
+  3. Post-commit factual documentation updates (above + this audit report) were **uncommitted** at `723a7261` audit time and were subsequently committed & pushed at `9858fa00e457190fa6c3f55fc835ef1aad80a283` before `F2-T05` / `F2-T06` execution (see [f2-t06-dashboard-final-completion-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t06-dashboard-final-completion-report.md) for current `F2-T05` `f2_t05_*.png` and `F2-T06` completion evidence).
   4. `F2-T05`, `F2-T06`, `W4-F11`, `W4-F12`, `MW-05` (`SessionGuard` `isLocked` check, etc.), `F7-REV-002`–`005`, `STEP-7.7`, `STEP-7.8`, `REAL_DEVICE_BIOMETRIC_AUTHENTICATION = NOT_VERIFIED`, and `6` deferred Wave 2 QA items remain untouched.

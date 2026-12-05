@@ -4,7 +4,7 @@
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev`
 - **Starting Pre-Commit Baseline:** `1ddb26995c53fd971ddd2f0828a52692dfb47c96` *(Pre-`F2-T04` Blocker Resolution)*
-- **Committed `F2-T04` Baseline:** `723a72611fb8b20785295c2d37eaf49f241607ef` *(aligned with `origin/dev`; `F2-T05` and `F2-T06` remain `NOT_STARTED`; post-commit audit factual corrections tracked in [f2-t04-final-readiness-audit.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-final-readiness-audit.md))*
+- **Committed `F2-T04` Baseline:** `723a72611fb8b20785295c2d37eaf49f241607ef` *(committed readiness docs at `9858fa00e457190fa6c3f55fc835ef1aad80a283`; historical point-in-time `F2-T04` evidence below is preserved verbatim — subsequently superseded by `F2-T05` (`8` `f2_t05_*.png` formal captures & `14:04:46` Release APK `BBA02881...`) and `F2-T06` in [f2-t06-dashboard-final-completion-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t06-dashboard-final-completion-report.md))*
 
 ---
 
@@ -154,5 +154,5 @@ Added [dashboardScreenUi.test.tsx](file:///d:/learning/RUVILO/tests/unit/feature
 | **Android Runtime Verification** | **`ANDROID_RUNTIME_VERIFIED`** | Release `45,556,413` B APK (`SQLCipher 4.7.0 v3`, zero financial logs, `PBKDF2 119 ms`) |
 | **Physical Device Verification** | **`PHYSICAL_DEVICE_VERIFIED`** | Live OPPO A16 `CPH2269` verified (Dark/Light, switch, empty, locked gate, Verify Crypto; formal `F2-T05` `f2_*.png` captures remain `NOT_STARTED`) |
 | **Code & Architecture Review** | **`CODE_REVIEWED`** | Independent post-commit Code (`5ae72cba`), Architecture (`8c7da7fd`), & QA (`321c531f`) reviews `PASS`; Documentation audit (`f41d4fd4`) factual doc sync applied in [f2-t04-final-readiness-audit.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t04-final-readiness-audit.md) |
-| **Owner Approval** | **`NOT OWNER_APPROVED`** | Awaiting explicit Project Owner acceptance & `F2-T05` authorization |
+| **Owner Approval** | **`NOT OWNER_APPROVED`** | Awaiting explicit Project Owner acceptance *(subsequent `F2-T05` & `F2-T06` closure dossier available in [f2-t06-dashboard-final-completion-report.md](file:///d:/learning/RUVILO/docs/05-testing/f2-t06-dashboard-final-completion-report.md))* |
 | **Deferred / Untouched** | **`DEFERRED` / `NOT_VERIFIED`** | `Recent Activity All >` (`DEFERRED`); `F2-T05`, `F2-T06`, `W4-F11`, `W4-F12`, `MW-05`–`10` untouched |
