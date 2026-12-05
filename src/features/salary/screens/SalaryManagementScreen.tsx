@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { formatMinorUnits } from '@core/domain/MoneyPaise';
@@ -12,10 +11,15 @@ import {
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
+  CodeBadge,
   EmptyState,
+  GradientHeader,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
@@ -30,7 +34,11 @@ export function SalaryManagementScreen({ navigation }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrencyCode = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
   const [loading, setLoading] = useState(true);
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [employees, setEmployees] = useState<EmployeeSalaryDirectoryEntry[]>([]);
@@ -80,9 +88,17 @@ export function SalaryManagementScreen({ navigation }: Props) {
 
   useEffect(() => {
     loadSummary().catch(() => undefined);
-    return navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadSummary().catch(() => undefined);
     });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadSummary, navigation]);
 
   const filteredEmployees = useMemo(() => {
@@ -102,55 +118,37 @@ export function SalaryManagementScreen({ navigation }: Props) {
   );
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar barStyle="light-content" backgroundColor={tokens.colors.primaryGradient[0]} />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Salary Management
-          </Text>
-          <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            {activeBusinessName ?? 'Business'} · Templates & Pay
-          </Text>
-        </View>
-
-        <View style={{ minWidth: 68 }} />
-      </View>
+      <GradientHeader
+        includeTopSafeArea
+        overlapBottom
+        title="Salary Management"
+        subtitle={`${activeBusinessName ?? 'Business'} · Configure salaries, templates & pay`}
+        backAccessibilityLabel="Go back"
+        onBack={() => navigation.goBack()}
+      />
 
       {loading ? (
-        <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}>
+        <PageSurface overlapHeader safeBottom>
           <LoadingSkeleton variant="detail" count={2} />
-        </View>
+        </PageSurface>
+      ) : !activeBusinessId ? (
+        <PageSurface scrollable={false} overlapHeader safeBottom>
+          <View style={styles.centerWrap}>
+            <EmptyState
+              title="No Active Business"
+              description="Select or create a business workspace before configuring salaries or templates."
+              actionLabel="Go Back"
+              onAction={() => navigation.goBack()}
+            />
+          </View>
+        </PageSurface>
       ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 32 }}
-        >
+        <PageSurface scrollable keyboardAware overlapHeader safeBottom>
           {errorMsg ? (
             <ToastBanner
               visible
@@ -170,38 +168,126 @@ export function SalaryManagementScreen({ navigation }: Props) {
             />
           ) : null}
 
+          {/* Summary KPI Row (`Employees`, `Templates`, `Configured`) */}
+          <View style={styles.kpiRow} testID="salary-mgmt-kpi-row">
+            <View
+              style={[
+                styles.kpiTile,
+                {
+                  backgroundColor: tokens.colors.surfaceTint,
+                  borderColor: tokens.colors.border,
+                  borderRadius: tokens.radius.medium,
+                },
+              ]}
+            >
+              <AppIcon name="users" size={16} color={tokens.colors.primary} />
+              <Text
+                style={{
+                  color: tokens.colors.textPrimary,
+                  fontSize: tokens.typography.bodyLg.fontSize,
+                  fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {employees.length}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: tokens.colors.textSecondary, fontSize: 11, fontWeight: '600' }}
+              >
+                Employees
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.kpiTile,
+                {
+                  backgroundColor: tokens.colors.surfaceTint,
+                  borderColor: tokens.colors.border,
+                  borderRadius: tokens.radius.medium,
+                },
+              ]}
+            >
+              <AppIcon name="sliders" size={16} color={tokens.colors.primary} />
+              <Text
+                style={{
+                  color: tokens.colors.textPrimary,
+                  fontSize: tokens.typography.bodyLg.fontSize,
+                  fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {templateCount}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: tokens.colors.textSecondary, fontSize: 11, fontWeight: '600' }}
+              >
+                Templates
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.kpiTile,
+                {
+                  backgroundColor: tokens.colors.successBg,
+                  borderColor: tokens.colors.success,
+                  borderRadius: tokens.radius.medium,
+                },
+              ]}
+            >
+              <AppIcon name="check" size={16} color={tokens.colors.success} />
+              <Text
+                style={{
+                  color: tokens.colors.success,
+                  fontSize: tokens.typography.bodyLg.fontSize,
+                  fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {currentAssignedTotal}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: tokens.colors.success, fontSize: 11, fontWeight: '600' }}
+              >
+                On Templates
+              </Text>
+            </View>
+          </View>
+
           {/* Section 1: Salary Templates Hub */}
-          <ListCard padding="md">
-            <View style={{ gap: 10 }}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Salary Templates
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                    {templateCount} active · {currentAssignedTotal} currently on templates (never overwrites custom pay).
-                  </Text>
-                </View>
-                {outdatedCount > 0 ? (
-                  <StatusPill label={`${outdatedCount} older version`} tone="warning" />
-                ) : (
-                  <StatusPill label={`${templateCount} Active`} tone="success" />
-                )}
-              </View>
+          <ListCard padding="md" testID="salary-templates-hub-card">
+            <View style={{ gap: tokens.spacing.sm }}>
+              <SectionHeader
+                title="Salary Templates"
+                subtitle={`${templateCount} active · ${currentAssignedTotal} assigned (custom salaries untouched)`}
+                rightSlot={
+                  outdatedCount > 0 ? (
+                    <StatusPill label={`${outdatedCount} older version`} tone="warning" />
+                  ) : (
+                    <StatusPill label={`${templateCount} Active`} tone="success" />
+                  )
+                }
+              />
 
               <View style={styles.buttonRow}>
-                <View style={{ flex: 1 }}>
+                <View style={styles.buttonItem}>
                   <AppButton
                     title="Browse Templates"
+                    leftIcon="sliders"
                     variant="primary"
                     size="md"
                     onPress={() => navigation.navigate('SalaryTemplateList')}
                     testID="open-salary-templates-btn"
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.buttonItem}>
                   <AppButton
-                    title="+ New Template"
+                    title="New Template"
+                    leftIcon="plus"
                     variant="secondary"
                     size="md"
                     disabled={isArchivedBusiness}
@@ -214,30 +300,24 @@ export function SalaryManagementScreen({ navigation }: Props) {
           </ListCard>
 
           {/* Section 2: Employee Salary Structures */}
-          <ListCard padding="md">
-            <View style={{ gap: 12 }}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Employee Salary Structures
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                    {configuredCount} of {employees.length} employees configured with independent revision history.
-                  </Text>
-                </View>
-              </View>
+          <ListCard padding="md" testID="salary-structures-list-card">
+            <View style={{ gap: tokens.spacing.sm }}>
+              <SectionHeader
+                title="Employee Salary Structures"
+                subtitle={`${configuredCount} of ${employees.length} employees configured with revision history`}
+              />
 
               <AppInput
                 label="Search Employees or Template"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Name, code, or template name"
+                placeholder="Name, code, or template name..."
+                leftAdornment={<AppIcon name="search" size={18} color={tokens.colors.textMuted} />}
                 testID="salary-dir-search-input"
               />
 
               {filteredEmployees.length === 0 ? (
                 <EmptyState
-                  iconGlyph="₹"
                   title="No Employees Match"
                   description={
                     employees.length === 0
@@ -246,15 +326,16 @@ export function SalaryManagementScreen({ navigation }: Props) {
                   }
                 />
               ) : (
-                <View style={{ gap: 10 }}>
+                <View style={{ gap: tokens.spacing.sm }}>
                   {filteredEmployees.map((entry) => {
                     const cur = entry.currentStructure;
                     const statusMeta = getHumanStatusMeta(entry.employee.status);
                     return (
                       <Pressable
                         key={entry.employee.id}
+                        testID={`salary-emp-row-${entry.employee.employeeCode}`}
                         accessibilityRole="button"
-                        accessibilityLabel={`Manage salary for ${entry.employee.fullName}`}
+                        accessibilityLabel={`Manage salary for ${entry.employee.fullName}, ${entry.employee.employeeCode}`}
                         onPress={() =>
                           navigation.navigate('SalaryStructure', {
                             employeeId: entry.employee.id,
@@ -268,31 +349,45 @@ export function SalaryManagementScreen({ navigation }: Props) {
                               ? tokens.colors.surfacePressed
                               : tokens.colors.surfaceElevated,
                             borderColor: tokens.colors.border,
-                            borderRadius: tokens.radius.md,
+                            borderRadius: tokens.radius.medium,
                           },
                         ]}
                       >
                         <View style={styles.rowBetween}>
+                          <CodeBadge
+                            code={entry.employee.employeeCode}
+                            inactive={entry.employee.status === 'INACTIVE'}
+                          />
                           <View style={{ flex: 1 }}>
                             <Text
+                              numberOfLines={1}
                               style={{
                                 color: tokens.colors.textPrimary,
-                                fontSize: 14,
+                                fontSize: tokens.typography.body.fontSize,
                                 fontWeight: '700',
                               }}
                             >
-                              {entry.employee.fullName} · {entry.employee.employeeCode}
+                              {entry.employee.fullName}
                             </Text>
-                            <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: tokens.colors.textSecondary, fontSize: 12 }}
+                            >
                               {entry.employee.roleTitle ?? 'Staff Member'} · {entry.revisionCount}{' '}
                               {entry.revisionCount === 1 ? 'revision' : 'revisions'}
                             </Text>
                           </View>
                           <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
+                          <AppIcon name="chevronRight" size={18} color={tokens.colors.textMuted} />
                         </View>
 
                         {cur ? (
-                          <View style={styles.empFooter}>
+                          <View
+                            style={[
+                              styles.empFooter,
+                              { borderTopColor: tokens.colors.divider },
+                            ]}
+                          >
                             <Text
                               style={{
                                 color: tokens.colors.textPrimary,
@@ -326,25 +421,26 @@ export function SalaryManagementScreen({ navigation }: Props) {
               )}
             </View>
           </ListCard>
-        </ScrollView>
+        </PageSurface>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  kpiRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    gap: 8,
   },
-  backBtn: {
-    paddingHorizontal: 10,
-    justifyContent: 'center',
+  kpiTile: {
+    flex: 1,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 2,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -354,14 +450,21 @@ const styles = StyleSheet.create({
   },
   buttonRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  buttonItem: {
+    flexGrow: 1,
+    minWidth: 150,
   },
   empRow: {
     borderWidth: 1,
     padding: 12,
-    gap: 6,
+    gap: 8,
   },
   empFooter: {
+    borderTopWidth: 1,
+    paddingTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
