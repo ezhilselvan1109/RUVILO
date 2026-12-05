@@ -3,7 +3,7 @@
 **Task:** `RED-003 — Shared Component Library`  
 **Branch:** `ui-redesign`  
 **Approval Reference:** [REDESIGN-APPROVAL-RECORD.md](file:///d:/learning/RUVILO/docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md) (`D1`–`D5`)  
-**Status:** `COMPLETED / OWNER_APPROVAL_PENDING` *(Implementation submitted for owner review on `2026-12-05`; owner acceptance not yet recorded. RED-004 remains unauthorized.)*
+**Status:** `COMPLETED / OWNER_APPROVED` *(Project owner explicitly accepted the submitted implementation report/evidence on `2026-12-05`. RED-004 remains unauthorized.)*
 
 ---
 
@@ -71,3 +71,12 @@
 
 - New primitives (`GradientHeader`, `PageSurface`, `SectionHeader`, `IconButton`, `SegmentedControl`, `FilterChipGroup`, `CodeBadge`, `EmployeeRow`, `KeyValueRow`, `SettingsRow`, `StateBanner`, and `BottomTabBar`) are implemented, exported, typechecked, linted, and unit-tested under Jest in `RED-003`, but **are not yet wired into app screens or `WorkspaceShellScreen.tsx`** (which still uses its pre-`RED-004` Unicode bottom tab bar in the OPPO A16 captures).
 - Wiring these primitives into the shell and feature screens (`WorkspaceShellScreen`, `DashboardScreen`, `EmployeeDirectoryScreen` avatar removal in `RED-007`, and duplicate `<AppLockScreen>` deduplication in `RED-004`) belongs strictly to `RED-004`–`RED-013` and awaits Project Owner approval of `RED-003`.
+
+
+## 5. Owner Acceptance
+
+**Owner decision:** `OWNER_APPROVED` — explicitly granted by the project owner on `2026-12-05` after review of this submitted implementation report and its recorded evidence.
+
+This owner acceptance is based on the submitted implementation report. It does not represent a separate independent rerun of typecheck, lint, Jest, Android Release build, or OPPO A16 device QA during the approval-record update.
+
+**Authorization boundary:** This approval accepts `RED-003` only. `RED-004 — App Shell & Navigation Presentation` remains `NOT_AUTHORIZED` until separately authorized by the project owner.
