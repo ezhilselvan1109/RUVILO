@@ -62,7 +62,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 | `RED-004` | App Shell & Navigation Presentation | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Project owner accepted implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`; OPPO A16 device QA remains `NOT VERIFIED`; RED-005 remains `NOT_AUTHORIZED` |
 | `RED-005` | Onboarding & App Lock | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS` (`2026-12-05`) | Owner approved `RED-005` with documented onboarding/biometric QA exceptions and authorized `RED-006` |
 | `RED-006` | Home Dashboard Redesign | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Label correction (`Physical Cash Balance` -> `Cash Balance`) implemented in `e3e224dac62c65bc70962af9966737f4a34b1d95`; `dashboardScreenUi.test.tsx` `13/13 PASS`, `tsc=0`, `eslint=0`; `RED-007` authorized sequentially |
-| `RED-007` | Employee and Attendance | `APPROVAL_PENDING` | `READY_FOR_REVIEW` | `OWNER_APPROVAL_PENDING` | `RED-007` authorized sequentially; implementation complete; stopped cleanly before `RED-008` |
+| `RED-007` | Employee and Attendance | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Owner explicitly accepted implementation commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`; RED-008 is unblocked but not started |
 
 **RED-007 owner acceptance:** Explicitly approved by the project owner on `2026-12-05` after review of the implementation report on branch `ui-redesign`, commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`. See `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md` for scope, verification results, and known QA evidence limitations.
 
