@@ -37,7 +37,16 @@ import {
   type HumanStatusCode,
   type TransactionStatusBadgeKind,
 } from '@shared/utils/uiFormatters';
-import { DarkLedgerTokens, DaylightLightTokens, getThemeTokens } from '@theme/tokens';
+import {
+  AppTheme,
+  DarkLedgerTokens,
+  DaylightLightTokens,
+  ThemeProvider,
+  VioletLightTokens,
+  getGradientConfig,
+  getThemeTokens,
+  useAppTheme,
+} from '@theme/theme';
 
 // Mock native modules cleanly for Node Jest testEnvironment
 jest.mock('react-native', () => {
@@ -82,47 +91,139 @@ jest.mock('react-native-safe-area-context', () => ({
     React.createElement('SafeAreaProvider', props, props.children as React.ReactNode),
 }));
 
+jest.mock('expo-linear-gradient', () => ({
+  LinearGradient: (props: Record<string, unknown>) =>
+    React.createElement('LinearGradient', props, props.children as React.ReactNode),
+}));
+
+jest.mock('react-native-svg', () => {
+  const mkSvg = (name: string) => {
+    const Comp = (props: Record<string, unknown>) =>
+      React.createElement(name, props, props?.children as React.ReactNode);
+    Comp.displayName = name;
+    return Comp;
+  };
+  return {
+    __esModule: true,
+    default: mkSvg('Svg'),
+    Path: mkSvg('Path'),
+    Circle: mkSvg('Circle'),
+    Rect: mkSvg('Rect'),
+    Line: mkSvg('Line'),
+    Polyline: mkSvg('Polyline'),
+  };
+});
+
 import * as Components from '@shared/components';
 
-describe('Step 24 UI Component Library, Theme Tokens & Formatting', () => {
-  it('enforces dual Dark Ledger & Daylight Light tokens with 48 dp touch targets', () => {
+function relativeLuminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe('Step 24 & RED-002 UI Component Library, Theme Tokens & Formatting', () => {
+  it('enforces Violet Light default and preserved Dark Ledger tokens with 48 dp touch targets', () => {
     expect(DarkLedgerTokens.mode).toBe('dark');
     expect(DarkLedgerTokens.colors.background).toBe('#0F172A');
     expect(DarkLedgerTokens.colors.surface).toBe('#1E293B');
     expect(DarkLedgerTokens.colors.primary).toBe('#3B82F6');
+    expect(DarkLedgerTokens.colors.primaryGradient).toEqual(['#0F172A', '#1E293B']);
     expect(DarkLedgerTokens.minTouchTargetDp).toBe(48);
 
-    expect(DaylightLightTokens.mode).toBe('light');
-    expect(DaylightLightTokens.colors.background).toBe('#F8FAFC');
-    expect(DaylightLightTokens.colors.surface).toBe('#FFFFFF');
-    expect(DaylightLightTokens.colors.primary).toBe('#2563EB');
-    expect(DaylightLightTokens.minTouchTargetDp).toBe(48);
+    expect(VioletLightTokens.mode).toBe('light');
+    expect(VioletLightTokens.colors.background).toBe('#F6F4FC');
+    expect(VioletLightTokens.colors.surface).toBe('#FFFFFF');
+    expect(VioletLightTokens.colors.card).toBe('#FFFFFF');
+    expect(VioletLightTokens.colors.inputBackground).toBe('#F8F7FC');
+    expect(VioletLightTokens.colors.navigationBackground).toBe('#FFFFFF');
+    expect(VioletLightTokens.colors.primary).toBe('#6D28D9');
+    expect(VioletLightTokens.colors.primaryGradient).toEqual(['#4C1D95', '#6D28D9', '#7C3AED']);
+    expect(VioletLightTokens.colors.secondary).toBe('#EDE9FE');
+    expect(VioletLightTokens.colors.textPrimary).toBe('#1E1B4B');
+    expect(VioletLightTokens.colors.border).toBe('#E5E0F6');
+    expect(VioletLightTokens.colors.divider).toBe('#ECE8F8');
+    expect(VioletLightTokens.minTouchTargetDp).toBe(48);
 
+    expect(DaylightLightTokens).toBe(VioletLightTokens);
+    expect(AppTheme).toBe(VioletLightTokens);
     expect(getThemeTokens('dark')).toBe(DarkLedgerTokens);
-    expect(getThemeTokens('light')).toBe(DaylightLightTokens);
+    expect(getThemeTokens('light')).toBe(VioletLightTokens);
+    expect(getGradientConfig(VioletLightTokens, 'header').colors).toEqual([
+      '#4C1D95',
+      '#6D28D9',
+      '#7C3AED',
+    ]);
   });
 
-  it('exports all 19 specified reusable components cleanly', () => {
+  it('meets WCAG AA (>= 4.5:1) contrast across Violet Light foreground/background pairs', () => {
+    const c = VioletLightTokens.colors;
+    expect(contrastRatio(c.textPrimary, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textPrimary, c.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textSecondary, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textMuted, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textMuted, c.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.primaryText, c.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.secondaryText, c.secondary)).toBeGreaterThanOrEqual(4.5);
+    for (const stop of c.primaryGradient) {
+      expect(contrastRatio(c.headerText, stop)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(c.success, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.success, c.successBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.warning, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.warning, c.warningBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.error, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.error, c.errorBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.info, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.info, c.infoBg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('defaults ThemeProvider and useAppTheme to Light mode while supporting theme switching', () => {
+    const defaultCtx = useAppTheme();
+    expect(defaultCtx.mode).toBe('light');
+    expect(defaultCtx.tokens).toBe(VioletLightTokens);
+
+    const el = ThemeProvider({ children: React.createElement('View') });
+    const providerProps = el.props as { value: { mode: string; tokens: unknown; toggleThemeMode: () => void } };
+    expect(providerProps.value.mode).toBe('light');
+    expect(providerProps.value.tokens).toBe(VioletLightTokens);
+    expect(typeof providerProps.value.toggleThemeMode).toBe('function');
+  });
+
+  it('exports all 19 specified reusable components plus GradientSurface and AppIcon cleanly', () => {
     const requiredNames = [
       'AppButton',
+      'AppIcon',
       'AppInput',
+      'AppSwitch',
+      'AttendanceRow',
+      'BottomSheetModal',
+      'BusinessSwitcherModal',
+      'ConfirmationModal',
+      'ContextHeader',
       'CurrencyInput',
       'DatePickerField',
-      'SelectDropdown',
-      'MetricCard',
-      'ListCard',
       'EmptyState',
+      'GradientSurface',
+      'ListCard',
       'LoadingSkeleton',
-      'ToastBanner',
-      'ConfirmationModal',
-      'BottomSheetModal',
-      'ContextHeader',
-      'BusinessSwitcherModal',
+      'MetricCard',
       'OwnerSwitcherModal',
-      'AttendanceRow',
-      'TransactionRow',
       'ReportChartCard',
-      'AppSwitch',
+      'SelectDropdown',
+      'ToastBanner',
+      'TransactionRow',
     ] as const;
 
     for (const name of requiredNames) {
@@ -376,5 +477,25 @@ describe('Step 24 UI Component Library, Theme Tokens & Formatting', () => {
       })
     );
     expect(findByType(chartTree, 'View').length).toBeGreaterThan(0);
+
+    // 6. GradientSurface & AppIcon render cleanly with theme tokens
+    const gradTree = renderTree(
+      React.createElement(Components.GradientSurface, {
+        preset: 'header',
+        testID: 'red002-gradient',
+        children: React.createElement(Components.AppIcon, {
+          name: 'wallet',
+          size: 22,
+          accessibilityLabel: 'Wallet icon',
+        }),
+      })
+    );
+    const gradients = findByType(gradTree, 'LinearGradient');
+    expect(gradients).toHaveLength(1);
+    expect(gradients[0].props.colors).toEqual(['#4C1D95', '#6D28D9', '#7C3AED']);
+    const svgs = findByType(gradTree, 'Svg');
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0].props.width).toBe(22);
+    expect(svgs[0].props.accessibilityLabel).toBe('Wallet icon');
   });
 });

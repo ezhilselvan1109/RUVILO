@@ -237,6 +237,33 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+jest.mock('expo-linear-gradient', () => {
+  const ReactLocal = require('react') as typeof import('react');
+  return {
+    LinearGradient: (props: Record<string, unknown>) =>
+      ReactLocal.createElement('LinearGradient', props, props.children as React.ReactNode),
+  };
+});
+
+jest.mock('react-native-svg', () => {
+  const ReactLocal = require('react') as typeof import('react');
+  const mkSvg = (name: string) => {
+    const Comp = (props: Record<string, unknown>) =>
+      ReactLocal.createElement(name, props, props?.children as React.ReactNode);
+    Comp.displayName = name;
+    return Comp;
+  };
+  return {
+    __esModule: true,
+    default: mkSvg('Svg'),
+    Path: mkSvg('Path'),
+    Circle: mkSvg('Circle'),
+    Rect: mkSvg('Rect'),
+    Line: mkSvg('Line'),
+    Polyline: mkSvg('Polyline'),
+  };
+});
+
 const mockGetDashboardSnapshotExecute = jest.fn();
 const mockIsAppLockEnabled = jest.fn();
 const mockListBusinessCategories = jest.fn();

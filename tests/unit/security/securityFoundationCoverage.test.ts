@@ -205,6 +205,12 @@ describe('MW-02 Security Foundation, Wrappers, Stream Adapters & Config Hygiene'
         await expect(repo.getSettingJson(badKey)).rejects.toThrow(SecurityError);
       }
 
+      const initialPrefs = await repo.loadPreferences();
+      expect(initialPrefs.themeMode).toBe('light');
+
+      await repo.saveThemeMode('dark');
+      expect((await repo.loadPreferences()).themeMode).toBe('dark');
+
       await repo.saveThemeMode('light');
       await repo.saveSecurityPreferences({
         biometricEnabled: true,

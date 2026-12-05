@@ -447,7 +447,7 @@ export function SettingsHubScreen({
             Appearance & Business Categories
           </Text>
           <AppSwitch
-            label={mode === 'light' ? 'Theme: Daylight Light' : 'Theme: Dark Ledger'}
+            label={mode === 'light' ? 'Theme: Violet Light' : 'Theme: Dark Ledger'}
             description="Persists per device installation offline."
             value={mode === 'light'}
             onValueChange={handleToggleTheme}

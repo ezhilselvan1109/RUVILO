@@ -92,7 +92,7 @@ export class ApplicationSettingsRepository extends BaseRepository {
     }
 
     const rawTheme = await this.getSettingJson(THEME_MODE_KEY);
-    let themeMode: ThemeMode = 'dark';
+    let themeMode: ThemeMode = 'light';
     if (rawTheme) {
       const parsed = themeModeSchema.safeParse(JSON.parse(rawTheme));
       if (parsed.success) {

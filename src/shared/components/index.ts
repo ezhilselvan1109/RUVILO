@@ -1,4 +1,5 @@
 export { AppButton, type AppButtonProps, type AppButtonSize, type AppButtonVariant } from './AppButton';
+export { AppIcon, type AppIconName, type AppIconProps } from './AppIcon';
 export { AppInput, type AppInputProps } from './AppInput';
 export { AppSwitch, type AppSwitchProps } from './AppSwitch';
 export { AttendanceRow, type AttendanceRowProps } from './AttendanceRow';
@@ -14,6 +15,7 @@ export { CurrencyInput, type CurrencyInputProps } from './CurrencyInput';
 export { DatePickerField, type DatePickerFieldProps } from './DatePickerField';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorBoundary } from './ErrorBoundary';
+export { GradientSurface, type GradientSurfaceProps } from './GradientSurface';
 export { ListCard, type ListCardProps } from './ListCard';
 export { LoadingScreen } from './LoadingScreen';
 export { LoadingSkeleton, type LoadingSkeletonProps } from './LoadingSkeleton';
