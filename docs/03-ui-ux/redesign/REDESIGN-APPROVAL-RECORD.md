@@ -136,10 +136,10 @@ The RED-003 implementation report records the following verification results: Ty
 The project owner has reviewed the submitted RED-003 implementation report and explicitly accepts RED-003 as `OWNER_APPROVED`. This is owner acceptance based on the submitted evidence; it is not a claim that the assistant independently reran the tests or device QA.
 
 - RED-003 is `COMPLETED / OWNER_APPROVED`.
-- RED-004 remains `NOT_AUTHORIZED` and must not begin until separately authorized by the project owner.
-- All subsequent redesign tasks remain gated.
+- RED-004 was subsequently and separately authorized by the project owner on `2026-12-05`; implementation may begin within the scope recorded in Section 8.
+- All tasks after RED-004 remain gated and require their own sequential review/authorization.
 
-**Current decision:** RED-003 implementation accepted by the owner; RED-004 remains not authorized.
+**Current decision:** RED-003 owner-approved; RED-004 separately authorized; RED-005 and later tasks remain gated.
 
 ## 7. Current Redesign Workflow Status
 
@@ -151,14 +151,40 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `RED-003 — Shared Component Library` | `COMPLETED` | `OWNER_APPROVED` | Owner accepted submitted implementation evidence on `2026-12-05` |
 | 2 | `RED-003 — Owner Approval` | `COMPLETED` | `OWNER_APPROVED` | Explicit owner acceptance recorded on `2026-12-05` |
-| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_STARTED` | `NOT_AUTHORIZED` |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_STARTED` | `AUTHORIZED` (`2026-12-05`; implementation may begin within Section 8 scope) |
 
 ### Execution Gate
 
 - RED-003 implementation is recorded complete and has now been explicitly accepted by the project owner.
 - RED-003 is `COMPLETED / OWNER_APPROVED`.
-- RED-004 must not start, and no RED-004 implementation task may be executed, until it receives separate explicit owner authorization.
-- All subsequent redesign tasks remain gated by the sequential workflow.
-- This update records RED-003 owner acceptance only; it does not authorize RED-004 or any later task.
+- The project owner separately authorized RED-004 on `2026-12-05` after RED-003 owner acceptance.
+- RED-004 may now begin, strictly within the approved scope in Section 8 and the sequential execution contract.
+- RED-005 and all subsequent tasks remain gated; this authorization does not extend beyond RED-004.
 
-**Current workflow:** RED-003 implementation completed → owner approved → RED-004 not authorized.
+**Current workflow:** RED-003 implementation completed → owner approved → RED-004 authorized to begin.
+
+
+## 8. RED-004 Owner Authorization — App Shell & Navigation Presentation
+
+**Owner decision:** Explicitly authorized by the project owner on **2026-12-05** in this conversation.  
+**Task:** `RED-004 — App Shell & Navigation Presentation`  
+**Authorization status:** `AUTHORIZED`  
+**Implementation status:** `NOT_STARTED` at the time this authorization was recorded.
+
+The owner authorizes implementation of RED-004 only, following the exact task definition in `REDESIGN-WORKFLOW.md`:
+- Inspect/update `WorkspaceShellScreen.tsx`, `RootNavigator.tsx`, `ContextHeader`, switchers, and navigation-related shared components.
+- Apply the approved purple visual header and white content surface.
+- Preserve owner/business switch controls and clearly show the active scope.
+- Redesign the canonical `Home / Money / Team / Reports / More` bottom navigation.
+- Maintain existing route names, params, and navigation behavior.
+- Validate keyboard/modal stacking and the app lock overlay, including the approved global `AppLockScreen` ownership/deduplication behavior.
+
+**Acceptance criteria:**
+- No unintended route changes.
+- Owner/business context switching remains isolated.
+- Canonical tabs remain unchanged unless separately approved.
+- Existing app-lock, PIN, biometric, foreground/background relock, and privacy behavior remain intact.
+- Schema v3, business rules, repositories, use cases, financial calculations, and backup/security protocols remain unchanged.
+- Add/update relevant regression tests; run typecheck, lint, relevant Jest tests, Android build, and available device verification; document screenshots, commands, results, and gaps.
+
+**Execution boundary:** Analyze → design → implement → test → review → document RED-004, then stop for owner review. This authorization does not authorize RED-005 or any later task, and does not authorize unrelated feature/business logic changes.
