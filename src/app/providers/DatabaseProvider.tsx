@@ -29,15 +29,23 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       setDatabaseInitializing();
       try {
         const container = await initializeAppContainer();
-        let blockedInitialEmptyScope = false;
-        try {
-          await container.getDashboardSnapshot.execute();
-        } catch (probeErr) {
-          blockedInitialEmptyScope = probeErr instanceof TenantIsolationError;
+        if (
+          typeof __DEV__ !== 'undefined' &&
+          __DEV__ &&
+          (!useSessionStore.getState().activeOwnerId || !useSessionStore.getState().activeBusinessId)
+        ) {
+          let blockedInitialEmptyScope = false;
+          try {
+            await container.getDashboardSnapshot.execute();
+          } catch (probeErr) {
+            blockedInitialEmptyScope = probeErr instanceof TenantIsolationError;
+          }
+          if (!cancelled) {
+            Logger.info('F2T03RuntimeCheck', 'Pre-session SessionGuard gate checked', {
+              blockedInitialEmptyScope,
+            });
+          }
         }
-        Logger.info('F2T03RuntimeCheck', 'Pre-session SessionGuard gate checked', {
-          blockedInitialEmptyScope,
-        });
 
         const prefs = await container.securityUseCases.loadPreferences();
         if (!cancelled) {
@@ -90,6 +98,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (dbStatus !== 'READY') return;
+    if (typeof __DEV__ === 'undefined' || !__DEV__) return;
+
     let cancelled = false;
     (async () => {
       const container = getAppContainer();
@@ -119,30 +129,15 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         crossOwnerBlocked = err instanceof TenantIsolationError;
       }
 
-      const startMs = Date.now();
-      const snapshot = await container.getDashboardSnapshot.execute({
-        requestedScope: { ownerId: activeOwnerId, businessId: activeBusinessId },
-      });
-      const elapsedMs = Date.now() - startMs;
-
       if (!cancelled) {
-        Logger.info('F2T03RuntimeCheck', 'Dashboard snapshot loaded cleanly on Android runtime', {
-          activeOwnerId,
-          activeBusinessId,
+        Logger.info('F2T03RuntimeCheck', 'Active workspace SessionGuard boundary verified', {
           crossOwnerBlocked,
-          elapsedMs,
-          activeEmployeeCount: snapshot.attendance.activeEmployeeCount,
-          physicalCashBalancePaise: snapshot.todaySummary.physicalCashBalancePaise,
-          monthIncomePaise: snapshot.monthSummary.finRec.totalActiveIncomePaise,
-          payableSalariesPaise: snapshot.monthSummary.finRec.payableSalariesPaise,
-          openAdvanceCount: snapshot.openAdvances.openAdvanceCount,
-          recentCount: snapshot.recentActivities.length,
-          hasEmptyBusinessData: snapshot.hasEmptyBusinessData,
-          isArchivedBusiness: snapshot.isArchivedBusiness,
         });
       }
     })().catch((err) => {
-      Logger.error('F2T03RuntimeCheck', 'Dashboard runtime verification failed', err);
+      if (!cancelled) {
+        Logger.error('F2T03RuntimeCheck', 'Dashboard runtime verification failed', err);
+      }
     });
     return () => {
       cancelled = true;
