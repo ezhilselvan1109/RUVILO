@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
@@ -13,14 +12,21 @@ import type {
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   AttendanceRow,
   BottomSheetModal,
   ConfirmationModal,
   DatePickerField,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
+  StatusPill,
   ToastBanner,
 } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
@@ -29,18 +35,28 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AttendanceBoard'>;
 
 type BoardFilter = 'ALL' | 'UNMARKED' | 'MARKED';
 
-const BOARD_FILTERS: ReadonlyArray<{ key: BoardFilter; label: string }> = [
-  { key: 'ALL', label: 'All' },
-  { key: 'UNMARKED', label: 'Unmarked' },
-  { key: 'MARKED', label: 'Marked' },
-];
+function shiftIsoDateDays(isoDate: string, deltaDays: number): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return isoDate;
+  }
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function AttendanceBoardScreen({ route, navigation }: Props) {
   const { tokens } = useAppTheme();
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
   const [selectedDate, setSelectedDate] = useState<string>(
     route.params?.initialDate ?? todayLocalBusinessDate()
   );
@@ -87,6 +103,15 @@ export function AttendanceBoardScreen({ route, navigation }: Props) {
 
   // Bulk overwrite confirmation modal
   const [confirmBulkAllPresent, setConfirmBulkAllPresent] = useState(false);
+
+  useEffect(() => {
+    const unsubFocus = navigation.addListener('focus', () => setIsScreenFocused(true));
+    const unsubBlur = navigation.addListener('blur', () => setIsScreenFocused(false));
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
+  }, [navigation]);
 
   // Reset search/filter cleanly whenever tenant switches (`FR-OWNER-004`/`FR-BUSINESS-003`)
   useEffect(() => {
@@ -312,226 +337,398 @@ export function AttendanceBoardScreen({ route, navigation }: Props) {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <AppButton title="← Back" variant="ghost" fullWidth={false} onPress={() => navigation.goBack()} />
-        <Text style={{ color: tokens.colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
-          Daily Attendance
-        </Text>
-        <AppButton
-          title="History"
-          variant="ghost"
-          fullWidth={false}
-          onPress={() =>
-            navigation.navigate('AttendanceHistory', {
-              periodMonth: selectedDate.slice(0, 7),
-            })
-          }
-        />
-      </View>
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar barStyle="light-content" backgroundColor={tokens.colors.primaryGradient[0]} />
+      ) : null}
+
+      <GradientHeader
+        includeTopSafeArea
+        overlapBottom
+        title="Attendance"
+        subtitle={`${activeBusinessName ?? 'Business'} · Mark & manage daily attendance`}
+        backAccessibilityLabel="Go back"
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          <IconButton
+            icon="calendar"
+            variant="headerTranslucent"
+            accessibilityLabel="View Attendance History"
+            onPress={() =>
+              navigation.navigate('AttendanceHistory', {
+                periodMonth: selectedDate.slice(0, 7),
+              })
+            }
+            testID="attendance-history-nav-btn"
+          />
+        }
+      />
 
       {!activeBusinessId ? (
-        <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
-          <EmptyState
-            title="No Active Business"
-            description="Select an active business before managing daily attendance."
-            actionLabel="Go Back"
-            onAction={() => navigation.goBack()}
-          />
-        </View>
+        <PageSurface scrollable={false} overlapHeader safeBottom>
+          <View style={styles.centerWrap}>
+            <EmptyState
+              title="No Active Business"
+              description="Select an active business before managing daily attendance."
+              actionLabel="Go Back"
+              onAction={() => navigation.goBack()}
+            />
+          </View>
+        </PageSurface>
       ) : (
-        <FlatList
-          data={loading ? [] : filteredItems}
-          keyExtractor={(item) => item.employeeId}
-          contentContainerStyle={{
-            padding: tokens.spacing.md,
-            gap: tokens.spacing.sm,
-            paddingBottom: 36,
-          }}
-          initialNumToRender={14}
-          maxToRenderPerBatch={20}
-          windowSize={9}
-          ListHeaderComponent={
-            <View style={{ gap: tokens.spacing.sm, marginBottom: tokens.spacing.xs }}>
-              <ToastBanner
-                visible={Boolean(errorMsg)}
-                tone="error"
-                title="Attendance Error"
-                message={errorMsg ?? undefined}
-                onDismiss={() => setErrorMsg(null)}
-              />
-              <ToastBanner
-                visible={Boolean(successMsg)}
-                tone="success"
-                title="Saved Offline"
-                message={successMsg ?? undefined}
-                durationMs={3500}
-                onDismiss={() => setSuccessMsg(null)}
-              />
-
-              {isArchivedBusiness ? (
+        <PageSurface
+          scrollable={false}
+          overlapHeader
+          safeBottom
+          contentContainerStyle={{ padding: 0, gap: 0 }}
+        >
+          <FlatList
+            data={loading ? [] : filteredItems}
+            keyExtractor={(item) => item.employeeId}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: tokens.spacing.md,
+              gap: tokens.spacing.sm,
+              paddingBottom: tokens.spacing.xl,
+            }}
+            initialNumToRender={14}
+            maxToRenderPerBatch={20}
+            windowSize={9}
+            ListHeaderComponent={
+              <View style={{ gap: tokens.spacing.sm, marginBottom: tokens.spacing.xs }}>
                 <ToastBanner
-                  visible
-                  tone="warning"
-                  title="Archived Business (Read-Only)"
-                  message="Archived businesses permit inspecting past attendance only (OD-001)."
+                  visible={Boolean(errorMsg)}
+                  tone="error"
+                  title="Attendance Error"
+                  message={errorMsg ?? undefined}
+                  onDismiss={() => setErrorMsg(null)}
                 />
-              ) : null}
-
-              {finalizedPeriods.length > 0 ? (
                 <ToastBanner
-                  visible
-                  tone="warning"
-                  title={`Finalized Payroll Period (${finalizedPeriods.join(', ')})`}
-                  message="Finalized payroll snapshots stay immutable. Any edits on this date record audit history and carry-forward adjustments (OD-002)."
+                  visible={Boolean(successMsg)}
+                  tone="success"
+                  title="Saved Offline"
+                  message={successMsg ?? undefined}
+                  durationMs={3500}
+                  onDismiss={() => setSuccessMsg(null)}
                 />
-              ) : null}
 
-              <ListCard padding="md">
-                <View style={{ gap: 10 }}>
-                  <DatePickerField
-                    label={`Attendance Date · ${activeBusinessName ?? 'Business'}`}
-                    valueIsoDate={selectedDate}
-                    onChangeIsoDate={(nextDate) => {
-                      setSuccessMsg(null);
-                      setErrorMsg(null);
-                      setSelectedDate(nextDate);
-                    }}
+                {isArchivedBusiness ? (
+                  <ToastBanner
+                    visible
+                    tone="warning"
+                    title="Archived Business (Read-Only)"
+                    message="Archived businesses permit inspecting past attendance only (OD-001)."
                   />
+                ) : null}
 
-                  <View style={styles.summaryStrip}>
-                    <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '700' }}>
-                      Marked {summary.markedCount} / {summary.totalEmployees} · Unmarked {summary.unmarkedCount}
-                    </Text>
-                    <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                      P {summary.presentCount} · A {summary.absentCount} · H {summary.halfDayCount} · L {summary.leaveCount} ({summary.paidLeaveCount}P/{summary.unpaidLeaveCount}U) · Hol {summary.holidayCount} · OT {summary.totalOvertimeMinutes}m
-                    </Text>
-                  </View>
+                {finalizedPeriods.length > 0 ? (
+                  <ToastBanner
+                    visible
+                    tone="warning"
+                    title={`Finalized Payroll Period (${finalizedPeriods.join(', ')})`}
+                    message="Finalized payroll snapshots stay immutable. Any edits on this date record audit history and carry-forward adjustments (OD-002)."
+                  />
+                ) : null}
 
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <AppButton
-                        title="Mark Unmarked Present"
-                        variant="primary"
-                        size="md"
-                        loading={saving}
-                        disabled={isArchivedBusiness || summary.unmarkedCount === 0}
-                        onPress={() => executeBulkPresent(true).catch(() => undefined)}
-                        testID="bulk-mark-unmarked-btn"
+                {/* Date Stepper Card + Summary KPI Grid */}
+                <ListCard padding="md" testID="attendance-board-summary-card">
+                  <View style={{ gap: tokens.spacing.sm }}>
+                    <View style={styles.dateStepperRow}>
+                      <IconButton
+                        icon="chevronLeft"
+                        variant="tinted"
+                        accessibilityLabel="Previous day"
+                        onPress={() => {
+                          setSuccessMsg(null);
+                          setErrorMsg(null);
+                          setSelectedDate((d) => shiftIsoDateDays(d, -1));
+                        }}
+                        testID="attendance-prev-day-btn"
+                      />
+                      <View style={{ flex: 1 }}>
+                        <DatePickerField
+                          label={`Attendance Date · ${activeBusinessName ?? 'Business'}`}
+                          valueIsoDate={selectedDate}
+                          onChangeIsoDate={(nextDate) => {
+                            setSuccessMsg(null);
+                            setErrorMsg(null);
+                            setSelectedDate(nextDate);
+                          }}
+                          testID="attendance-date-picker"
+                        />
+                      </View>
+                      <IconButton
+                        icon="chevronRight"
+                        variant="tinted"
+                        accessibilityLabel="Next day"
+                        onPress={() => {
+                          setSuccessMsg(null);
+                          setErrorMsg(null);
+                          setSelectedDate((d) => shiftIsoDateDays(d, 1));
+                        }}
+                        testID="attendance-next-day-btn"
                       />
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <AppButton
-                        title="All Present"
-                        variant="secondary"
-                        size="md"
-                        disabled={isArchivedBusiness || saving || items.length === 0}
-                        onPress={() => setConfirmBulkAllPresent(true)}
-                        testID="bulk-mark-all-btn"
-                      />
+
+                    {/* 4-Tile Tinted Daily Summary (`Present`, `Absent`, `Half-Day`, `Leave`) */}
+                    <View style={styles.summaryTilesRow}>
+                      <View
+                        style={[
+                          styles.summaryTile,
+                          {
+                            backgroundColor: tokens.colors.successBg,
+                            borderColor: tokens.colors.success,
+                            borderRadius: tokens.radius.medium,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: tokens.colors.success,
+                            fontSize: tokens.typography.bodyLg.fontSize,
+                            fontWeight: '700',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {summary.presentCount}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: tokens.colors.success,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Present
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.summaryTile,
+                          {
+                            backgroundColor: tokens.colors.errorBg,
+                            borderColor: tokens.colors.error,
+                            borderRadius: tokens.radius.medium,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: tokens.colors.error,
+                            fontSize: tokens.typography.bodyLg.fontSize,
+                            fontWeight: '700',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {summary.absentCount}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: tokens.colors.error,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Absent
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.summaryTile,
+                          {
+                            backgroundColor: tokens.colors.warningBg,
+                            borderColor: tokens.colors.warning,
+                            borderRadius: tokens.radius.medium,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: tokens.colors.warning,
+                            fontSize: tokens.typography.bodyLg.fontSize,
+                            fontWeight: '700',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {summary.halfDayCount}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: tokens.colors.warning,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Half-Day
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.summaryTile,
+                          {
+                            backgroundColor: tokens.colors.surfaceTint,
+                            borderColor: tokens.colors.primary,
+                            borderRadius: tokens.radius.medium,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: tokens.colors.primary,
+                            fontSize: tokens.typography.bodyLg.fontSize,
+                            fontWeight: '700',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {summary.leaveCount}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: tokens.colors.primary,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Leave
+                        </Text>
+                      </View>
                     </View>
-                  </View>
-                </View>
-              </ListCard>
 
-              <AppInput
-                label="Search Team on Board"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search by name or employee code"
-              />
-
-              <View style={styles.filterRow}>
-                {BOARD_FILTERS.map((f) => {
-                  const selected = boardFilter === f.key;
-                  const count =
-                    f.key === 'ALL'
-                      ? summary.totalEmployees
-                      : f.key === 'UNMARKED'
-                        ? summary.unmarkedCount
-                        : summary.markedCount;
-                  return (
-                    <Pressable
-                      key={f.key}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={`Board filter ${f.label} (${count})`}
-                      onPress={() => setBoardFilter(f.key)}
+                    <View
                       style={[
-                        styles.filterChip,
+                        styles.metaStrip,
                         {
-                          minHeight: tokens.minTouchTargetDp,
-                          borderRadius: tokens.radius.md,
-                          borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                          backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
+                          backgroundColor: tokens.colors.surfaceElevated,
+                          borderColor: tokens.colors.divider,
+                          borderRadius: tokens.radius.small,
                         },
                       ]}
                     >
+                      <StatusPill
+                        label={`Marked ${summary.markedCount} / ${summary.totalEmployees}`}
+                        tone={summary.unmarkedCount === 0 && summary.totalEmployees > 0 ? 'success' : 'info'}
+                      />
                       <Text
                         style={{
-                          color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: selected ? '700' : '600',
+                          color: tokens.colors.textSecondary,
+                          fontSize: tokens.typography.captionSm.fontSize,
+                          fontVariant: ['tabular-nums'],
+                          flexShrink: 1,
                         }}
                       >
-                        {f.label} ({count})
+                        Paid/Unpaid L {summary.paidLeaveCount}P/{summary.unpaidLeaveCount}U · Hol {summary.holidayCount} · OT {summary.totalOvertimeMinutes}m
                       </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                    </View>
 
-              {loading ? <LoadingSkeleton variant="listRow" count={4} /> : null}
-            </View>
-          }
-          ListEmptyComponent={
-            loading ? null : (
-              <EmptyState
-                title={
-                  items.length === 0
-                    ? 'No Active Staff on Attendance Roster'
-                    : 'No Matching Attendance Rows'
-                }
-                description={
-                  items.length === 0
-                    ? 'Register active employees in Team Directory first to record daily attendance.'
-                    : 'Adjust your search text or Marked/Unmarked filter.'
-                }
-                actionLabel={items.length === 0 ? 'Go Back to Team' : 'Show All Rows'}
-                onAction={() => {
-                  if (items.length === 0) navigation.goBack();
-                  else {
-                    setSearchQuery('');
-                    setBoardFilter('ALL');
+                    <View style={styles.bulkBtnRow}>
+                      <View style={styles.bulkBtnItem}>
+                        <AppButton
+                          title="Mark Unmarked Present"
+                          leftIcon="check"
+                          variant="primary"
+                          size="md"
+                          loading={saving}
+                          disabled={isArchivedBusiness || summary.unmarkedCount === 0}
+                          onPress={() => executeBulkPresent(true).catch(() => undefined)}
+                          testID="bulk-mark-unmarked-btn"
+                        />
+                      </View>
+                      <View style={styles.bulkBtnItem}>
+                        <AppButton
+                          title="All Present"
+                          variant="secondary"
+                          size="md"
+                          disabled={isArchivedBusiness || saving || items.length === 0}
+                          onPress={() => setConfirmBulkAllPresent(true)}
+                          testID="bulk-mark-all-btn"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                </ListCard>
+
+                <FilterChipGroup<BoardFilter>
+                  value={boardFilter}
+                  onChange={setBoardFilter}
+                  testID="attendance-board-filters"
+                  options={[
+                    { label: 'All', value: 'ALL', count: summary.totalEmployees, testID: 'board-filter-all' },
+                    {
+                      label: 'Unmarked',
+                      value: 'UNMARKED',
+                      count: summary.unmarkedCount,
+                      testID: 'board-filter-unmarked',
+                    },
+                    { label: 'Marked', value: 'MARKED', count: summary.markedCount, testID: 'board-filter-marked' },
+                  ]}
+                />
+
+                <AppInput
+                  label="Search Team on Board"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder="Search by name, code, or role..."
+                  leftAdornment={<AppIcon name="search" size={18} color={tokens.colors.textMuted} />}
+                  testID="attendance-search-input"
+                />
+
+                <SectionHeader
+                  title="Daily Roster"
+                  subtitle="Present, Absent, Half-Day, Leave (Paid/Unpaid), Holiday & OT"
+                />
+
+                {loading ? <LoadingSkeleton variant="listRow" count={4} /> : null}
+              </View>
+            }
+            ListEmptyComponent={
+              loading ? null : (
+                <EmptyState
+                  title={
+                    items.length === 0
+                      ? 'No Active Staff on Attendance Roster'
+                      : 'No Matching Attendance Rows'
                   }
-                }}
+                  description={
+                    items.length === 0
+                      ? 'Register active employees in Team Directory first to record daily attendance.'
+                      : 'Adjust your search text or Marked/Unmarked filter.'
+                  }
+                  actionLabel={items.length === 0 ? 'Go Back to Team' : 'Show All Rows'}
+                  onAction={() => {
+                    if (items.length === 0) navigation.goBack();
+                    else {
+                      setSearchQuery('');
+                      setBoardFilter('ALL');
+                    }
+                  }}
+                />
+              )
+            }
+            renderItem={({ item }) => (
+              <AttendanceRow
+                employeeName={item.employeeName}
+                employeeCode={item.employeeCode}
+                roleTitle={item.roleTitle}
+                correctionCount={item.correctionCount}
+                status={item.record?.status ?? null}
+                isPaid={item.record?.isPaid ?? false}
+                overtimeMinutes={item.record?.overtimeMinutes ?? 0}
+                isLockedPeriod={item.finalizedPayrollItemId !== null}
+                onSelectStatus={(nextStatus) => handleSelectStatus(item, nextStatus)}
+                onTogglePaidLeave={(paid) => handleTogglePaid(item, paid)}
+                onEditOvertime={() => handleOpenOvertime(item)}
+                testID={`attendance-row-${item.employeeCode}`}
               />
-            )
-          }
-          renderItem={({ item }) => (
-            <AttendanceRow
-              employeeName={item.employeeName}
-              employeeCode={
-                item.correctionCount > 0
-                  ? `${item.employeeCode} · Edited ${item.correctionCount}x`
-                  : item.employeeCode
-              }
-              status={item.record?.status ?? null}
-              isPaid={item.record?.isPaid ?? false}
-              overtimeMinutes={item.record?.overtimeMinutes ?? 0}
-              isLockedPeriod={item.finalizedPayrollItemId !== null}
-              onSelectStatus={(nextStatus) => handleSelectStatus(item, nextStatus)}
-              onTogglePaidLeave={(paid) => handleTogglePaid(item, paid)}
-              onEditOvertime={() => handleOpenOvertime(item)}
-              testID={`attendance-row-${item.employeeCode}`}
-            />
-          )}
-        />
+            )}
+          />
+        </PageSurface>
       )}
 
       {/* Explicit Leave Paid vs Unpaid Classification Sheet (`OD-012` Option A) */}
@@ -562,6 +759,7 @@ export function AttendanceBoardScreen({ route, navigation }: Props) {
                 }).catch(() => undefined);
               }
             }}
+            testID="leave-paid-btn"
           />
           <AppButton
             title="Unpaid Leave (Deductible)"
@@ -579,6 +777,7 @@ export function AttendanceBoardScreen({ route, navigation }: Props) {
                 }).catch(() => undefined);
               }
             }}
+            testID="leave-unpaid-btn"
           />
         </View>
       </BottomSheetModal>
@@ -658,27 +857,47 @@ export function AttendanceBoardScreen({ route, navigation }: Props) {
           executeBulkPresent(false).catch(() => undefined);
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  dateStepperRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  summaryTilesRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  summaryTile: {
+    flex: 1,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    gap: 2,
+  },
+  metaStrip: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  summaryStrip: { gap: 4 },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: {
-    flex: 1,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+  bulkBtnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  bulkBtnItem: {
+    flexGrow: 1,
+    minWidth: 150,
   },
 });

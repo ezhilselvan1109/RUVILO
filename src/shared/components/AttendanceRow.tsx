@@ -4,11 +4,14 @@ import {
   type AttendanceStatusValue,
 } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
+import { CodeBadge } from './CodeBadge';
 import { resolveToneColors, StatusPill } from './StatusPill';
 
 export interface AttendanceRowProps {
   employeeName: string;
   employeeCode: string;
+  roleTitle?: string | null;
+  correctionCount?: number;
   status: AttendanceStatusValue | null;
   isPaid: boolean;
   overtimeMinutes: number;
@@ -30,6 +33,8 @@ const STATUS_ORDER: readonly AttendanceStatusValue[] = [
 export function AttendanceRow({
   employeeName,
   employeeCode,
+  roleTitle,
+  correctionCount = 0,
   status,
   isPaid,
   overtimeMinutes,
@@ -40,45 +45,58 @@ export function AttendanceRow({
   testID,
 }: AttendanceRowProps) {
   const { tokens } = useAppTheme();
+  const activeStatusMeta = status ? getAttendanceStatusMeta(status) : null;
 
   return (
     <View
       testID={testID}
       style={[
         styles.card,
+        tokens.elevation.card,
         {
-          backgroundColor: tokens.colors.surface,
+          backgroundColor: tokens.colors.card,
           borderColor: tokens.colors.border,
-          borderRadius: tokens.radius.lg,
+          borderRadius: tokens.radius.card,
           padding: tokens.spacing.mdCompact,
           gap: tokens.spacing.sm,
         },
       ]}
     >
       <View style={styles.topRow}>
-        <View style={{ flex: 1 }}>
+        <CodeBadge code={employeeCode} />
+
+        <View style={{ flex: 1, gap: 2 }}>
           <Text
             numberOfLines={1}
             style={{
               color: tokens.colors.textPrimary,
-              fontSize: tokens.typography.bodyLg.fontSize,
+              fontSize: tokens.typography.body.fontSize,
               fontWeight: '700',
             }}
           >
             {employeeName}
           </Text>
           <Text
+            numberOfLines={1}
             style={{
-              color: tokens.colors.textMuted,
+              color: tokens.colors.textSecondary,
               fontSize: tokens.typography.captionSm.fontSize,
               fontVariant: ['tabular-nums'],
             }}
           >
-            {employeeCode}
+            {(roleTitle && roleTitle.trim().length > 0 ? roleTitle : 'Staff Member') +
+              (correctionCount > 0 ? ` · Edited ${correctionCount}x` : '')}
           </Text>
         </View>
 
-        {isLockedPeriod ? <StatusPill label="Finalized · Audit on Edit" tone="warning" /> : null}
+        <View style={styles.pillCol}>
+          {activeStatusMeta ? (
+            <StatusPill label={activeStatusMeta.label} tone={activeStatusMeta.tone} />
+          ) : (
+            <StatusPill label="Unmarked" tone="neutral" />
+          )}
+          {isLockedPeriod ? <StatusPill label="Finalized · Audit" tone="warning" /> : null}
+        </View>
       </View>
 
       <View style={styles.pillBar}>
@@ -196,7 +214,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
+  },
+  pillCol: {
+    alignItems: 'flex-end',
+    gap: 4,
   },
   pillBar: {
     flexDirection: 'row',

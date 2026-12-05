@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
@@ -11,12 +10,19 @@ import { getSalaryTypeLabel, type SalaryStructureRecord } from '@features/salary
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
+  CodeBadge,
   ConfirmationModal,
   DatePickerField,
   EmptyState,
+  GradientHeader,
+  IconButton,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
@@ -32,7 +38,11 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrencyCode = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
   const [mode, setMode] = useState<'create' | 'view' | 'edit'>(initialMode);
   const [detail, setDetail] = useState<EmployeeProfileDetail | null>(null);
   const [currentSalary, setCurrentSalary] = useState<SalaryStructureRecord | null>(null);
@@ -96,10 +106,17 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     loadData().catch(() => undefined);
-    const unsubscribe = navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadData().catch(() => undefined);
     });
-    return unsubscribe;
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadData, navigation]);
 
   const handleSave = async () => {
@@ -180,38 +197,95 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
         ? 'Edit Employee Info'
         : 'Employee Profile';
 
-  return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <AppButton title="← Back" variant="ghost" fullWidth={false} onPress={() => navigation.goBack()} />
-        <Text style={{ color: tokens.colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
-          {headerTitle}
-        </Text>
-        <View style={{ width: 64 }} />
-      </View>
+  const headerSubtitle =
+    mode === 'view' && detail
+      ? `${detail.employee.employeeCode} · ${activeBusinessName ?? 'Business'}`
+      : detail
+        ? detail.employee.employeeCode
+        : `${activeBusinessName ?? 'Business'} · Offline Team Roster`;
 
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md }}>
-          <LoadingSkeleton variant="detail" count={3} />
-        </View>
-      ) : !activeBusinessId ? (
-        <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
-          <EmptyState
-            title="Business Context Cleared"
-            description="No active business is selected for this owner."
-            actionLabel="Go Back"
-            onAction={() => navigation.goBack()}
+  const formStickyFooter =
+    mode !== 'view' && !loading && activeBusinessId ? (
+      <View style={styles.footerBtnRow}>
+        {mode === 'edit' ? (
+          <View style={{ flex: 1 }}>
+            <AppButton
+              title="Cancel"
+              variant="outline"
+              onPress={() => {
+                setErrorMsg(null);
+                setMode('view');
+                loadData().catch(() => undefined);
+              }}
+            />
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <AppButton
+            title={mode === 'create' ? 'Save Employee' : 'Update Profile'}
+            leftIcon="check"
+            loading={saving}
+            disabled={isArchivedBusiness}
+            onPress={handleSave}
+            testID="emp-save-btn"
           />
         </View>
+      </View>
+    ) : undefined;
+
+  return (
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar barStyle="light-content" backgroundColor={tokens.colors.primaryGradient[0]} />
+      ) : null}
+
+      <GradientHeader
+        includeTopSafeArea
+        overlapBottom
+        title={headerTitle}
+        subtitle={headerSubtitle}
+        backAccessibilityLabel="Go back"
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          mode === 'view' && detail ? (
+            <IconButton
+              icon="edit"
+              variant="headerTranslucent"
+              accessibilityLabel="Edit employee details"
+              disabled={isArchivedBusiness}
+              onPress={() => {
+                setSuccessMsg(null);
+                setErrorMsg(null);
+                setMode('edit');
+              }}
+              testID="emp-header-edit-btn"
+            />
+          ) : undefined
+        }
+      />
+
+      {loading ? (
+        <PageSurface overlapHeader safeBottom>
+          <LoadingSkeleton variant="detail" count={3} />
+        </PageSurface>
+      ) : !activeBusinessId ? (
+        <PageSurface scrollable={false} overlapHeader safeBottom>
+          <View style={styles.centerWrap}>
+            <EmptyState
+              title="Business Context Cleared"
+              description="No active business is selected for this owner."
+              actionLabel="Go Back"
+              onAction={() => navigation.goBack()}
+            />
+          </View>
+        </PageSurface>
       ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 36 }}
+        <PageSurface
+          scrollable
+          keyboardAware
+          overlapHeader
+          safeBottom
+          stickyFooter={formStickyFooter}
         >
           <ToastBanner
             visible={Boolean(errorMsg)}
@@ -239,14 +313,34 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
 
           {mode === 'view' && detail ? (
             <>
-              <ListCard padding="md">
-                <View style={{ gap: 10 }}>
+              {/* Hero Summary Card (Strictly Text-Only: Name, CodeBadge, Role & Status) */}
+              <ListCard padding="md" testID="emp-profile-summary-card">
+                <View style={{ gap: tokens.spacing.mdCompact }}>
                   <View style={styles.profileTop}>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={{ color: tokens.colors.textPrimary, fontSize: 20, fontWeight: '700' }}>
-                        {detail.employee.fullName}
-                      </Text>
-                      <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
+                      <View style={styles.codeNameRow}>
+                        <CodeBadge
+                          code={detail.employee.employeeCode}
+                          inactive={detail.employee.status === 'INACTIVE'}
+                        />
+                        <Text
+                          numberOfLines={2}
+                          style={{
+                            color: tokens.colors.textPrimary,
+                            fontSize: tokens.typography.h2.fontSize,
+                            fontWeight: '700',
+                            flexShrink: 1,
+                          }}
+                        >
+                          {detail.employee.fullName}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          color: tokens.colors.textSecondary,
+                          fontSize: tokens.typography.bodySmall.fontSize,
+                        }}
+                      >
                         {(detail.employee.roleTitle ?? 'Staff Member') +
                           ` · ${activeBusinessName ?? 'Business'}`}
                       </Text>
@@ -257,55 +351,174 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                     />
                   </View>
 
-                  <View style={styles.metaGrid}>
-                    <MetaCell label="Employee Code" value={detail.employee.employeeCode} />
-                    <MetaCell
-                      label="Joining Date"
-                      value={formatDisplayIsoDate(detail.employee.joiningDate)}
-                    />
-                    <MetaCell label="Phone" value={detail.employee.phone ?? 'Not provided'} />
-                    <MetaCell
-                      label="Exit Date"
-                      value={
-                        detail.employee.exitDate
-                          ? formatDisplayIsoDate(detail.employee.exitDate)
-                          : detail.employee.status === 'INACTIVE'
-                            ? 'Not recorded'
-                            : 'Active Roster'
-                      }
-                    />
+                  <View style={styles.stripRow}>
+                    <View
+                      style={[
+                        styles.stripCell,
+                        {
+                          backgroundColor: tokens.colors.surfaceTint,
+                          borderColor: tokens.colors.divider,
+                          borderRadius: tokens.radius.small,
+                        },
+                      ]}
+                    >
+                      <AppIcon name="calendar" size={14} color={tokens.colors.primary} />
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Joined</Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: '700',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {formatDisplayIsoDate(detail.employee.joiningDate)}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.stripCell,
+                        {
+                          backgroundColor: tokens.colors.surfaceTint,
+                          borderColor: tokens.colors.divider,
+                          borderRadius: tokens.radius.small,
+                        },
+                      ]}
+                    >
+                      <AppIcon name="payroll" size={14} color={tokens.colors.primary} />
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                        Salary Type
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {currentSalary ? getSalaryTypeLabel(currentSalary.salaryType) : 'Unset'}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.stripCell,
+                        {
+                          backgroundColor:
+                            detail.history.openAdvanceTotalPaise > 0
+                              ? tokens.colors.warningBg
+                              : tokens.colors.surfaceElevated,
+                          borderColor:
+                            detail.history.openAdvanceTotalPaise > 0
+                              ? tokens.colors.warning
+                              : tokens.colors.divider,
+                          borderRadius: tokens.radius.small,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="wallet"
+                        size={14}
+                        color={
+                          detail.history.openAdvanceTotalPaise > 0
+                            ? tokens.colors.warning
+                            : tokens.colors.textMuted
+                        }
+                      />
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Advances</Text>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: '700',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {formatMinorUnits(
+                          toMoneyPaise(detail.history.openAdvanceTotalPaise),
+                          activeCurrencyCode
+                        )}
+                      </Text>
+                    </View>
                   </View>
-
-                  {detail.employee.notes ? (
-                    <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                      Notes: {detail.employee.notes}
-                    </Text>
-                  ) : null}
-
-                  <AppButton
-                    title="Edit Employee Details"
-                    variant="secondary"
-                    disabled={isArchivedBusiness}
-                    onPress={() => {
-                      setSuccessMsg(null);
-                      setErrorMsg(null);
-                      setMode('edit');
-                    }}
-                  />
                 </View>
               </ListCard>
 
-              <ListCard padding="md">
-                <View style={{ gap: 10 }}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Historical Records & Linked Modules
-                  </Text>
-                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                    All past attendance, salary revisions, advances, and finalized payroll records remain permanently preserved across deactivation.
-                  </Text>
+              {/* Basic Information Card (`KeyValueRow` structured table matching reference) */}
+              <ListCard padding="md" testID="emp-basic-info-card">
+                <View style={{ gap: tokens.spacing.xs }}>
+                  <SectionHeader
+                    title="Basic Information"
+                    subtitle="Supported offline employee attributes"
+                  />
+                  <KeyValueRow label="Employee Code" value={detail.employee.employeeCode} />
+                  <KeyValueRow label="Full Name" value={detail.employee.fullName} boldValue />
+                  <KeyValueRow
+                    label="Role / Designation"
+                    value={detail.employee.roleTitle ?? 'Staff Member'}
+                  />
+                  <KeyValueRow
+                    label="Phone"
+                    value={detail.employee.phone ?? 'Not provided'}
+                  />
+                  <KeyValueRow
+                    label="Joining Date"
+                    value={formatDisplayIsoDate(detail.employee.joiningDate)}
+                  />
+                  <KeyValueRow
+                    label="Exit Date"
+                    value={
+                      detail.employee.exitDate
+                        ? formatDisplayIsoDate(detail.employee.exitDate)
+                        : detail.employee.status === 'INACTIVE'
+                          ? 'Not recorded'
+                          : 'Active Roster'
+                    }
+                    showDivider={Boolean(detail.employee.notes)}
+                  />
+                  {detail.employee.notes ? (
+                    <KeyValueRow label="Notes" value={detail.employee.notes} showDivider={false} />
+                  ) : null}
+
+                  <View style={{ marginTop: tokens.spacing.sm }}>
+                    <AppButton
+                      title="Edit Employee Details"
+                      leftIcon="edit"
+                      variant="secondary"
+                      disabled={isArchivedBusiness}
+                      onPress={() => {
+                        setSuccessMsg(null);
+                        setErrorMsg(null);
+                        setMode('edit');
+                      }}
+                      testID="emp-edit-details-btn"
+                    />
+                  </View>
+                </View>
+              </ListCard>
+
+              {/* Historical Records & Linked Modules */}
+              <ListCard padding="md" testID="emp-history-card">
+                <View style={{ gap: tokens.spacing.sm }}>
+                  <SectionHeader
+                    title="Historical Records & Linked Modules"
+                    subtitle="Permanent audit trail across deactivation"
+                  />
+
                   <View style={styles.historyGrid}>
-                    <HistoryStat label="Attendance Logs" value={String(detail.history.attendanceCount)} />
-                    <HistoryStat label="Salary Revisions" value={String(detail.history.salaryStructureCount)} />
+                    <HistoryStat
+                      label="Attendance Logs"
+                      value={String(detail.history.attendanceCount)}
+                    />
+                    <HistoryStat
+                      label="Salary Revisions"
+                      value={String(detail.history.salaryStructureCount)}
+                    />
                     <HistoryStat
                       label="Open Advances"
                       value={`${detail.history.openAdvanceCount} (${formatMinorUnits(
@@ -318,24 +531,34 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       value={`${detail.history.finalizedPayrollCount} Finalized / ${detail.history.payrollItemCount} Total`}
                     />
                   </View>
+
                   <View
                     style={[
                       styles.salarySummaryRow,
                       {
-                        backgroundColor: tokens.colors.surfaceElevated,
+                        backgroundColor: tokens.colors.surfaceTint,
                         borderColor: tokens.colors.border,
-                        borderRadius: tokens.radius.md,
+                        borderRadius: tokens.radius.medium,
                       },
                     ]}
                   >
-                    <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                      Active Salary Structure
-                    </Text>
+                    <View style={styles.salaryTitleRow}>
+                      <AppIcon name="payroll" size={16} color={tokens.colors.primary} />
+                      <Text
+                        style={{
+                          color: tokens.colors.textSecondary,
+                          fontSize: tokens.typography.captionSm.fontSize,
+                          fontWeight: '600',
+                        }}
+                      >
+                        Active Salary Structure
+                      </Text>
+                    </View>
                     <Text
                       style={{
                         color: tokens.colors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: '600',
+                        fontSize: tokens.typography.bodySmall.fontSize,
+                        fontWeight: '700',
                         fontVariant: ['tabular-nums'],
                       }}
                     >
@@ -356,8 +579,12 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                       </Text>
                     ) : null}
                   </View>
+
                   <AppButton
-                    title={currentSalary ? 'Revise & View Salary History' : 'Configure Salary Structure'}
+                    title={
+                      currentSalary ? 'Revise & View Salary History' : 'Configure Salary Structure'
+                    }
+                    leftIcon="sliders"
                     variant="primary"
                     size="md"
                     onPress={() =>
@@ -365,9 +592,11 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                         employeeId: detail.employee.id,
                       })
                     }
+                    testID="emp-salary-structure-btn"
                   />
                   <AppButton
                     title="View Attendance Log & Monthly Summary"
+                    leftIcon="calendar"
                     variant="secondary"
                     size="md"
                     onPress={() =>
@@ -375,9 +604,11 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                         employeeId: detail.employee.id,
                       })
                     }
+                    testID="emp-attendance-history-btn"
                   />
                   <AppButton
                     title={`Manage Salary Advances (${detail.history.openAdvanceCount} Open)`}
+                    leftIcon="wallet"
                     variant="outline"
                     size="md"
                     onPress={() =>
@@ -389,6 +620,7 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                   />
                   <AppButton
                     title={`View Payroll Slips (${detail.history.finalizedPayrollCount})`}
+                    leftIcon="payroll"
                     variant="outline"
                     size="md"
                     onPress={() =>
@@ -401,11 +633,13 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                 </View>
               </ListCard>
 
-              <ListCard padding="md">
-                <View style={{ gap: 12 }}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Employment Status Lifecycle
-                  </Text>
+              {/* Employment Status Lifecycle (`FR-EMPLOYEE-003`) */}
+              <ListCard padding="md" testID="emp-lifecycle-card">
+                <View style={{ gap: tokens.spacing.sm }}>
+                  <SectionHeader
+                    title="Employment Status Lifecycle"
+                    subtitle="Deactivation preserves all history offline"
+                  />
                   {detail.employee.status === 'ACTIVE' ? (
                     <>
                       <DatePickerField
@@ -441,14 +675,17 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                         variant="destructive"
                         disabled={isArchivedBusiness || saving}
                         onPress={() => setConfirmAction('deactivate')}
+                        testID="emp-deactivate-btn"
                       />
                     </>
                   ) : (
                     <AppButton
                       title="Reactivate Employee"
+                      leftIcon="check"
                       variant="primary"
                       disabled={isArchivedBusiness || saving}
                       onPress={() => setConfirmAction('reactivate')}
+                      testID="emp-reactivate-btn"
                     />
                   )}
                 </View>
@@ -457,11 +694,17 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
           ) : (
             <ListCard padding="md">
               <View style={{ gap: tokens.spacing.mdCompact }}>
+                <SectionHeader
+                  title={mode === 'create' ? 'New Staff Details' : 'Update Staff Details'}
+                  subtitle="Stored offline in SQLCipher local database"
+                />
+
                 <AppInput
                   label="Full Name"
                   value={fullName}
                   onChangeText={setFullName}
                   placeholder="e.g. Kiran Kumar"
+                  leftAdornment={<AppIcon name="user" size={18} color={tokens.colors.textMuted} />}
                   required
                   editable={!isArchivedBusiness && !saving}
                   testID="emp-fullname-input"
@@ -511,35 +754,10 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
                   multiline
                   editable={!isArchivedBusiness && !saving}
                 />
-
-                <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-                  {mode === 'edit' ? (
-                    <View style={{ flex: 1 }}>
-                      <AppButton
-                        title="Cancel"
-                        variant="secondary"
-                        onPress={() => {
-                          setErrorMsg(null);
-                          setMode('view');
-                          loadData().catch(() => undefined);
-                        }}
-                      />
-                    </View>
-                  ) : null}
-                  <View style={{ flex: 1 }}>
-                    <AppButton
-                      title={mode === 'create' ? 'Save Employee' : 'Update Profile'}
-                      loading={saving}
-                      disabled={isArchivedBusiness}
-                      onPress={handleSave}
-                      testID="emp-save-btn"
-                    />
-                  </View>
-                </View>
               </View>
             </ListCard>
           )}
-        </ScrollView>
+        </PageSurface>
       )}
 
       <ConfirmationModal
@@ -565,21 +783,6 @@ export function EmployeeProfileScreen({ route, navigation }: Props) {
         onCancel={() => setConfirmAction(null)}
         onConfirm={handleConfirmStatusChange}
       />
-    </SafeAreaView>
-  );
-}
-
-function MetaCell({ label, value }: { label: string; value: string }) {
-  const { tokens } = useAppTheme();
-  return (
-    <View
-      style={[
-        styles.metaCell,
-        { backgroundColor: tokens.colors.surfaceElevated, borderColor: tokens.colors.border },
-      ]}
-    >
-      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>{label}</Text>
-      <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '700' }}>{value}</Text>
     </View>
   );
 }
@@ -590,38 +793,74 @@ function HistoryStat({ label, value }: { label: string; value: string }) {
     <View
       style={[
         styles.metaCell,
-        { backgroundColor: tokens.colors.surfaceElevated, borderColor: tokens.colors.border },
+        {
+          backgroundColor: tokens.colors.surfaceElevated,
+          borderColor: tokens.colors.border,
+          borderRadius: tokens.radius.medium,
+        },
       ]}
     >
       <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>{label}</Text>
-      <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '700' }}>{value}</Text>
+      <Text
+        style={{
+          color: tokens.colors.textPrimary,
+          fontSize: 13,
+          fontWeight: '700',
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  profileTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  codeNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  stripRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stripCell: {
+    flex: 1,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    gap: 2,
+  },
   historyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   metaCell: {
-    width: '48%',
+    flexBasis: '48%',
+    flexGrow: 1,
     borderWidth: 1,
-    borderRadius: 10,
     padding: 10,
     gap: 3,
   },
   salarySummaryRow: {
     borderWidth: 1,
     padding: 10,
-    gap: 3,
+    gap: 4,
+  },
+  salaryTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  footerBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
 });
