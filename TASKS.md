@@ -79,9 +79,9 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 4 | `RED-005 — Onboarding & App Lock` | `COMPLETED` | `OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS` (`2026-12-05`) |
 | 5 | `RED-006 — Home Dashboard Redesign` | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` (awaiting owner review before `RED-007`) |
 
-**Current workflow:** RED-003, RED-004 & RED-005 approved → RED-006 implementation completed (`APPROVAL_PENDING`) → `RED-007` through `RED-015` blocked until `RED-006` is owner-approved.
+**Current workflow:** RED-003, RED-004 & RED-005 approved → RED-006 implementation submitted (`APPROVAL_PENDING`) → `RED-007` through `RED-015` authorized but blocked until `RED-006` is owner-approved.
 
-**Execution gate:** RED-006 stopped cleanly at review gate. `RED-007` and later sequentially authorized tasks remain blocked until explicit owner approval of `RED-006`.
+**Execution gate:** RED-006 implementation is submitted and remains `APPROVAL_PENDING`. `RED-007` through `RED-015` are sequentially authorized but remain blocked until explicit owner approval of `RED-006`.
 
 
 ## UI Redesign Sequential Authorization (2026-12-05)
