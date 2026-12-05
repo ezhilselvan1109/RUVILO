@@ -262,3 +262,31 @@ These exceptions do not block acceptance of the submitted visual implementation.
 - Do not begin RED-007 or any later task until RED-006 is completed, reviewed, explicitly owner-approved, and the next task is separately authorized.
 
 **Current workflow:** RED-005 `COMPLETED / OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS` → RED-006 `AUTHORIZED / NOT_STARTED` → RED-007 onward `NOT_AUTHORIZED`.
+
+
+## 12. RED-007 Through RED-015 Sequential Authorization
+
+**Owner decision:** The project owner explicitly authorizes `RED-007` through `RED-015` on **2026-12-05**, as a sequential execution authorization across the remaining approved redesign plan.
+
+**Authorization status:** `AUTHORIZED` for each task `RED-007`–`RED-015`.
+
+**Execution remains strictly sequential and dependency-gated:**
+- RED-006 must first be implemented, tested, submitted, and explicitly owner-approved.
+- RED-007 may begin only after RED-006 owner approval.
+- Each subsequent task may begin only after the immediately preceding task is completed, reviewed, and explicitly owner-approved.
+- A failed test, unresolved product behavior, or unmet dependency blocks the next task.
+- The authorization does not approve any implementation in advance. Each task still requires its own implementation report, evidence, review, and owner acceptance before progression.
+- Scope remains limited to the exact task definitions and acceptance criteria in `REDESIGN-WORKFLOW.md`, subject to all D1–D5 and existing product/security constraints.
+
+**Authorized tasks:**
+- `RED-007` — Employee and Attendance
+- `RED-008` — Salary Configuration and Templates
+- `RED-009` — Salary Advances
+- `RED-010` — Payroll
+- `RED-011` — Money and Income
+- `RED-012` — Expenses and Month Closing
+- `RED-013` — Cash, Reports, Settings, Backup and Restore
+- `RED-014` — Regression and Visual QA
+- `RED-015` — Documentation and Release Gate
+
+**Current authorization state:** RED-006 `AUTHORIZED / NOT_STARTED`; RED-007–RED-015 `AUTHORIZED / BLOCKED_PENDING_PREDECESSOR_APPROVAL`. This is authorization to execute the remaining plan sequentially, not permission to skip gates or start multiple tasks in parallel.
