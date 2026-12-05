@@ -200,10 +200,93 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 ## 9. RED-005 Authorization Status — Onboarding & App Lock
 
 **Task:** `RED-005 — Onboarding & App Lock`  
-**Implementation status:** `NOT_STARTED`  
+**Implementation status:** `COMPLETED`  
 **Owner authorization:** `AUTHORIZED`  
 **Recorded:** `2026-12-05`
 
 The project owner explicitly authorized RED-005 on `2026-12-05` in this conversation. Implementation may begin within the exact scope and constraints defined for RED-005 in `REDESIGN-WORKFLOW.md`.
 
 **Execution boundary:** This authorization applies only to RED-005. It does not authorize RED-006 or any later redesign task. Preserve all existing authentication, PIN, biometric, lockout, relock, foreground/background, and privacy behavior; do not alter database schema, business rules, repositories, use cases, backup protocols, or route contracts.
+
+
+## 10. RED-005 Implementation Submitted for Owner Review
+
+**Implementation commit:** `fd56f9e6136a88e0cd0b676eb2c769498b6162b7`  
+**Implementation report:** [RED-005-IMPLEMENTATION-REPORT.md](RED-005-IMPLEMENTATION-REPORT.md)  
+**Submitted status:** `APPROVAL_PENDING`  
+**Owner acceptance:** `PENDING`  
+**Submitted:** `2026-12-05`
+
+The implementation report records passing TypeScript, ESLint, and the full Jest suite (`35/35` suites; `158/158` tests), successful Android prebuild and `arm64-v8a` Release APK build, plus OPPO A16 live App Lock and privacy-guard verification.
+
+**Outstanding verification limitations retained from the report:**
+- Fresh `OnboardingScreen` walkthrough was not performed on the physical device because the device already has initialized owner/business records; automated test coverage is reported.
+- Physical biometric fingerprint authentication remains `NOT_VERIFIED`.
+
+This entry records submission evidence only. It does not constitute owner approval. RED-005 must remain `APPROVAL_PENDING` until the project owner explicitly accepts or requests changes. RED-006 and later tasks remain gated.
+
+
+## 11. RED-005 Owner Acceptance and RED-006 Authorization
+
+**Owner decision:** The project owner explicitly accepts RED-005 and authorizes RED-006 on **2026-12-05**.
+
+### RED-005 — Onboarding & App Lock
+
+- **Implementation commit:** `fd56f9e6136a88e0cd0b676eb2c769498b6162b7`
+- **Implementation report:** [RED-005-IMPLEMENTATION-REPORT.md](RED-005-IMPLEMENTATION-REPORT.md)
+- **Implementation status:** `COMPLETED`
+- **Owner review:** `OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS`
+- **Owner acceptance:** `OWNER_APPROVED` (`2026-12-05`)
+
+The owner accepts RED-005 based on the submitted implementation report and recorded verification evidence. The following limitations remain open and must not be represented as passed:
+
+1. Fresh `OnboardingScreen` walkthrough on a physical device: `NOT_VERIFIED` (the OPPO A16 already contains initialized owner/business records; onboarding was covered by automated tests).
+2. Physical biometric fingerprint authentication: `NOT_VERIFIED` (existing Phase 6 hardware QA item).
+
+These exceptions do not block acceptance of the submitted visual implementation. They remain tracked QA limitations for a future appropriate device-QA pass.
+
+### RED-006 — Home Dashboard
+
+- **Owner authorization:** `AUTHORIZED` (`2026-12-05`)
+- **Implementation status:** `NOT_STARTED`
+- **Authorized scope:** Home Dashboard visual redesign only, following the exact RED-006 task definition in `REDESIGN-WORKFLOW.md`.
+- Preserve existing source-of-truth metric definitions and use cases. Cash Balance, Operating Surplus, Cash-Basis Net Profit, and Payable Salaries must remain separately defined and labeled, with values matching existing use cases.
+- Reuse the approved Violet Light design system and shared components.
+- Do not change financial calculations, repositories, domain models, use cases, database/schema, navigation route contracts, or unrelated feature behavior.
+
+**RED-006 exit gate:** Analyze, design, implement, test, review, and document RED-006. Submit the implementation report and evidence for explicit owner review. Do not mark RED-006 owner-approved without the owner's acceptance.
+
+### Subsequent task authorization boundary
+
+- `RED-007` and every later redesign task: `NOT_AUTHORIZED`.
+- Do not begin RED-007 or any later task until RED-006 is completed, reviewed, explicitly owner-approved, and the next task is separately authorized.
+
+**Current workflow:** RED-005 `COMPLETED / OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS` → RED-006 `AUTHORIZED / NOT_STARTED` → RED-007 onward `NOT_AUTHORIZED`.
+
+
+## 12. RED-007 Through RED-015 Sequential Authorization
+
+**Owner decision:** The project owner explicitly authorizes `RED-007` through `RED-015` on **2026-12-05**, as a sequential execution authorization across the remaining approved redesign plan.
+
+**Authorization status:** `AUTHORIZED` for each task `RED-007`–`RED-015`.
+
+**Execution remains strictly sequential and dependency-gated:**
+- RED-006 must first be implemented, tested, submitted, and explicitly owner-approved.
+- RED-007 may begin only after RED-006 owner approval.
+- Each subsequent task may begin only after the immediately preceding task is completed, reviewed, and explicitly owner-approved.
+- A failed test, unresolved product behavior, or unmet dependency blocks the next task.
+- The authorization does not approve any implementation in advance. Each task still requires its own implementation report, evidence, review, and owner acceptance before progression.
+- Scope remains limited to the exact task definitions and acceptance criteria in `REDESIGN-WORKFLOW.md`, subject to all D1–D5 and existing product/security constraints.
+
+**Authorized tasks:**
+- `RED-007` — Employee and Attendance
+- `RED-008` — Salary Configuration and Templates
+- `RED-009` — Salary Advances
+- `RED-010` — Payroll
+- `RED-011` — Money and Income
+- `RED-012` — Expenses and Month Closing
+- `RED-013` — Cash, Reports, Settings, Backup and Restore
+- `RED-014` — Regression and Visual QA
+- `RED-015` — Documentation and Release Gate
+
+**Current authorization state:** RED-006 `AUTHORIZED / NOT_STARTED`; RED-007–RED-015 `AUTHORIZED / BLOCKED_PENDING_PREDECESSOR_APPROVAL`. This is authorization to execute the remaining plan sequentially, not permission to skip gates or start multiple tasks in parallel.
