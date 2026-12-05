@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
+import { useSessionStore } from '@core/session/SessionStore';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   ConfirmationModal,
+  GradientHeader,
   ListCard,
+  PageSurface,
   SelectDropdown,
+  StateBanner,
+  StatusPill,
   ToastBanner,
 } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
@@ -35,6 +40,10 @@ const CURRENCIES = [
 export function BusinessFormScreen({ route, navigation }: Props) {
   const { mode, businessId } = route.params;
   const { tokens } = useAppTheme();
+  const isLocked = useSessionStore((s) => s.isLocked);
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
 
   const [name, setName] = useState('');
   const [businessType, setBusinessType] = useState('Retail Shop');
@@ -49,6 +58,15 @@ export function BusinessFormScreen({ route, navigation }: Props) {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmMode, setConfirmMode] = useState<'archive' | 'delete' | null>(null);
+
+  useEffect(() => {
+    const unsubFocus = navigation.addListener('focus', () => setIsScreenFocused(true));
+    const unsubBlur = navigation.addListener('blur', () => setIsScreenFocused(false));
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
+  }, [navigation]);
 
   useEffect(() => {
     if (mode !== 'edit' || !businessId) return;
@@ -132,24 +150,60 @@ export function BusinessFormScreen({ route, navigation }: Props) {
   const isArchived = status === 'ARCHIVED';
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <AppButton title="← Back" variant="ghost" fullWidth={false} onPress={() => navigation.goBack()} />
-        <Text style={{ color: tokens.colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
-          {mode === 'create' ? 'New Business' : isArchived ? 'Archived Business' : 'Edit Business'}
-        </Text>
-        <View style={{ width: 64 }} />
-      </View>
+    <View style={[styles.root, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar barStyle="light-content" backgroundColor={tokens.colors.primaryGradient[0]} />
+      ) : null}
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}
+      <GradientHeader
+        includeTopSafeArea
+        overlapBottom
+        title={mode === 'create' ? 'New Business' : isArchived ? 'Archived Business' : 'Edit Business'}
+        subtitle={
+          isArchived
+            ? 'Read-only archived workspace'
+            : 'Isolated business details & base currency'
+        }
+        backAccessibilityLabel="Go back"
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          isArchived ? <StatusPill label="Archived" tone="warning" iconName="lock" /> : undefined
+        }
+      />
+
+      <PageSurface
+        scrollable
+        keyboardAware
+        overlapHeader
+        safeBottom
+        stickyFooter={
+          !isArchived ? (
+            <AppButton
+              title={mode === 'create' ? 'Create Business Workspace' : 'Save Business Changes'}
+              size="lg"
+              variant="primary"
+              leftIcon="check"
+              loading={saving || loading}
+              onPress={handleSave}
+            />
+          ) : undefined
+        }
       >
+        <View style={styles.iconWrap}>
+          <View
+            style={[
+              styles.iconBadge,
+              {
+                backgroundColor: tokens.colors.primarySoft,
+                borderColor: tokens.colors.border,
+                borderRadius: tokens.radius.large,
+              },
+            ]}
+          >
+            <AppIcon name="building" size={26} color={tokens.colors.primary} />
+          </View>
+        </View>
+
         <ToastBanner
           visible={Boolean(errorMsg)}
           tone="error"
@@ -159,11 +213,10 @@ export function BusinessFormScreen({ route, navigation }: Props) {
         />
 
         {isArchived ? (
-          <ToastBanner
-            visible
-            tone="warning"
+          <StateBanner
+            kind="archived"
             title="Read-Only Archived Business (OD-001)"
-            message="This business is archived. Historical ledgers remain preserved for consolidated owner reports."
+            description="This business is archived. Historical ledgers remain preserved for consolidated owner reports."
           />
         ) : null}
 
@@ -174,6 +227,7 @@ export function BusinessFormScreen({ route, navigation }: Props) {
               value={name}
               onChangeText={setName}
               placeholder="e.g. Arjun Mart"
+              leftAdornment={<AppIcon name="building" size={18} color={tokens.colors.textMuted} />}
               required
               editable={!loading && !isArchived}
             />
@@ -217,15 +271,6 @@ export function BusinessFormScreen({ route, navigation }: Props) {
           </View>
         </ListCard>
 
-        {!isArchived ? (
-          <AppButton
-            title={mode === 'create' ? 'Create Business Workspace' : 'Save Business Changes'}
-            size="lg"
-            loading={saving || loading}
-            onPress={handleSave}
-          />
-        ) : null}
-
         {mode === 'edit' && !isArchived ? (
           <ListCard padding="md">
             <View style={{ gap: tokens.spacing.sm }}>
@@ -254,7 +299,7 @@ export function BusinessFormScreen({ route, navigation }: Props) {
             </View>
           </ListCard>
         ) : null}
-      </ScrollView>
+      </PageSurface>
 
       <ConfirmationModal
         visible={confirmMode !== null}
@@ -275,18 +320,18 @@ export function BusinessFormScreen({ route, navigation }: Props) {
         onCancel={() => setConfirmMode(null)}
         onConfirm={handleConfirmLifecycle}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    flexDirection: 'row',
+  root: { flex: 1 },
+  iconWrap: { alignItems: 'center', paddingTop: 4 },
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
 });
