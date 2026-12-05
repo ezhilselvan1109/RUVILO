@@ -151,17 +151,20 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `RED-003 — Shared Component Library` | `COMPLETED` | `OWNER_APPROVED` | Owner accepted submitted implementation evidence on `2026-12-05` |
 | 2 | `RED-003 — Owner Approval` | `COMPLETED` | `OWNER_APPROVED` | Explicit owner acceptance recorded on `2026-12-05` |
-| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_STARTED` | `AUTHORIZED` (`2026-12-05`; implementation may begin within Section 8 scope) |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `COMPLETED` | `OWNER_REVIEW_PENDING` | `AUTHORIZED` (`2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted for owner review) |
 
 ### Execution Gate
 
 - RED-003 implementation is recorded complete and has now been explicitly accepted by the project owner.
 - RED-003 is `COMPLETED / OWNER_APPROVED`.
 - The project owner separately authorized RED-004 on `2026-12-05` after RED-003 owner acceptance.
-- RED-004 may now begin, strictly within the approved scope in Section 8 and the sequential execution contract.
-- RED-005 and all subsequent tasks remain gated; this authorization does not extend beyond RED-004.
+- RED-004 implementation is now reported complete and submitted for owner review in commit `f2756496e34205cd5f1fcf5df37839b769237183`.
+- The submitted report records passing TypeScript, ESLint, Jest (`34/34` suites; `155/155` tests), an Android `arm64-v8a` Release APK build, and a hardcoded-color audit with zero matches.
+- Physical-device QA on OPPO A16 is explicitly `NOT VERIFIED`; no live installation, runtime interaction verification, or visual screenshots were captured. This remains a review gap and must not be represented as passed.
+- **Current RED-004 status:** `COMPLETED / OWNER_APPROVAL_PENDING`. Owner acceptance has not yet been granted.
+- RED-005 and all subsequent tasks remain gated and unauthorized until separate explicit owner review/approval and authorization.
 
-**Current workflow:** RED-003 implementation completed → owner approved → RED-004 authorized to begin.
+**Current workflow:** RED-003 completed & owner-approved → RED-004 authorized, implementation submitted, physical-device QA not verified → awaiting owner review.
 
 
 ## 8. RED-004 Owner Authorization — App Shell & Navigation Presentation
@@ -169,7 +172,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 **Owner decision:** Explicitly authorized by the project owner on **2026-12-05** in this conversation.  
 **Task:** `RED-004 — App Shell & Navigation Presentation`  
 **Authorization status:** `AUTHORIZED`  
-**Implementation status:** `NOT_STARTED` at the time this authorization was recorded.
+**Implementation status:** `COMPLETED / OWNER_APPROVAL_PENDING` as of `2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted. Physical-device QA remains `NOT VERIFIED`.
 
 The owner authorizes implementation of RED-004 only, following the exact task definition in `REDESIGN-WORKFLOW.md`:
 - Inspect/update `WorkspaceShellScreen.tsx`, `RootNavigator.tsx`, `ContextHeader`, switchers, and navigation-related shared components.
