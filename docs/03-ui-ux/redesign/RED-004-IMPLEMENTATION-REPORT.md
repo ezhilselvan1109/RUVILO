@@ -3,7 +3,7 @@
 **Task:** `RED-004 — App Shell & Navigation Presentation`  
 **Branch:** `ui-redesign`  
 **Authorization & Governance:** [REDESIGN-APPROVAL-RECORD.md](file:///d:/learning/RUVILO/docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md) (`D1`–`D5`) & `RED-004` Owner Authorization (`2026-12-05`)  
-**Status:** `COMPLETED / OWNER_APPROVAL_PENDING` *(Stopped cleanly before `RED-005` awaiting Project Owner review.)*
+**Status:** `COMPLETED / OWNER_APPROVED` *(Project owner accepted the submitted implementation report on `2026-12-05`; OPPO A16 physical-device QA remains `NOT VERIFIED`.)*
 
 ---
 
@@ -62,3 +62,11 @@
 
 - **Physical Device Visual QA (`RED-004`):** Live OPPO A16 (`LRDYR8SKTW6HFE4D`) verification of the updated curved shell header, `BottomTabBar`, switcher modals, Dark Ledger shell parity, and owner-switch `AppLockScreen` remains `NOT VERIFIED` until the device is reconnected.
 - **Deferred Feature Screen Redesigns (`RED-005`–`RED-013`):** Individual screen layouts (`OnboardingScreen`, `AppLockScreen` visual restyling in `RED-005`, `DashboardScreen` in `RED-006`, `EmployeeDirectoryScreen` avatar removal in `RED-007`, etc.) remain out of scope for `RED-004` and await Project Owner approval.
+
+
+## 5. Owner Acceptance
+
+- **Owner decision:** Explicitly accepted by the project owner on **2026-12-05** based on this submitted implementation report and its recorded automated checks and Android Release build evidence.
+- **Acceptance status:** `OWNER_APPROVED`.
+- **QA limitation retained:** OPPO A16 physical-device QA remains `NOT VERIFIED`; this acceptance does not claim live installation, runtime interaction checks, or screenshot capture.
+- **Next-task gate:** `RED-005` remains `NOT_AUTHORIZED`. No subsequent redesign task may begin without separate explicit owner authorization.
