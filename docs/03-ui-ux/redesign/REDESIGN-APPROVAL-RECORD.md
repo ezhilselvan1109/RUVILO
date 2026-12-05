@@ -151,7 +151,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `RED-003 — Shared Component Library` | `COMPLETED` | `OWNER_APPROVED` | Owner accepted submitted implementation evidence on `2026-12-05` |
 | 2 | `RED-003 — Owner Approval` | `COMPLETED` | `OWNER_APPROVED` | Explicit owner acceptance recorded on `2026-12-05` |
-| 3 | `RED-004 — App Shell & Navigation Presentation` | `COMPLETED` | `OWNER_REVIEW_PENDING` | `AUTHORIZED` (`2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted for owner review) |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `COMPLETED` | `OWNER_APPROVED` | `AUTHORIZED` (`2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` accepted by the project owner on `2026-12-05`) |
 
 ### Execution Gate
 
@@ -161,10 +161,12 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 - RED-004 implementation is now reported complete and submitted for owner review in commit `f2756496e34205cd5f1fcf5df37839b769237183`.
 - The submitted report records passing TypeScript, ESLint, Jest (`34/34` suites; `155/155` tests), an Android `arm64-v8a` Release APK build, and a hardcoded-color audit with zero matches.
 - Physical-device QA on OPPO A16 is explicitly `NOT VERIFIED`; no live installation, runtime interaction verification, or visual screenshots were captured. This remains a review gap and must not be represented as passed.
-- **Current RED-004 status:** `COMPLETED / OWNER_APPROVAL_PENDING`. Owner acceptance has not yet been granted.
-- RED-005 and all subsequent tasks remain gated and unauthorized until separate explicit owner review/approval and authorization.
+- **Owner acceptance:** The project owner explicitly accepts RED-004 as `OWNER_APPROVED` on `2026-12-05`, based on the submitted implementation report and its recorded automated/build evidence.
+- **Current RED-004 status:** `COMPLETED / OWNER_APPROVED`.
+- **Accepted QA limitation:** OPPO A16 physical-device QA remains `NOT VERIFIED`; acceptance does not claim device installation, runtime interaction checks, or screenshots were completed. Reconnection and device verification remain a follow-up QA item.
+- **RED-005 authorization:** `NOT_AUTHORIZED`. This acceptance does not authorize RED-005 or any subsequent redesign task. Each later task requires separate explicit owner authorization.
 
-**Current workflow:** RED-003 completed & owner-approved → RED-004 authorized, implementation submitted, physical-device QA not verified → awaiting owner review.
+**Current workflow:** RED-003 completed & owner-approved → RED-004 implementation submitted and owner-approved with device QA gap recorded → RED-005 remains not authorized.
 
 
 ## 8. RED-004 Owner Authorization — App Shell & Navigation Presentation
@@ -172,7 +174,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 **Owner decision:** Explicitly authorized by the project owner on **2026-12-05** in this conversation.  
 **Task:** `RED-004 — App Shell & Navigation Presentation`  
 **Authorization status:** `AUTHORIZED`  
-**Implementation status:** `COMPLETED / OWNER_APPROVAL_PENDING` as of `2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted. Physical-device QA on OPPO A16 is `NOT VERIFIED` because no ADB device was attached; live installation/runtime checks and screenshots remain outstanding.
+**Implementation status:** `COMPLETED / OWNER_APPROVED` as of `2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` accepted by the project owner based on the submitted report. Physical-device QA on OPPO A16 remains `NOT VERIFIED` because no ADB device was attached; live installation/runtime checks and screenshots remain outstanding.
 
 The owner authorizes implementation of RED-004 only, following the exact task definition in `REDESIGN-WORKFLOW.md`:
 - Inspect/update `WorkspaceShellScreen.tsx`, `RootNavigator.tsx`, `ContextHeader`, switchers, and navigation-related shared components.
@@ -190,4 +192,6 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 - Schema v3, business rules, repositories, use cases, financial calculations, and backup/security protocols remain unchanged.
 - Add/update relevant regression tests; run typecheck, lint, relevant Jest tests, Android build, and available device verification; document screenshots, commands, results, and gaps.
 
-**Execution boundary:** Analyze → design → implement → test → review → document RED-004, then stop for owner review. This authorization does not authorize RED-005 or any later task, and does not authorize unrelated feature/business logic changes.
+**Owner acceptance recorded:** The project owner explicitly accepts the submitted RED-004 implementation on `2026-12-05`. The OPPO A16 physical-device QA gap remains visible as `NOT VERIFIED` and is not represented as passed.
+
+**Execution boundary:** RED-004 is accepted. RED-005 and later tasks remain `NOT_AUTHORIZED` until the project owner separately authorizes the next task. This acceptance does not authorize unrelated feature/business logic changes.
