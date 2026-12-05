@@ -90,3 +90,30 @@ RED-002 may be marked complete only after:
 9. The implementation report lists changed files, versions, commands, test results, screenshots/device evidence, and remaining gaps.
 
 **Status:** Owner approval granted for RED-002. Application implementation beyond this authorized scope remains gated by the documented workflow.
+
+
+---
+
+## 5. RED-002 Owner Acceptance & RED-003 Authorization
+
+**Owner decision:** Explicitly approved by the project owner on **2026-12-05**.  
+**Accepted task:** `RED-002 — Design Token Foundation`  
+**Accepted implementation commit:** `47ff2007b33c1227a2d668fcb62b5b7b9669ece7`  
+**Acceptance status:** `COMPLETED / OWNER_APPROVED`
+
+The owner accepts RED-002 based on the implementation report and technical review. The following review observations are retained as non-blocking follow-up items:
+- Describe accessibility evidence precisely as tested token contrast pairs; do not claim universal application-wide WCAG AA compliance from token-level assertions alone.
+- Correct the AppIcon inventory count in the implementation report and add exhaustive render coverage for every declared icon name in the appropriate test follow-up.
+- Physical-device and APK evidence remains as reported in the implementation report; this approval record does not represent a new independent device run.
+
+### RED-003 — Shared Component Library: Authorized
+
+**Authorization:** The project owner explicitly authorizes `RED-003 — Shared Component Library` to begin after RED-002 acceptance.
+
+Scope is limited to the RED-003 definition in `REDESIGN-WORKFLOW.md`: refine/build the shared UI components in the documented order, with typed props, accessibility, 48 dp touch targets, reference alignment, component tests, and no duplicate per-feature foundation components.
+
+All existing governance constraints remain in force, including D1–D5, schema v3 and business-rule preservation, canonical five-tab navigation, no employee photos/avatars/initials/placeholders, and no unauthorized database, domain, security, backup, route-contract, or product-scope changes.
+
+RED-003 must follow the sequential execution contract: analyze, design, implement, test, review, document, and stop for owner review before RED-004. This authorization does not authorize RED-004 or any later task.
+
+**Recorded decision:** RED-002 accepted; RED-003 authorized; RED-004 and later tasks remain gated.
