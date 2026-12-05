@@ -26,6 +26,11 @@ import {
   type AttendanceRepository,
 } from '@features/attendance/repositories/AttendanceRepository';
 import { AttendanceUseCases } from '@features/attendance/use-cases/AttendanceUseCases';
+import {
+  SQLiteDashboardSummaryQueryRepository,
+  type DashboardSummaryQueryRepository,
+} from '@features/dashboard/repositories/DashboardSummaryQueryRepository';
+import { GetDashboardSnapshotUseCase } from '@features/dashboard/use-cases/GetDashboardSnapshotUseCase';
 import { GetWorkspaceSummaryUseCase } from '@features/dashboard/use-cases/GetWorkspaceSummaryUseCase';
 import { SQLiteEmployeeRepository } from '@features/employees/repositories/EmployeeRepository';
 import { EmployeeUseCases } from '@features/employees/use-cases/EmployeeUseCases';
@@ -94,6 +99,7 @@ export interface AppContainer {
   readonly cashRepo: CashRepository;
   readonly advanceRepo: AdvanceRepository;
   readonly payrollRepo: PayrollRepository;
+  readonly dashboardSummaryRepo: DashboardSummaryQueryRepository;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
@@ -110,6 +116,7 @@ export interface AppContainer {
   readonly advanceUseCases: AdvanceUseCases;
   readonly payrollUseCases: PayrollUseCases;
   readonly securityUseCases: SecurityAndSettingsUseCases;
+  readonly getDashboardSnapshot: GetDashboardSnapshotUseCase;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
   readonly backupCoordinator: BackupCoordinator;
   readonly restoreCoordinator: RestoreCoordinator;
@@ -188,6 +195,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const cashRepo = new SQLiteCashRepository(connection, txManager);
   const advanceRepo = new SQLiteAdvanceRepository(connection, txManager);
   const payrollRepo = new SQLitePayrollRepository(connection, txManager, advanceRepo);
+  const dashboardSummaryRepo = new SQLiteDashboardSummaryQueryRepository(connection);
   const attachmentStorage = new LocalAttachmentStorageService(
     Paths.document.uri,
     fs,
@@ -249,6 +257,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     cashRepo,
     advanceRepo,
     payrollRepo,
+    dashboardSummaryRepo,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
@@ -265,6 +274,7 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     advanceUseCases,
     payrollUseCases,
     securityUseCases,
+    getDashboardSnapshot: new GetDashboardSnapshotUseCase(dashboardSummaryRepo),
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
     restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import type { AppContainer } from '@app/container';
 import { parseBusinessDate, type BusinessDate } from '@core/domain/BusinessDate';
 import { TenantIsolationError, ValidationError } from '@core/errors/AppError';
 import { useSessionStore } from '@core/session/SessionStore';
@@ -20,7 +21,9 @@ import { SQLiteCategoryRepository } from '@features/business/repositories/Catego
 import { BusinessUseCases } from '@features/business/use-cases/BusinessUseCases';
 import { SQLiteCashRepository } from '@features/cash/repositories/CashRepository';
 import { CashUseCases } from '@features/cash/use-cases/CashUseCases';
+import { computeDashboardSnapshot } from '@features/dashboard/domain/dashboardPolicy';
 import { SQLiteDashboardSummaryQueryRepository } from '@features/dashboard/repositories/DashboardSummaryQueryRepository';
+import { GetDashboardSnapshotUseCase } from '@features/dashboard/use-cases/GetDashboardSnapshotUseCase';
 import { SQLiteEmployeeRepository } from '@features/employees/repositories/EmployeeRepository';
 import { EmployeeUseCases } from '@features/employees/use-cases/EmployeeUseCases';
 import { SQLiteClosedPeriodRepository } from '@features/expenses/repositories/ClosedPeriodRepository';
@@ -100,6 +103,7 @@ async function setupHarness() {
   const advanceRepo = new SQLiteAdvanceRepository(conn, txManager);
   const payrollRepo = new SQLitePayrollRepository(conn, txManager, advanceRepo);
   const dashboardRepo = new SQLiteDashboardSummaryQueryRepository(conn);
+  const getDashboardSnapshotUseCase = new GetDashboardSnapshotUseCase(dashboardRepo);
 
   void closedPeriodRepo;
 
@@ -121,6 +125,7 @@ async function setupHarness() {
     conn,
     txManager,
     dashboardRepo,
+    getDashboardSnapshotUseCase,
     ownerUseCases,
     businessUseCases,
     employeeUseCases,
@@ -874,6 +879,289 @@ describe('W4-F2 F2-T02 — DashboardSummaryQueryRepository SQLite Integration Te
       console.info(
         `[F2-T02 NFR-PERF-001] 200 employees + 1,200 transactions query timings (ms): ${timingsMs.join(', ')} (queries=11)`
       );
+    } finally {
+      await h.teardown();
+    }
+  });
+});
+
+describe('W4-F2 F2-T03 — GetDashboardSnapshotUseCase & SessionGuard Integration Tests', () => {
+  test('fails closed with TenantIsolationError when session is missing, invalid, partial, or cleared without querying SQLite', async () => {
+    const h = await setupHarness();
+    try {
+      const origGetFirst = h.conn.getFirstAsync.bind(h.conn);
+      let sqlReadCount = 0;
+      h.conn.getFirstAsync = async <T>(sql: string, params?: readonly SqlBindValue[]) => {
+        sqlReadCount += 1;
+        return origGetFirst<T>(sql, params);
+      };
+
+      // 1. Completely missing session (fresh reset)
+      useSessionStore.getState().resetSessionState();
+      sqlReadCount = 0;
+      await expect(h.getDashboardSnapshotUseCase.execute()).rejects.toThrow(TenantIsolationError);
+      expect(sqlReadCount).toBe(0);
+
+      // 2. Owner-only partial session (no activeBusinessId)
+      const owner = await h.ownerUseCases.createOwner({ displayName: 'Session Owner' });
+      expect(useSessionStore.getState().activeOwnerId).toBe(owner.id);
+      expect(useSessionStore.getState().activeBusinessId).toBeNull();
+      sqlReadCount = 0;
+      await expect(h.getDashboardSnapshotUseCase.execute()).rejects.toThrow(TenantIsolationError);
+      expect(sqlReadCount).toBe(0);
+
+      // 3. Invalid whitespace-only ownerId / businessId in session
+      useSessionStore.getState().setActiveOwner('   ', 'Blank Owner');
+      useSessionStore.getState().setActiveBusiness('   ', 'Blank Biz', 'INR');
+      sqlReadCount = 0;
+      await expect(h.getDashboardSnapshotUseCase.execute()).rejects.toThrow(TenantIsolationError);
+      expect(sqlReadCount).toBe(0);
+
+      // 4. Switching active owner clears activeBusinessId -> subsequent access fails closed
+      await h.ownerUseCases.createOwner({ displayName: 'Second Owner' });
+      useSessionStore.getState().setActiveOwner(owner.id, owner.displayName);
+      await h.businessUseCases.createBusiness({ name: 'Store 1', businessType: 'Retail' });
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({ referenceToday: parseBusinessDate('2026-06-15') })
+      ).resolves.toBeDefined();
+
+      const owner2 = await h.ownerUseCases.createOwner({ displayName: 'Third Owner' });
+      expect(useSessionStore.getState().activeOwnerId).toBe(owner2.id);
+      expect(useSessionStore.getState().activeBusinessId).toBeNull();
+      sqlReadCount = 0;
+      await expect(h.getDashboardSnapshotUseCase.execute()).rejects.toThrow(TenantIsolationError);
+      expect(sqlReadCount).toBe(0);
+
+      // 5. Explicit session reset (expired/logged-out state) fails closed
+      useSessionStore.getState().resetSessionState();
+      sqlReadCount = 0;
+      await expect(h.getDashboardSnapshotUseCase.execute()).rejects.toThrow(TenantIsolationError);
+      expect(sqlReadCount).toBe(0);
+    } finally {
+      await h.teardown();
+    }
+  });
+
+  test('enforces active-session owner & business matching against caller requestedScope and DB tenant ownership', async () => {
+    const h = await setupHarness();
+    try {
+      const refToday = parseBusinessDate('2026-06-15');
+      const ownerA = await h.ownerUseCases.createOwner({ displayName: 'Owner A' });
+      const bizA1 = await h.businessUseCases.createBusiness({
+        name: 'A1 Mart',
+        businessType: 'Retail',
+      });
+      const incCatsA1 = await h.incomeUseCases.listIncomeCategories();
+      await h.incomeUseCases.recordIncome({
+        categoryId: incCatsA1[0].id,
+        transactionDate: refToday,
+        amountPaise: 90_000,
+        paymentMethod: 'CASH',
+      });
+
+      const bizA2 = await h.businessUseCases.createBusiness({
+        name: 'A2 Wholesale',
+        businessType: 'Wholesale',
+      });
+      const incCatsA2 = await h.incomeUseCases.listIncomeCategories();
+      await h.incomeUseCases.recordIncome({
+        categoryId: incCatsA2[0].id,
+        transactionDate: refToday,
+        amountPaise: 240_000,
+        paymentMethod: 'UPI',
+      });
+
+      const ownerB = await h.ownerUseCases.createOwner({ displayName: 'Owner B' });
+      const bizB1 = await h.businessUseCases.createBusiness({
+        name: 'B1 Salon',
+        businessType: 'Services',
+      });
+
+      // Bind active session to Owner A / Biz A1
+      await h.ownerUseCases.switchActiveOwner(ownerA.id);
+      await h.businessUseCases.switchActiveBusiness(bizA1.id);
+
+      // Cross-owner requestedScope rejected by SessionGuard match check
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({
+          referenceToday: refToday,
+          requestedScope: { ownerId: ownerB.id, businessId: bizA1.id },
+        })
+      ).rejects.toThrow(TenantIsolationError);
+
+      // Cross-business requestedScope rejected by SessionGuard match check
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({
+          referenceToday: refToday,
+          requestedScope: { ownerId: ownerA.id, businessId: bizA2.id },
+        })
+      ).rejects.toThrow(TenantIsolationError);
+
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({
+          referenceToday: refToday,
+          requestedScope: { businessId: bizB1.id },
+        })
+      ).rejects.toThrow(TenantIsolationError);
+
+      // Exact matching requestedScope & implicit active session return identical A1 snapshot
+      const snapA1Implicit = await h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday });
+      const snapA1Explicit = await h.getDashboardSnapshotUseCase.execute({
+        referenceToday: refToday,
+        requestedScope: { ownerId: ownerA.id, businessId: bizA1.id },
+      });
+      expect(snapA1Implicit).toEqual(snapA1Explicit);
+      expect(snapA1Implicit.monthSummary.finRec.totalActiveIncomePaise).toBe(90_000);
+      expect(snapA1Implicit.monthSummary.channelClosingNetPaise.upiPaise).toBe(0);
+
+      // Switching active business cleanly isolates to A2
+      await h.businessUseCases.switchActiveBusiness(bizA2.id);
+      const snapA2 = await h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday });
+      expect(snapA2.monthSummary.finRec.totalActiveIncomePaise).toBe(240_000);
+      expect(snapA2.monthSummary.physicalCashBalancePaise).toBe(0);
+
+      // Defense in depth: even if SessionStore were tampered to pair ownerB with bizA1, repository rejects it
+      useSessionStore.getState().setActiveOwner(ownerB.id, ownerB.displayName);
+      useSessionStore.getState().setActiveBusiness(bizA1.id, bizA1.name, bizA1.currencyCode);
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday })
+      ).rejects.toThrow(TenantIsolationError);
+    } finally {
+      await h.teardown();
+    }
+  });
+
+  test('preserves F2-T01/F2-T02 parity, FIN-REC-001 separation, empty fallback, OD-001 archived read behavior, and AppContainer DI contract', async () => {
+    const h = await setupHarness();
+    try {
+      // Static AppContainer contract check verifying F2-T03 DI properties
+      type ContainerSnapshotPort = AppContainer['getDashboardSnapshot'];
+      type ContainerRepoPort = AppContainer['dashboardSummaryRepo'];
+      const _snapshotPortCheck: ContainerSnapshotPort = h.getDashboardSnapshotUseCase;
+      const _repoPortCheck: ContainerRepoPort = h.dashboardRepo;
+      expect(_snapshotPortCheck).toBeDefined();
+      expect(_repoPortCheck).toBeDefined();
+
+      const refToday = parseBusinessDate('2026-06-15');
+      const owner = await h.ownerUseCases.createOwner({ displayName: 'Parity Owner' });
+      const biz = await h.businessUseCases.createBusiness({
+        name: 'Parity Outlet',
+        businessType: 'Retail',
+      });
+      const activeScope = { ownerId: owner.id, businessId: biz.id };
+
+      // Empty new business via UseCase
+      const emptyViaUseCase = await h.getDashboardSnapshotUseCase.execute({
+        referenceToday: refToday,
+      });
+      const emptyExpectedPolicy = computeDashboardSnapshot({
+        referenceToday: refToday,
+        activeEmployeeCount: 0,
+        todayAttendanceRows: [],
+        cumulativeNetByMethod: {},
+        todayTotals: {
+          paymentAggregates: [],
+          activeIncomePaise: 0,
+          nonSalaryExpensePaise: 0,
+          paidSalaryExpensePaise: 0,
+        },
+        monthTotals: {
+          paymentAggregates: [],
+          activeIncomePaise: 0,
+          nonSalaryExpensePaise: 0,
+          paidSalaryExpensePaise: 0,
+        },
+        payableSalariesPaise: 0,
+        openAdvanceCount: 0,
+        openAdvanceOutstandingPaise: 0,
+        recentActivities: [],
+      });
+      expect(emptyViaUseCase).toEqual({
+        ...emptyExpectedPolicy,
+        isArchivedBusiness: false,
+      });
+
+      // Seed FIN-REC-001 separation scenario: cash income + owner deposit + unpaid finalized salary + advance
+      const incCats = await h.incomeUseCases.listIncomeCategories();
+      await h.incomeUseCases.recordIncome({
+        categoryId: incCats[0].id,
+        transactionDate: refToday,
+        amountPaise: 150_000,
+        paymentMethod: 'CASH',
+      });
+      await h.cashUseCases.recordCashAdjustment({
+        adjustmentType: 'OWNER_DEPOSIT',
+        amountPaise: 50_000,
+        adjustmentDate: refToday,
+        notes: 'Float',
+      });
+      const emp = await h.employeeUseCases.createEmployee({
+        fullName: 'Kiran',
+        employeeCode: 'K01',
+        joiningDate: '2026-06-01',
+      });
+      await h.salaryUseCases.upsertSalaryStructure({
+        employeeId: emp.id,
+        salaryType: 'DAILY',
+        baseAmountPaise: 40_000,
+        effectiveFromDate: '2026-06-01',
+      });
+      await h.attendanceUseCases.markSingleAttendance({
+        employeeId: emp.id,
+        attendanceDate: '2026-06-01',
+        status: 'PRESENT',
+      });
+      const draft = await h.payrollUseCases.createPayrollDraft({
+        periodStartDate: '2026-06-01',
+        periodEndDate: '2026-06-05',
+      });
+      await h.payrollUseCases.finalizePayrollPeriod(draft.period.id);
+      await h.advanceUseCases.issueAdvance({
+        employeeId: emp.id,
+        issueDate: refToday,
+        paymentMethod: 'CASH',
+        advanceAmountPaise: 20_000,
+      });
+
+      const viaUseCase = await h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday });
+      const viaRepo = await h.dashboardRepo.getDashboardSnapshot(activeScope, {
+        referenceToday: refToday,
+      });
+      expect(viaUseCase).toEqual(viaRepo);
+      // Cash balance = 150,000 + 50,000 - 20,000 = 180,000; Net Profit = 150,000; Payable = 40,000
+      expect(viaUseCase.todaySummary.physicalCashBalancePaise).toBe(180_000);
+      expect(viaUseCase.monthSummary.finRec.totalActiveIncomePaise).toBe(150_000);
+      expect(viaUseCase.monthSummary.finRec.operatingSurplusPaise).toBe(150_000);
+      expect(viaUseCase.monthSummary.finRec.cashBasisNetProfitPaise).toBe(150_000);
+      expect(viaUseCase.monthSummary.finRec.payableSalariesPaise).toBe(40_000);
+      expect(viaUseCase.openAdvances).toEqual({
+        openAdvanceCount: 1,
+        totalOutstandingPaise: 20_000,
+      });
+
+      // OD-001 Archived behavior: archiving sole business clears activeBusinessId -> UseCase rejects until rebound
+      await h.businessUseCases.archiveBusiness(biz.id);
+      expect(useSessionStore.getState().activeBusinessId).toBeNull();
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday })
+      ).rejects.toThrow(TenantIsolationError);
+
+      // Re-bind for read-only archived inspection under rightful owner
+      useSessionStore.getState().setActiveBusiness(biz.id, biz.name, biz.currencyCode);
+      const archivedViaUseCase = await h.getDashboardSnapshotUseCase.execute({
+        referenceToday: refToday,
+      });
+      expect(archivedViaUseCase.isArchivedBusiness).toBe(true);
+      expect(archivedViaUseCase.todaySummary.physicalCashBalancePaise).toBe(180_000);
+      expect(archivedViaUseCase.monthSummary.finRec.payableSalariesPaise).toBe(40_000);
+
+      // Other owner still blocked from archived business
+      const otherOwner = await h.ownerUseCases.createOwner({ displayName: 'Intruder Owner' });
+      useSessionStore.getState().setActiveOwner(otherOwner.id, otherOwner.displayName);
+      useSessionStore.getState().setActiveBusiness(biz.id, biz.name, biz.currencyCode);
+      await expect(
+        h.getDashboardSnapshotUseCase.execute({ referenceToday: refToday })
+      ).rejects.toThrow(TenantIsolationError);
     } finally {
       await h.teardown();
     }
