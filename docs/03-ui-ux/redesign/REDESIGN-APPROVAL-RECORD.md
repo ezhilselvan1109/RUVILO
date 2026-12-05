@@ -200,7 +200,7 @@ The owner authorizes implementation of RED-004 only, following the exact task de
 ## 9. RED-005 Authorization Status — Onboarding & App Lock
 
 **Task:** `RED-005 — Onboarding & App Lock`  
-**Implementation status:** `APPROVAL_PENDING`  
+**Implementation status:** `COMPLETED`  
 **Owner authorization:** `AUTHORIZED`  
 **Recorded:** `2026-12-05`
 
@@ -224,3 +224,41 @@ The implementation report records passing TypeScript, ESLint, and the full Jest 
 - Physical biometric fingerprint authentication remains `NOT_VERIFIED`.
 
 This entry records submission evidence only. It does not constitute owner approval. RED-005 must remain `APPROVAL_PENDING` until the project owner explicitly accepts or requests changes. RED-006 and later tasks remain gated.
+
+
+## 11. RED-005 Owner Acceptance and RED-006 Authorization
+
+**Owner decision:** The project owner explicitly accepts RED-005 and authorizes RED-006 on **2026-12-05**.
+
+### RED-005 — Onboarding & App Lock
+
+- **Implementation commit:** `fd56f9e6136a88e0cd0b676eb2c769498b6162b7`
+- **Implementation report:** [RED-005-IMPLEMENTATION-REPORT.md](RED-005-IMPLEMENTATION-REPORT.md)
+- **Implementation status:** `COMPLETED`
+- **Owner review:** `OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS`
+- **Owner acceptance:** `OWNER_APPROVED` (`2026-12-05`)
+
+The owner accepts RED-005 based on the submitted implementation report and recorded verification evidence. The following limitations remain open and must not be represented as passed:
+
+1. Fresh `OnboardingScreen` walkthrough on a physical device: `NOT_VERIFIED` (the OPPO A16 already contains initialized owner/business records; onboarding was covered by automated tests).
+2. Physical biometric fingerprint authentication: `NOT_VERIFIED` (existing Phase 6 hardware QA item).
+
+These exceptions do not block acceptance of the submitted visual implementation. They remain tracked QA limitations for a future appropriate device-QA pass.
+
+### RED-006 — Home Dashboard
+
+- **Owner authorization:** `AUTHORIZED` (`2026-12-05`)
+- **Implementation status:** `NOT_STARTED`
+- **Authorized scope:** Home Dashboard visual redesign only, following the exact RED-006 task definition in `REDESIGN-WORKFLOW.md`.
+- Preserve existing source-of-truth metric definitions and use cases. Cash Balance, Operating Surplus, Cash-Basis Net Profit, and Payable Salaries must remain separately defined and labeled, with values matching existing use cases.
+- Reuse the approved Violet Light design system and shared components.
+- Do not change financial calculations, repositories, domain models, use cases, database/schema, navigation route contracts, or unrelated feature behavior.
+
+**RED-006 exit gate:** Analyze, design, implement, test, review, and document RED-006. Submit the implementation report and evidence for explicit owner review. Do not mark RED-006 owner-approved without the owner's acceptance.
+
+### Subsequent task authorization boundary
+
+- `RED-007` and every later redesign task: `NOT_AUTHORIZED`.
+- Do not begin RED-007 or any later task until RED-006 is completed, reviewed, explicitly owner-approved, and the next task is separately authorized.
+
+**Current workflow:** RED-005 `COMPLETED / OWNER_APPROVED_WITH_DOCUMENTED_QA_EXCEPTIONS` → RED-006 `AUTHORIZED / NOT_STARTED` → RED-007 onward `NOT_AUTHORIZED`.
