@@ -117,3 +117,25 @@ All existing governance constraints remain in force, including D1–D5, schema v
 RED-003 must follow the sequential execution contract: analyze, design, implement, test, review, document, and stop for owner review before RED-004. This authorization does not authorize RED-004 or any later task.
 
 **Recorded decision:** RED-002 accepted; RED-003 authorized; RED-004 and later tasks remain gated.
+
+---
+
+## 6. RED-003 Implementation Submitted for Owner Review
+
+**Implementation commit:** `d687e47c709bb9607f3607c26f50280c94213073`  
+**Submitted:** `2026-12-05`  
+**Implementation report:** [RED-003-IMPLEMENTATION-REPORT.md](RED-003-IMPLEMENTATION-REPORT.md)
+
+**Implementation status:** `COMPLETED` (as reported by the implementation report)  
+**Owner review status:** `PENDING`  
+**Owner acceptance:** `NOT YET GRANTED`
+
+The RED-003 implementation report records the following verification results: TypeScript and lint checks passed; Jest reported 33/33 suites and 151/151 tests passing; an Android `arm64-v8a` Release APK was built; and OPPO A16 device screenshots/runtime evidence were recorded. These are implementation-reported results and are not represented here as a separate independent rerun or owner verification.
+
+The implementation is submitted for owner review. Until an explicit owner acceptance is recorded:
+- RED-003 remains `COMPLETED / OWNER_APPROVAL_PENDING`.
+- Do not mark RED-003 as `OWNER_APPROVED`.
+- RED-004 remains `NOT_AUTHORIZED` and must not begin.
+- All subsequent redesign tasks remain gated.
+
+**Current decision:** RED-003 implementation submitted for review; owner approval pending; RED-004 not authorized.
