@@ -139,3 +139,25 @@ The implementation is submitted for owner review. Until an explicit owner accept
 - All subsequent redesign tasks remain gated.
 
 **Current decision:** RED-003 implementation submitted for review; owner approval pending; RED-004 not authorized.
+
+## 7. Current Redesign Workflow Status
+
+**Last recorded:** `2026-12-05`  
+**Branch:** `ui-redesign`  
+**Implementation baseline:** `6acb225707e585e4e99a8eb1f58340872f495ba1`
+
+| Sequence | Task | Implementation | Owner Review | Authorization |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | `RED-003 — Shared Component Library` | `COMPLETED` (implementation report submitted) | `PENDING` | Implementation completed; owner acceptance not yet granted |
+| 2 | `RED-003 — Owner Approval` | `NOT APPLICABLE` | `PENDING` | No owner approval recorded yet |
+| 3 | `RED-004 — App Shell & Navigation Presentation` | `NOT_STARTED` | `NOT_STARTED` | `NOT_AUTHORIZED` |
+
+### Execution Gate
+
+- RED-003 implementation is reported complete and is awaiting explicit owner review and acceptance.
+- RED-003 must not be marked `OWNER_APPROVED` until the project owner explicitly approves it.
+- RED-004 must not start, and no RED-004 implementation task may be executed, until RED-003 owner approval is recorded and RED-004 is separately authorized.
+- All subsequent redesign tasks remain gated by the sequential workflow.
+- This status entry records the workflow state only; it does not grant approval or authorization.
+
+**Current workflow:** RED-003 implementation completed → owner approval pending → RED-004 not authorized.
