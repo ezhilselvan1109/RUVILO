@@ -172,7 +172,7 @@ The project owner has reviewed the submitted RED-003 implementation report and e
 **Owner decision:** Explicitly authorized by the project owner on **2026-12-05** in this conversation.  
 **Task:** `RED-004 — App Shell & Navigation Presentation`  
 **Authorization status:** `AUTHORIZED`  
-**Implementation status:** `COMPLETED / OWNER_APPROVAL_PENDING` as of `2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted. Physical-device QA remains `NOT VERIFIED`.
+**Implementation status:** `COMPLETED / OWNER_APPROVAL_PENDING` as of `2026-12-05`; implementation commit `f2756496e34205cd5f1fcf5df37839b769237183` submitted. Physical-device QA on OPPO A16 is `NOT VERIFIED` because no ADB device was attached; live installation/runtime checks and screenshots remain outstanding.
 
 The owner authorizes implementation of RED-004 only, following the exact task definition in `REDESIGN-WORKFLOW.md`:
 - Inspect/update `WorkspaceShellScreen.tsx`, `RootNavigator.tsx`, `ContextHeader`, switchers, and navigation-related shared components.
