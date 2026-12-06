@@ -423,3 +423,31 @@ The report records OPPO A16 (CPH2269, `LRDYR8SKTW6HFE4D`) live QA with five scre
 **RED-009 — Salary Advances:** remains `AUTHORIZED / BLOCKED_PENDING_RED008_OWNER_APPROVAL`. Do not start RED-009 until the project owner explicitly accepts RED-008 after review. The existing sequential authorization for later tasks remains subject to each immediate predecessor's owner-approval gate.
 
 No approval of the RED-008 implementation or its business behavior is implied by this submission record. Existing D1–D5 constraints and all documented QA limitations remain in force.
+
+
+## 18. RED-008 Owner Approval — Salary Configuration and Templates
+
+**Owner decision:** The project owner explicitly approves the RED-008 Salary Configuration and Templates UI redesign on **2026-12-06** and authorizes progression to RED-009 under the previously recorded sequential authorization.
+
+- **Implementation commit:** `43596a5b8dc8b7b8a19687f5182cf2eca53a2804`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-008-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `COMPLETED / OWNER_APPROVED`
+- **Approval date:** `2026-12-06`
+
+### Accepted implementation and evidence
+
+The owner accepts the six-screen visual redesign: Salary Management, Salary Structure, Salary Template List, Salary Template Form, Salary Template Details, and Assign Salary Template. The submitted report records preservation of existing salary/payroll policies, schema v3, route contracts, employee text-only presentation, integer paise/bps behavior, effective-date rules, finalized-payroll protections, template version isolation, and archived-business guards.
+
+The submitted evidence records TypeScript typecheck and ESLint with zero errors/warnings; salary/policy/integration suites (6 suites, 26 tests); full Jest (37 suites, 171 tests); and a successful Android arm64 Release APK build (47,261,646 bytes; SHA-256 `3DFB308EC0135A4A01E285DB997BE45B98A0C29199EC3098D0C8CA84D22E8711`). These are accepted as submitted evidence; this record does not claim independent reruns.
+
+### QA limitations retained
+
+OPPO A16 live QA includes five captures: Team hub, Salary Management, Salary Structure, Salary Template List, and Salary Template Form. Salary Template Details, Assign Salary Template, and Dark Ledger parity were verified by automated UI tests rather than separate live-device screenshots to avoid writing test salary data into the owner's live Beta database. These limitations remain documented and are not reclassified as physical-device verification.
+
+### Sequential execution gate
+
+**RED-008:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-009 — Salary Advances:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The previous RED-008 predecessor gate is removed. This approval authorizes RED-009 to begin under the existing sequential plan; it does not authorize RED-010 or any parallel task execution. RED-010 onward remain blocked by their immediate predecessor approval gates.
+
+All existing D1–D5 constraints and the documented RED-005 and RED-008 QA limitations remain in force.
