@@ -13,7 +13,7 @@
 | Repository | `https://github.com/ezhilselvan1109/RUVILO` |
 | Active Local Branch | `dev` |
 | Upstream / Remote Tracking | `origin/dev` |
-| Verified Baseline `HEAD` SHA | `91148e0d8327520b464ed740c07d710856d34c64` |
+| Verified Baseline `HEAD` SHA | `0f24ec840e35c635cb5d865514491c499057fa76` *(updated from earlier `91148e0d8327520b464ed740c07d710856d34c64`)* |
 | Clean Pre-Audit Working Tree | Verified (`git status -s` empty before audit changes; `HEAD == origin/dev`) |
 
 ---
@@ -149,7 +149,7 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 | `W4-F2` | **`COMPLETED / OWNER_APPROVED`** | Approved `2026-12-06`; all documented historical QA limitations preserved. |
 | `W4-F11 scope` | **`SCOPE_APPROVED`** | `SCR-22`, `SCR-23`, and `Q1`–`Q4` (`Option A`, `Both`, `Reports tab`, `FLAG_SECURE YES`) approved. |
 | `W4-F11 SCR-22 drilldown` | **`APPROVED — OPTION B`** | Eligible rows navigate to existing `IncomeDetail` / `ExpenseDetail` / `SalarySlip` routes; no new routes; archived-business protections unchanged. |
-| `W4-F11 technical preflight` | **`PENDING / AUDIT REQUIRED`** | Static SDK 55 & Android audit completed here; live package installation (`expo-print`, `expo-sharing`), `expo prebuild`, and device export runtime checks pending `F11-T01` authorization. |
+| `W4-F11 technical preflight` | **`PREPARATION_COMPLETE / LIVE_PREFLIGHT_NOT_RUN`** | Static SDK 55 compatibility check & preparation matrices completed in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md); live package installation (`expo-print`, `expo-sharing`), `expo prebuild`, and device export runtime checks remain **`NOT_RUN`** pending `F11-T01` start authorization. |
 | `W4-F11 implementation` | **`NOT_STARTED / START_AUTHORIZATION_REQUIRED`** | `src/features/reports/` does not exist; awaits live technical preflight and separate explicit start instruction. |
 | `W4-F12` | **`NOT_IMPLEMENTED / NOT_AUTHORIZED`** | Google Drive Backup & Restore remains strictly out of scope and untouched. |
 
@@ -157,12 +157,11 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 
 ---
 
-## 9. F11-T01 Preflight Preparation — Documentation Only (2026-12-06)
+## 13. F11-T01 Preflight Preparation — Documentation Only (2026-12-06)
 
-A separate execution checklist was prepared in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md) after reviewing the current dev snapshot 895111abfa1c88885a60fcb90da50b48d4922b22.
+A separate execution checklist and verification matrix set was prepared in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md) against `dev` snapshot `0f24ec840e35c635cb5d865514491c499057fa76` *(following `895111abfa1c88885a60fcb90da50b48d4922b22`)*.
 
-- Preparation is documentation-only. No dependency installation, lockfile change, expo prebuild, Gradle build, Android device test, source/test change, schema change, or route change was performed.
+- Preparation is documentation-only (`Preparation: COMPLETED`, `Live technical preflight: NOT_RUN`, `F11-T01 implementation: NOT_AUTHORIZED`, `W4-F11 implementation: NOT_STARTED`, `W4-F12: NOT_AUTHORIZED`). No dependency installation, lockfile change, expo prebuild, Gradle build, Android device test, source/test change, schema change, or route change was performed.
 - The current repository manifest and lockfile do not declare expo-print or expo-sharing; the previously audited SDK 55 targets remain expo-print@~55.0.19 and expo-sharing@~55.0.25, subject to revalidation when execution is authorized.
-- prebuild:android invokes npx expo prebuild --platform android --clean. Since android/ is Git-ignored, the local native project must be inspected and preserved before any clean prebuild. The tracked repository snapshot does not contain the generated Android manifest or Gradle project.
-- The checklist defines dependency, native generation, PDF/offline, Share Sheet, SAF Downloads, FLAG_SECURE, regression, and evidence gates for a future authorized F11-T01 run.
-- Current state: PREPARATION_COMPLETE / LIVE_PREFLIGHT_NOT_RUN / START_AUTHORIZATION_REQUIRED. The checklist is not an implementation-start authorization.
+- `prebuild:android` invokes `npx expo prebuild --platform android --clean`. Since `android/` is Git-ignored and populated locally in the workspace (including `app/debug.keystore`, `app/build.gradle`, `app/src/`, and the `47,297,918`-byte `app-release.apk`), the local native project must be inspected and backed up off-repo before any future clean prebuild.
+- The checklist defines dependency, native generation, 9-point offline PDF/Tamil/currency/page-break/cleanup, 8-point Android Share Sheet/FileProvider/SAF Downloads/cancellation/duplicate/error, 6-scenario `FLAG_SECURE`, regression, and evidence gates for a future authorized `F11-T01` run.
