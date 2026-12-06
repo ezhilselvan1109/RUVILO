@@ -35,7 +35,7 @@ Per [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning
 
 ### Dependency Rationale (Why `W4-F2` Starts First)
 - **`W4-F2` (Order 1):** Strictly read-only queries across tables already completed and `OWNER_APPROVED` in Wave 1–3 (`employees`, `attendance`, `income_transactions`, `expense_transactions`, `payment_records`, `cash_adjustments`, `salary_advances`, `advance_repayments`, `payroll_items`, `payroll_periods`). Zero schema changes, zero new native dependencies, and zero dependency on `F7-REV-003` or `STEP-7.7`.
-- **`W4-F11` (Order 2):** Read-only business & multi-currency consolidated reporting across all W1–W3 domain tables; reuses finalized `W4-F2` (`COMPLETED / OWNER_APPROVED`) `FIN-REC-001` summary contracts (`computeCashAndChannelSummary`, `SQLiteDashboardSummaryQueryRepository`), with `Q1`–`Q4` owner export/navigation/privacy selections locked (`2026-12-06`) and gated on `SCR-22` drilldown decision, `PENDING / AUDIT REQUIRED` live technical preflight (`F11-T01`), and explicit start authorization ([WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md)).
+- **`W4-F11` (Order 2):** Read-only business & multi-currency consolidated reporting across all W1–W3 domain tables; reuses finalized `W4-F2` (`COMPLETED / OWNER_APPROVED`) `FIN-REC-001` summary contracts (`computeCashAndChannelSummary`, `SQLiteDashboardSummaryQueryRepository`), with `Q1`–`Q4` owner export/navigation/privacy selections locked (`2026-12-06`) and gated on approved `SCR-22` Option B existing-detail navigation, `PENDING / AUDIT REQUIRED` live technical preflight (`F11-T01`), and explicit start authorization ([WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md)).
 - **`W4-F12` (Order 3):** Connects `BackupCoordinator` / `RestoreCoordinator` / `QuickCryptoProvider` / `RestoreStateStore` to Google Drive PKCE (`drive.appdata`), recovery credential management, WorkManager best-effort auto-backup, and requires closing **`F7-REV-003`** + explicit OAuth configuration boundaries. *(Note: UI polish `F7-REV-002` & `FLAG_SECURE` `F7-REV-004` are queued for consolidated maintenance / next Android APK cycle unless separately scheduled earlier.)*
 
 ### `W4-F2` — Full Dashboard Metrics Task Sequence (`F2-T01`–`F2-T06`)
@@ -69,7 +69,7 @@ Per [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning
 
 - W4-F2 (F2-T01–F2-T06): COMPLETED / OWNER_APPROVED.
 - W4-F11: SCOPE_APPROVED; Q1 Option A (expo-print + expo-sharing PDF, pure-TypeScript CSV), Q2 Both (Share Sheet + Save to Downloads), Q3 Reports-tab Business / Consolidated mode, and Q4 FLAG_SECURE when enabled.
-- W4-F11 implementation has not been authorized to start. It remains NOT_STARTED / START_AUTHORIZATION_REQUIRED pending the SCR-22 transaction-row drilldown decision, technical preflight, and a separate explicit start instruction.
+- W4-F11 implementation has not been authorized to start. SCR-22 transaction-row drilldown is APPROVED (Option B: navigate to existing `IncomeDetail`, `ExpenseDetail`, and `SalarySlip` routes); implementation remains NOT_STARTED / START_AUTHORIZATION_REQUIRED pending technical preflight and a separate explicit start instruction.
 - W4-F12 remains NOT_IMPLEMENTED and out of scope.
 
 Canonical decision record: [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
