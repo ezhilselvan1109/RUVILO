@@ -1,3 +1,10 @@
+## 2026-12-06 — Wave 4 Owner Decisions
+
+- Project Owner approved W4-F2 (F2-T01–F2-T06); retained Recent Activity -> All > deferral and all documented QA limitations.
+- Project Owner approved W4-F11 Reports & Exports scope (SCR-22/SCR-23) and resolved Q1–Q4: expo-print + expo-sharing PDF with pure-TypeScript CSV; both Share Sheet and Save to Downloads; Business/Consolidated modes inside the Reports tab; honor FLAG_SECURE for Salary/Payroll reports when enabled.
+- W4-F11 remains SCOPE_APPROVED / NOT_STARTED / START_AUTHORIZATION_REQUIRED. Technical preflight and a separate explicit start instruction are required before implementation. W4-F12 remains NOT_IMPLEMENTED and excluded.
+- Canonical record: [wave-4-owner-decision-record.md](docs/04-planning/wave-4-owner-decision-record.md).
+
 ## 2026-12-06 — RED-014 Owner Approval
 
 - Recorded explicit Project Owner approval for RED-014 — Regression and Visual QA (accepted implementation commit `7d4eb04acc76c59a127e3bc083999e0c95ace960`).
