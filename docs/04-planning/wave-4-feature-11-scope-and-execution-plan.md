@@ -57,8 +57,8 @@ Currently on `dev`:
 
 | Screen ID | Canonical Screen | UI Hosting & Navigation Mapping | Preserved UI Guardrails |
 |---|---|---|---|
-| `SCR-22` | **Business Reports & Export** | Replaces the temporary `Reports` tab Wave 4 pending view inside [WorkspaceShellScreen.tsx](../../src/navigation/WorkspaceShellScreen.tsx) via new `BusinessReportsScreen.tsx` (`src/features/reports/screens/`). | Canonical 5-tab `BottomTabBar` (`Reports` active), persistent `ContextHeader` (`Owner` + `Business (CCY)`), segmented category strip (`FilterChipGroup`), `MetricCard`, `ReportChartCard`, `KeyValueRow`, `ListCard`, `StateBanner`, `EmptyState`, `LoadingSkeleton`, and explicit button to open `SCR-23`. |
-| `SCR-23` | **Owner Consolidated Reports** | Presented either as a dedicated `ConsolidatedReports` stack route pushed from `SCR-22` (requires owner decision `W4-F11-Q3` per `REDESIGN-RULES.md` Rule 18) or an internal mode view inside `Reports` tab (`SegmentedControl`: `Business` \| `Consolidated`). | `GradientHeader` (or active-owner pill), explicit owner scope banner (`Owner: <Name> · Strict Owner Isolation`), per-currency grouped cards (`OD-010`), `Active`/`Archived` `StatusPill` (`OD-001`), multi-business toggle chips (`All Owned Businesses` vs selected subset), zero currency cross-addition. |
+| `SCR-22` | **Business Reports & Export** | Replaces the temporary `Reports` tab Wave 4 pending view inside [WorkspaceShellScreen.tsx](../../src/navigation/WorkspaceShellScreen.tsx) via new `BusinessReportsScreen.tsx` (`src/features/reports/screens/`). | Canonical 5-tab `BottomTabBar` (`Reports` active), persistent `ContextHeader` (`Owner` + `Business (CCY)`), top `SegmentedControl` (`Business` \| `Consolidated` per `W4-F11-Q3`), segmented category strip (`FilterChipGroup`), `MetricCard`, `ReportChartCard`, `KeyValueRow`, `ListCard`, `StateBanner`, `EmptyState`, `LoadingSkeleton`. *(`SCR-22` transaction-row drilldown behavior remains `OWNER_DECISION_REQUIRED`.)* |
+| `SCR-23` | **Owner Consolidated Reports** | Renders inside `WorkspaceShellScreen` -> `Reports` tab via a top `SegmentedControl` (`Business` \| `Consolidated`) per **approved Owner Decision `W4-F11-Q3`**, preserving `RootStackParamList` (`src/navigation/types.ts`) untouched with **no new `SCR-23` stack route**. | `GradientHeader` (or active-owner pill), explicit owner scope banner (`Owner: <Name> · Strict Owner Isolation`), per-currency grouped cards (`OD-010`), `Active`/`Archived` `StatusPill` (`OD-001`), multi-business toggle chips (`All Owned Businesses` vs selected subset), zero currency cross-addition. |
 
 *(No additional screens beyond `SCR-22` and `SCR-23` are required; Daily vs Monthly Income/Expense, Cash Flow, Employee, Attendance, Salary, and Advance reports live cleanly as selectable report modes inside `SCR-22`.)*
 
@@ -150,12 +150,12 @@ Read-only queries operate purely over existing `schema v3` tables documented in 
 
 ---
 
-## 9. Offline PDF & CSV Export Design (+ Unresolved Decisions)
+## 9. Offline PDF & CSV Export Design (`W4-F11-Q1` & `W4-F11-Q2` Locked)
 
 ### What Existing Repo Has Today
-- **`expo-file-system` (`55.0.26`):** Already installed (used by app-private sandbox file operations).
+- **`expo-file-system` (`55.0.26`):** Already installed and actively used via the modern SDK 55 `Directory`, `File`, and `Paths` APIs (`ExpoFileSystemAdapter.ts`, `container.ts`).
 - **`Share.share` (React Native core):** Used by `SalarySlipScreen.tsx` (`W3-Q10` Option A) for formatted text summaries.
-- **No PDF/File-Share Native Libraries Installed Yet:** `package.json` contains **zero** `expo-print`, `expo-sharing`, `react-native-html-to-pdf`, or PDF binary packages. Installing any dependency requires explicit owner approval (`D2` / Prompt §6C).
+- **Selected PDF & Share Packages (`W4-F11-Q1` = Option A, NOT Yet Installed):** `package.json` does not yet include `expo-print` or `expo-sharing`. Per `node_modules/expo/bundledNativeModules.json` and npm metadata, SDK 55 targets **`expo-print@~55.0.19`** and **`expo-sharing@~55.0.25`** (`peerDependencies: { "expo": "*", "react-native": "*" }`). Installation and clean `expo prebuild` verification are deferred to `F11-T01` after explicit start authorization.
 
 ### Architectural Export Design (`src/features/reports/services/` & `use-cases/`)
 1. **100% Offline Generation (`NFR-OFFLINE-001`):** Build CSV and printable HTML/PDF payload deterministically from already-loaded typed `BusinessReportResult` / `ConsolidatedOwnerReportResult` objects (zero remote fonts, CDNs, or network calls).
@@ -168,12 +168,10 @@ Read-only queries operate purely over existing `schema v3` tables documented in 
    - Written inside app cache subdirectory (`FileSystem.cacheDirectory + 'ruvilo_exports/'`), never polluting persistent `documents` attachments; stale export files older than current session or after share handoff are swept cleanly via `cleanupStaleReportExports()`.
 4. **Bounded Memory Handling:**
    - Summary/aggregate tables write row chunks incrementally rather than buffering unbounded nested JSON clones. Large raw detail sections (e.g., > 500 transaction rows on `100k`-row benchmarks) paginate or cap in-PDF HTML table rendering with an explicit summary disclosure (`"Top N / Aggregate summary in PDF; full rows in streamed CSV"`), keeping Android Hermes heap well under OOM bounds on OPPO A16 (`3 GB` RAM / API 31).
-5. **Unresolved Owner Export Decisions (Must Decide Before `F11-T05`):**
-   - **`W4-F11-Q1` (Offline PDF Engine):** Choose between:
-     - *Option A (Recommended):* Install **`expo-print` + `expo-sharing`** (`expo-print` uses Android system `WebView`/PrintManager PDF writer cleanly inside Expo SDK 55 without C++ compilation) + pure-TS RFC 4180 CSV; OR
-     - *Option B:* Pure-TS minimal `PDF 1.4` table generator using `expo-file-system` only (zero new dependencies, monospace table styling only); OR
-     - *Option C:* Defer binary `.pdf` generation and deliver RFC 4180 `.csv` + structured `Share.share` text summary first (mirroring `W3-Q10`).
-   - **`W4-F11-Q2` (Android Export Delivery Channel):** Choose Android file sharing via `expo-sharing` (`FileProvider` content URI) vs `StorageAccessFramework` ("Save to Downloads") vs supporting both `"Share File"` and `"Save to Device"`.
+5. **Locked Owner Export Decisions (`2026-12-06`, verified in [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md)):**
+   - **`W4-F11-Q1` (Offline PDF Engine) = Option A (`APPROVED`):** Install `expo-print` (`~55.0.19`) + `expo-sharing` (`~55.0.25`) at `F11-T01` for offline Android `PrintManager` / WebView-to-PDF rendering alongside pure-TS RFC 4180 CSV.
+   - **`W4-F11-Q2` (Android Export Delivery Channel) = Both (`APPROVED`):** Support both **Android Share Sheet** (via `expo-sharing` `Sharing.shareAsync()` / `FileProvider` content URI) and **Save to Device / Downloads** (via Android Storage Access Framework — Expo SDK 55 `Directory.pickDirectoryAsync()` + `dir.createFile(fileName, mimeType)` or `expo-file-system/legacy` `StorageAccessFramework`, handling user picker cancellation cleanly without error toast or orphaned cache files).
+   - **Temp File & Failure Handling:** Write generated exports to app cache (`Paths.cache` / `ruvilo_exports/`) only, sweep stale cache files and `expo-print` cache artifacts deterministically via `cleanupStaleReportExports()` (`try/finally` after share/save handoff and on startup/reset), and surface non-fatal, recoverable error banners without leaking sensitive ledger/employee/currency amounts to logs.
 
 ---
 
@@ -235,13 +233,13 @@ Sequence respects bottom-up `ADR-006` dependencies: **(1) Architecture & decisio
 
 | Task ID | Task Name | Objective | Dependencies | Requirements | Files (Expected) | Tests | Acceptance Criteria | Review Gate |
 |---|---|---|---|---|---|---|---|---|
-| **`F11-T01`** | Requirements, Export & Route Decision Lock | Confirm `W4-F2 = OWNER_APPROVED`, lock Owner Decisions `W4-F11-Q1`–`Q4`, verify dependency compatibility (e.g. `expo-print`/`expo-sharing` if Option A chosen) & `RootStackParamList` strategy. | `W4-F2` `OWNER_APPROVED`, explicit `W4-F11` Owner Authorization | `FR-REPORT-001`–`004`, `OD-001`/`007`/`010`, `D1–D5` | Governance approval record / `REDESIGN-APPROVAL-RECORD.md` or Wave 4 decision log; `package.json` ONLY if Option A PDF/share approved | Config / prebuild dry-check if dependency added | All `W4-F11-Q1`–`Q4` selections recorded with zero ambiguity; `schema v3` untouched | Owner Decision Sign-off (`Q1`–`Q4`) |
+| **`F11-T01`** | Export Package Integration, Preflight & `SCR-22` Drilldown Lock | Confirm `W4-F2 = OWNER_APPROVED` and `W4-F11-Q1`–`Q4` (`Option A`, `Both`, `Reports tab`, `FLAG_SECURE Yes`), lock `SCR-22` transaction-row drilldown (`OWNER_DECISION_REQUIRED`), install `expo-print` (`~55.0.19`) + `expo-sharing` (`~55.0.25`), and complete live Android prebuild & export compatibility verification (`FileProvider`, SAF Save-to-Downloads, cleanup). | `SCR-22` drilldown Owner Decision, completed technical preflight (`PENDING / AUDIT REQUIRED`), explicit `W4-F11` start authorization | `FR-REPORT-001`–`004`, `OD-001`/`007`/`010`, `D1–D5` | `package.json`, `package-lock.json` (`expo-print`, `expo-sharing`), [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md), [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md) | Clean `expo prebuild` + Android build / runtime smoke check (`expo-print` + `expo-sharing` + SAF) | `W4-F11-Q1`–`Q4` & `SCR-22` drilldown locked; live preflight passes; `schema v3` and `RootStackParamList` untouched | Technical Preflight & Owner Start Sign-off |
 | **`F11-T02`** | Pure `reportPolicy.ts` & `reportExportFormatter.ts` | Implement pure TS report contracts, `FIN-REC-001` & Cash Flow Day $N \to N+1$ parity helpers, `OD-010` currency segregation reducer, RFC 4180 CSV + HTML/PDF template builder (`ADR-006` pure TS). | `F11-T01` | `FR-REPORT-001`–`004`, `FIN-REC-001`, `OD-010` | `src/features/reports/domain/reportPolicy.ts`, `src/features/reports/domain/reportExportFormatter.ts`, `tests/unit/features/reportPolicy.test.ts` | Unit tests covering all 7 business metrics, currency grouping (mixed INR/USD never summed), CSV escaping & formula injection guard | `tsc=0`, `eslint=0` (`domain/` zero RN/DB imports), 100% unit tests passing | Policy Code & Math Review |
 | **`F11-T03`** | Read-Only `ReportQueryRepository` (Business `SCR-22`) | Implement batched SQLite `SELECT` aggregations for Daily/Monthly Income & Expense, Cash Flow + Opening Cash, Employee, Attendance + Correction counts, Finalized Salary Snapshots, and Advances (`(business_id, owner_id)` scoped). | `F11-T02` | `FR-REPORT-001`–`003`, `AC-REPORT-001`–`002`, `OD-001`, `OD-007` | `src/features/reports/repositories/ReportQueryRepository.ts`, `tests/integration/features/businessReports.test.ts` | SQLite integration tests: Income/Expense/Channel parity vs `MoneyOverview`, Day $N$ closing == Day $N+1$ opening, rate-change post-finalization snapshot immutability, open/closed months untouched (`closed_periods` count unchanged), `ARCHIVED` readable, cross-biz/owner isolation | All 7 report types reconcile 100% with SQLite domain records; `closed_periods` untouched | Repository & SQL Accuracy Review |
 | **`F11-T04`** | Read-Only `ConsolidatedReportRepository` (Owner `SCR-23`) | Implement `owner_id`-scoped multi-business read queries across `ACTIVE` + `ARCHIVED` owned businesses grouped by `currency_code`. | `F11-T02`, `F11-T03` | `FR-REPORT-004`, `AC-REPORT-003`, `OD-001`, `OD-010` | `src/features/reports/repositories/ConsolidatedReportRepository.ts`, `tests/integration/features/consolidatedReports.test.ts` | Integration tests: Owner A 2 INR + 1 Archived INR + 1 USD vs Owner B `0` leakage, subset filter, currency segregation invariant | Combined per-currency totals exact; zero Owner B data; zero cross-currency sum | Isolation & `OD-010` Review |
 | **`F11-T05`** | Report Use Cases, Export Service & DI Container Wiring | Implement `GenerateBusinessReportUseCase` (`SessionGuard.requireTenantScope()`), `GenerateConsolidatedOwnerReportUseCase` (`SessionGuard.requireOwnerId()`), `ExportReportUseCase`, file adapter, and wire into `AppContainer`. | `F11-T03`, `F11-T04` | `FR-OWNER-004`, `FR-BUSINESS-005`, `FR-REPORT-001`–`004`, `OD-007`, `NFR-OFFLINE-001` | `src/features/reports/use-cases/*`, `src/features/reports/services/*`, `src/app/container.ts`, `tests/integration/features/reportUseCasesAndExport.test.ts` | Auth/isolation tests (`TenantIsolationError` on foreign owner/biz, `requestId`), CSV/PDF file creation, cache cleanup, failure recovery tests | Fail-closed tenant checks; clean CSV/PDF bytes & cleanup verified offline | Security & DI Boundary Review |
 | **`F11-T06`** | `SCR-22` `BusinessReportsScreen` & `WorkspaceShell` Tab Wiring | Replace the `WorkspaceShell` `Reports` pending boundary with `BusinessReportsScreen` supporting all 7 business report views, filters, charts, export modal, dual themes, `!isLocked` guard, and `FLAG_SECURE` on salary mode. | `F11-T05` | `FR-REPORT-001`–`003`, `FIN-REC-001`, `D1–D3`, `D5` | `src/features/reports/screens/BusinessReportsScreen.tsx`, `src/features/reports/components/*`, `src/navigation/WorkspaceShellScreen.tsx`, `tests/unit/features/reportsScreensUi.test.tsx` | Component/UI tests: empty/loading/error/invalid-date/archived states, `FIN-REC-001` labels, zero avatars, Light/Dark parity, `>= 48 dp` targets, `!isLocked` guard | Passes `reportsScreensUi` tests, `tsc=0`, `eslint=0`, `HardcodedColors=0` | UI & Redesign Rule Review |
-| **`F11-T07`** | `SCR-23` `ConsolidatedReportsScreen` UI & Navigation | Implement `SCR-23` Owner Consolidated Reports UI per approved `W4-F11-Q3` route/mode choice, currency-segregated cards, business subset & `Archived` pills, and consolidated export sheet. | `F11-T06` | `FR-REPORT-004`, `AC-REPORT-003`, `OD-001`, `OD-010`, `D1–D3` | `src/features/reports/screens/ConsolidatedReportsScreen.tsx`, optional `RootNavigator.tsx` / `types.ts` (if `Q3`), `tests/unit/features/reportsScreensUi.test.tsx` | UI tests: multi-currency banner + separate totals, Owner switch reset, archived badge visibility, Light/Dark & `>= 48 dp` | Passes `reportsScreensUi` tests + `appShellAndNavigation` parity | Navigation & UI Review |
+| **`F11-T07`** | `SCR-23` `ConsolidatedReportsScreen` UI & `Reports` Tab Mode | Implement `SCR-23` Owner Consolidated Reports mode inside `WorkspaceShell` -> `Reports` tab (`SegmentedControl`: `Business` \| `Consolidated` per `W4-F11-Q3`, zero new `RootStackParamList` route), currency-segregated cards, business subset & `Archived` pills, `FLAG_SECURE` in salary view (`W4-F11-Q4`), and consolidated export sheet. | `F11-T06` | `FR-REPORT-004`, `AC-REPORT-003`, `OD-001`, `OD-010`, `D1–D3` | `src/features/reports/screens/ConsolidatedReportsScreen.tsx`, `src/navigation/WorkspaceShellScreen.tsx` *(no `RootNavigator.tsx`/`types.ts` route additions)*, `tests/unit/features/reportsScreensUi.test.tsx` | UI tests: multi-currency banner + separate totals, Owner switch reset, archived badge visibility, Light/Dark & `>= 48 dp` | Passes `reportsScreensUi` tests + `appShellAndNavigation` parity | Navigation & UI Review |
 | **`F11-T08`** | `NFR-PERF-002` `100k`-Row Benchmark, Release APK & Physical QA | Execute `100,000`-row 5-year benchmark, full Jest suite, `arm64-v8a` Release APK (`ANDROID_HOME=R:\`), read-only OPPO A16 QA (`Violet Light` & `Dark Ledger`), sync `screen-inventory.md`, `TASKS.md`, `CHANGELOG.md`. | `F11-T07` | `NFR-PERF-002`, `AC-REPORT-001`–`003`, all governance rules | `tests/integration/features/reportsPerformance.test.ts`, `docs/03-ui-ux/device-verification/w4_f11_*.png`, `docs/04-planning/wave-4-feature-11-completion-report.md`, docs sync | Full `tsc`, `eslint`, `npx jest --runInBand`, `NFR-PERF-002` (`<= 1.5 s` / `<= 3.0 s`), APK SHA-256, OPPO A16 screenshots | Monthly `<= 1.5 s` & 5-yr `<= 3.0 s` proven on SQLite; all checks green | Final Owner Acceptance Gate (`W4-F11`) |
 
 ---
@@ -260,22 +258,20 @@ Sequence respects bottom-up `ADR-006` dependencies: **(1) Architecture & decisio
 
 ---
 
-## 15. Risks & Unresolved Owner Decisions
+## 15. Risks & Owner Decision Status
 
 ### Key Technical Risks & Mitigations
 1. **Large-Dataset Aggregation Latency (`NFR-PERF-002`):** `salary_payments` (`idx_sal_pay_item`) and `advance_repayments` (`idx_adv_rep_adv`) lack leading `(business_id, date)` indexes in `schema v3`. *Mitigation:* Aggregate via indexed `payroll_periods` / `salary_advances` / `payment_records` joins in SQLite and measure against the `100,000`-row benchmark in `F11-T08`; request separate explicit Project Owner approval before any `v4` index migration.
 2. **Hermes Memory Pressure During Large Exports:** Buffering thousands of formatted rows into DOM/HTML strings on `3 GB` Android devices (`OPPO A16`) can cause OOM. *Mitigation:* Stream aggregate CSV chunks via `expo-file-system` and cap raw detail tables in PDF exports with explicit aggregate summaries.
 3. **Live `Beta` DB Integrity During Physical QA:** Populating fake financial transactions into `Beta` violates device QA discipline (`DEF-014-003`). *Mitigation:* Run physical QA read-only on `Beta` and exercise populated/multi-currency report flows via isolated SQLite/Jest integration tests (or disposable isolated owner profile only if approved).
 
-### Unresolved Owner Decisions (`W4-F11-Q1` through `W4-F11-Q4`)
-- **`W4-F11-Q1` (Offline PDF Engine):** `package.json` currently has zero PDF generator dependencies (`expo-file-system` `55.0.26` only). Owner must select: **(A)** Add `expo-print` + `expo-sharing` for offline Android PrintManager/WebView PDF alongside pure-TS CSV; **(B)** Pure-TS minimal PDF `1.4` writer (`0` new packages); or **(C)** Ship RFC 4180 CSV + structured `Share.share` text first and defer binary PDF (`W3-Q10` pattern).
-- **`W4-F11-Q2` (Android Export File Delivery):** Choose `expo-sharing` (`FileProvider` Share Sheet), `StorageAccessFramework` ("Save to Device / Downloads"), or both.
-- **`W4-F11-Q3` (`SCR-23` Navigation & Route Placement):** Under `REDESIGN-RULES.md` Rule 18, choose whether `SCR-23` (`ConsolidatedReports`) registers a new route in `RootStackParamList` (`src/navigation/types.ts`) or renders inside `WorkspaceShell` -> `Reports` tab via a top `Business` | `Consolidated` `SegmentedControl` (preserving `RootStackParamList` untouched), and whether `SCR-22` transaction items remain read-only summaries or navigate to `IncomeDetail`/`ExpenseDetail`/`SalarySlip` (`Recent Activity All >` clarification).
-- **`W4-F11-Q4` (Privacy & `FLAG_SECURE` Scope on Reports):** Confirm whether viewing Salary/Payroll Reports on `SCR-22`/`SCR-23` activates Android `FLAG_SECURE` (honoring `security.flagSecureEnabled`, matching `SalarySlipScreen` under `W3-F7-Q4`).
+### Owner Decision Resolution (`2026-12-06`) & Remaining Open Subdecision
+- **Resolved (`W4-F11-Q1`–`Q4`):** `Q1 = Option A` (`expo-print` + `expo-sharing`, pure-TS CSV), `Q2 = Both` (Share Sheet + Save to Downloads), `Q3 = Reports tab` (`Business` | `Consolidated` mode; no `RootStack` route), `Q4 = YES` (`FLAG_SECURE` for Salary/Payroll reports when `security.flagSecureEnabled` is on). See §17 and [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
+- **Remaining Open Subdecision (`OWNER_DECISION_REQUIRED`):** **`SCR-22` Transaction-Row Drilldown Behavior** — choose **(A)** read-only summary rows (`DEF-014` / `Recent Activity All >` pattern) OR **(B)** tap-to-navigate from report detail rows to existing `IncomeDetail`, `ExpenseDetail`, and `SalarySlip` routes.
 
 ---
 
-## 16. Acceptance Criteria & Final Owner Approval Checklist
+## 16. Acceptance Criteria & Authorization Gate Status
 
 ### Acceptance Criteria (`W4-F11` Complete Only When All Pass)
 1. `FR-REPORT-001`–`004` & `AC-REPORT-001`–`003` pass 100% in unit + SQLite integration + UI suites.
@@ -284,16 +280,18 @@ Sequence respects bottom-up `ADR-006` dependencies: **(1) Architecture & decisio
 4. `tsc=0`, `eslint=0`, full `npx jest --runInBand` passes with zero weakened/skipped tests, and `arm64-v8a` Release APK + OPPO A16 captures are verified.
 5. `W4-F12` (`SCR-24`–`SCR-26`, `SCR-28`) remains strictly untouched (`NOT_IMPLEMENTED`).
 
-### Required Project Owner Gate Before Implementation Begins
+### Authorization Gate Status Summary (Synchronized `2026-12-06`)
 
-- **Predecessor Gate:** Explicit Project Owner **`OWNER_APPROVED`** sign-off on **`W4-F2`** (`F2-T01`–`F2-T06`, [f2-t06-dashboard-final-completion-report.md](../05-testing/f2-t06-dashboard-final-completion-report.md)).
-- **Owner Approvals Required for `W4-F11`:**
-  1. `W4-F11` scope & exclusions (`SCR-22`, `SCR-23`; `W4-F12` & `schema v3` changes excluded).
-  2. Report catalogue (7 `SCR-22` report modules + `SCR-23` consolidated) and `FIN-REC-001` formulas.
-  3. Strict per-currency segregation rule (`OD-010`, no cross-currency totals or FX rates).
-  4. Offline PDF/CSV export & sharing decisions (`W4-F11-Q1` & `W4-F11-Q2`).
-  5. Architecture (`src/features/reports/` 5-layer isolation), `SCR-23` route vs tab mode (`W4-F11-Q3`), and `FLAG_SECURE` salary-report handling (`W4-F11-Q4`).
-  6. Sequential execution plan (`F11-T01` through `F11-T08`) and benchmark target (`NFR-PERF-002`).
+See [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md) for the complete preflight & governance audit:
+
+| Scope / Gate | Exact Status |
+|---|---|
+| `W4-F2` | `COMPLETED / OWNER_APPROVED` (`2026-12-06`; see [f2-t06-dashboard-final-completion-report.md](../05-testing/f2-t06-dashboard-final-completion-report.md)) |
+| `W4-F11` scope & `Q1`–`Q4` | `SCOPE_APPROVED` |
+| `W4-F11` `SCR-22` drilldown | `OWNER_DECISION_REQUIRED` |
+| `W4-F11` technical preflight | `PENDING / AUDIT REQUIRED` *(static check done; package install, `expo prebuild`, and device verification pending post-start `F11-T01`)* |
+| `W4-F11` implementation | `NOT_STARTED / START_AUTHORIZATION_REQUIRED` |
+| `W4-F12` | `NOT_IMPLEMENTED / NOT_AUTHORIZED` |
 
 
 ---

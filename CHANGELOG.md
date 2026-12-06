@@ -4,6 +4,7 @@
 - Project Owner approved W4-F11 Reports & Exports scope (SCR-22/SCR-23) and selected the Q1–Q4 options: expo-print + expo-sharing PDF with pure-TypeScript CSV; both Share Sheet and Save to Downloads; Business/Consolidated modes inside the Reports tab; honor FLAG_SECURE for Salary/Payroll reports when enabled. The separate SCR-22 transaction-row drilldown choice remains open.
 - W4-F11 remains SCOPE_APPROVED / NOT_STARTED / OWNER_DECISION_REQUIRED (SCR-22 drilldown) / START_AUTHORIZATION_REQUIRED. The SCR-22 transaction-row drilldown decision, technical preflight, and a separate explicit start instruction are required before implementation. W4-F12 remains NOT_IMPLEMENTED and excluded.
 - Canonical record: [wave-4-owner-decision-record.md](docs/04-planning/wave-4-owner-decision-record.md).
+- Authorization gate & technical compatibility audit synchronized: [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](docs/04-planning/WAVE-4-AUTHORIZATION-GATE-AUDIT.md) and stale Wave 4 planning sections updated (`W4-F2 = COMPLETED / OWNER_APPROVED`; `W4-F11 scope = SCOPE_APPROVED`; `W4-F11 SCR-22 drilldown = OWNER_DECISION_REQUIRED`; `W4-F11 technical preflight = PENDING / AUDIT REQUIRED` — static SDK 55 check completed, install/prebuild verification pending post-authorization `F11-T01`; `W4-F11 implementation = NOT_STARTED / START_AUTHORIZATION_REQUIRED`; `W4-F12 = NOT_IMPLEMENTED / NOT_AUTHORIZED`).
 
 ## 2026-12-06 — RED-014 Owner Approval
 

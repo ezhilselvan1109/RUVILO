@@ -100,3 +100,5 @@ Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / O
 | Q4 privacy | Honor FLAG_SECURE preference for salary/payroll reports | APPROVED |
 | W4-F11 implementation start | Not granted in this decision | START_AUTHORIZATION_REQUIRED |
 | W4-F12 | Excluded | NOT_IMPLEMENTED |
+
+- **Companion Audit & Technical Preflight Record:** [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md) *(records static SDK/dependency/manifest compatibility audit, `W4-F2` dependency contract revalidation, and remaining pre-`F11-T01` live preflight & `SCR-22` drilldown gates)*.
