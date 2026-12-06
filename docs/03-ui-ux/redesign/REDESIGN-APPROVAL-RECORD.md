@@ -714,3 +714,34 @@ These limitations are accepted as documented QA exceptions; they are not represe
 - **RED-014:** `COMPLETED / OWNER_APPROVED`.
 - **RED-015 — Documentation and Release Gate:** **AUTHORIZED / UNBLOCKED / NOT_STARTED**. It may now begin within its exact approved workflow scope.
 - No parallel execution or scope expansion is authorized. Preserve all D1–D5 constraints, schema v3, offline-first architecture, financial/business rules, owner/business isolation, route contracts, security, and backup/restore boundaries.
+
+
+## 27. RED-015 Documentation & Release Gate Submitted for Final Owner Review
+
+- **Task ID:** `RED-015 — Documentation and Release Gate`
+- **Branch:** `ui-redesign`
+- **Starting HEAD:** `ba0068323230b94c8252c1072c2ed87266d15cd0`
+- **Accepted Predecessor (`RED-014`):** Commit `7d4eb04acc76c59a127e3bc083999e0c95ace960` (`COMPLETED / OWNER_APPROVED` on `2026-12-06` per §26)
+- **Completion Report:** [RED-015-IMPLEMENTATION-REPORT.md](RED-015-IMPLEMENTATION-REPORT.md)
+- **Status:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`**
+
+### Documentation & verification scope delivered
+
+- **Design System ([design-system.md](../design-system.md) `v3.0.0`):** Synchronized against [tokens.ts](../../../src/theme/tokens.ts), [gradients.ts](../../../src/theme/gradients.ts), [theme.ts](../../../src/theme/theme.ts), [GradientSurface.tsx](../../../src/shared/components/GradientSurface.tsx), and [AppIcon.tsx](../../../src/shared/components/AppIcon.tsx) (`VioletLightTokens` default + `DarkLedgerTokens` + `DaylightLightTokens` alias, exact typography/spacing/radius/elevation/motion tables, `34` typed `AppIconName` glyphs, `48 dp` target, `tabular-nums`, portable relative links).
+- **Component Library Specification ([component-library-specification.md](../component-library-specification.md) `v3.0.0`):** Verified and synchronized all `36` exports in [src/shared/components/index.ts](../../../src/shared/components/index.ts) and modular feature helpers/sheets (`CompensationFieldsSection`, Advances sheets, Payroll sheets, Income/Expense form sheets) against live TypeScript interfaces, accessibility props, and `BottomTabBar` wiring in `WorkspaceShellScreen.tsx`.
+- **Screen Inventory ([screen-inventory.md](../screen-inventory.md) `v2.0.0`):** Synchronized all `28` canonical screen IDs (`SCR-01`..`SCR-28`), `22` registered `RootStackParamList` routes, `4` tab roots + boot/lock gates, implemented Wave 2/3 screen extensions (`SCR-11b`, `SCR-12b`–`12f`, `SCR-18a/b`, `SCR-19a/b`), `29` `useAppTheme()`-enabled TSX screen/shell files, and explicit `NOT_IMPLEMENTED` boundaries for `W4-F11` (`SCR-22`, `SCR-23`) and `W4-F12` (`SCR-24`–`SCR-26`, `SCR-28`).
+- **Governance Sync:** Updated [TASKS.md](../../../TASKS.md) (`RED-002`–`RED-014` `COMPLETED / OWNER_APPROVED`; `RED-015` `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`) and [CHANGELOG.md](../../../CHANGELOG.md).
+
+### Release readiness & retained limitations
+
+- **Automated Verification (`RED-015` final gate):** `npm run typecheck` (`0`), `npm run lint` (`0`), `npx jest --runInBand` (`43/43` suites, `208/208` tests `PASS`, `0` skipped), `git diff --check` (`0`), and repository relative-link verification across updated documents.
+- **Release APK & Physical Device Evidence (accepted from `RED-014` `7d4eb04acc76c59a127e3bc083999e0c95ace960`):** No application source changed during `RED-015`; `android/app/build/outputs/apk/release/app-release.apk` (`47,297,918` bytes, SHA-256 `18EB3488A76FE676A7117DB138C97517CA1BB76937376F6B833A38924BD308AB`) and `11` **OPPO A16 (`CPH2269`)** PNG captures (`docs/03-ui-ux/device-verification/red014_*.png`) remain current.
+- **Retained Open Limitations & Unimplemented Boundary:**
+  - `DEF-014-002`: Real-device biometric authentication remains `NOT_VERIFIED`.
+  - `DEF-014-003`: Live `Beta` database mutations, populated financial states, fresh onboarding wipe, and 2-device `STEP-7.7` backup/restore transfer remain covered by automated tests only.
+  - `F7-REV-003`: Cosmetic literal-backtick formatting around `` `OD-010` `` in the `Reports` pending boundary copy remains noted.
+  - `W4-F11` (`SCR-22`, `SCR-23`) and `W4-F12` (`SCR-24`–`SCR-26`, `SCR-28`) remain `NOT_IMPLEMENTED`.
+
+### Final Owner Gate
+
+- **`RED-015`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Not self-approved. Stopped cleanly awaiting Project Owner review and explicit sign-off.)*

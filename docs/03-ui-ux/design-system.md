@@ -1,149 +1,129 @@
-# RUVILO Design System Specification (Step 8 & `RED-002` Violet Light Foundation)
+# RUVILO Design System Specification
 
-**Document Version:** `2.0.0` (`2026-12-05`; updated under Owner-Approved `RED-002`)  
-**Phase / Step:** Phase 3 Step 8 (`COMPLETED`) -> UI Redesign `RED-002` (`COMPLETED`)  
-**Target Platform:** Android (`API 26+` / `NFR-COMPAT-001`; baseline compact phone `720×1600` dp-scaled `360×780 dp` e.g., OPPO A16 `CPH2269`)  
-**Alignment:** [tokens.ts](file:///d:/learning/RUVILO/src/theme/tokens.ts), [gradients.ts](file:///d:/learning/RUVILO/src/theme/gradients.ts), [theme.ts](file:///d:/learning/RUVILO/src/theme/theme.ts), [REDESIGN-APPROVAL-RECORD.md](file:///d:/learning/RUVILO/docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md), `NFR-USABILITY-001`, `NFR-ACCESSIBILITY-001`, `OD-009`, `OD-010`, `OD-014`, `FIN-REC-001`
-
----
-
-## 1. Brand Identity & Product Design Philosophy
-
-**RUVILO — "YOUR BUSINESS. ONE PLACE."** is an offline-first multi-business financial and workforce ledger for small and mid-sized business owners. The visual language follows a **Fintech Command-Centre** direction:
-
-1. **Trust & Precision First:** Clear typographic hierarchy, fixed-width tabular numerals (`tabular-nums`) across every currency, date, and count column, and explicit currency/unit labeling (`INR ₹` default per `OD-010`, strictly segregated in multi-business views).
-2. **Instant Context Awareness (`NFR-USABILITY-001`):** A persistent **Owner + Business Switcher Pill** stays anchored at the top of operational workspaces with an unmistakable business-accent indicator so owners never record cash, payroll, or attendance into the wrong venture.
-3. **Calm Offline-First Honesty:** No deceptive sync spinners. Operational screens affirm local persistence (`Encrypted on Device · Offline Ready`) while Google Drive appears only as an explicit **Manual / Scheduled Snapshot Backup** health badge inside Settings & Backup views.
-4. **Clear Metric Separation (`FIN-REC-001`, `NFR-USABILITY-001`):** **Cash Balance** (physical drawer cash across `CASH` inflows minus outflows), **Channel Totals** (`UPI`, `Bank`, `Card`), **Operating Surplus** (total active income minus total active operating and paid salary expenses across all channels), **Cash-Basis Net Profit** (`Total Active Income − (Non-Salary Operating Expenses + Paid Salary Expenses)`, explicitly labeled as a cash-basis management metric rather than accrual or tax accounting), and **Payable Salaries** (unpaid finalized payroll liability displayed separately) use distinct color roles, badges, and expandable info sheets so they are never conflated.
-5. **High-Impact Guardrails & Human-Readable Status Labels:** Irreversible or locked-period operations (Payroll Finalization, Closed Month Unlock, Archive Business, Restore Overwrite) use unmistakable warning banners and confirmation sheets. User-facing pills and badges always render localized human-readable copy (`Active`, `Finalized`, `Partially Paid`, `Open`, `Partially Repaid`, `Closed`, `Succeeded`) instead of raw database enum codes.
+- **Document Version:** `3.0.0` (`2026-12-06`; synchronized under `RED-015`)
+- **Phase / Gate:** `RED-002` Foundation through `RED-014` QA (`OWNER_APPROVED`) -> `RED-015` Documentation Sync
+- **Target Platform:** Android (`API 26+` / `NFR-COMPAT-001`; compact phone baseline `360×780 dp` e.g., OPPO A16 `CPH2269`)
+- **Source of Truth:** [tokens.ts](../../src/theme/tokens.ts), [gradients.ts](../../src/theme/gradients.ts), [theme.ts](../../src/theme/theme.ts), [GradientSurface.tsx](../../src/shared/components/GradientSurface.tsx), [AppIcon.tsx](../../src/shared/components/AppIcon.tsx), [REDESIGN-APPROVAL-RECORD.md](redesign/REDESIGN-APPROVAL-RECORD.md)
+- **Policy Alignment:** `NFR-USABILITY-001`, `NFR-ACCESSIBILITY-001`, `OD-009`, `OD-010`, `OD-014`, `FIN-REC-001`, `D1–D5`
 
 ---
 
-## 2. Theme Architecture (Violet Light Default + Dark Ledger Preserved)
+## 1. Product Visual Direction & Guardrails
 
-Per Owner-approved `RED-002` (`D1`), RUVILO launches by default in **RUVILO Violet Light** (`VioletLightTokens`, aliased as `DaylightLightTokens` for backward compatibility) matching the supplied purple/lavender/white reference images, while preserving **Dark Ledger** (`DarkLedgerTokens`) as a selectable option in **Settings** (`Theme: Violet Light` / `Theme: Dark Ledger`).
+**RUVILO** is an offline-first multi-owner, multi-business financial and workforce ledger for Android. All styling follows the owner-approved **Violet Light** (`light`, default) and **Dark Ledger** (`dark`) system verified in `RED-002`–`RED-014`:
 
-### 2.1 Semantic Color Tokens
+1. **Numeric & Financial Precision (`FIN-REC-001`):** Tabular numerals (`fontVariant: ['tabular-nums']`) and explicit currency formatting (`INR ₹` default per `OD-010`, strictly currency-segregated) apply across all monetary displays, counts, dates, and employee codes. **Cash Balance**, **Operating Surplus**, **Cash-Basis Net Profit**, and **Payable Salaries (Shown Separately)** remain visually distinct and never conflated.
+2. **Active Tenant Context (`NFR-USABILITY-001`):** Operational workspaces surface the active Owner and Business via `ContextHeader` pills so multi-owner and multi-business operations remain unambiguous and strictly isolated.
+3. **Offline-First Honesty (`D5`):** UI badges affirm local encrypted persistence (`Offline · Encrypted`, `Offline Ready · Encrypted`). Real-time cloud sync spinners or live Drive persistence claims are never shown; Google Drive backup/restore UI (`W4-F12`) remains `NOT_IMPLEMENTED`.
+4. **Text-Only Employee Presentation (`D3`):** Employees are identified strictly by employee code (`CodeBadge`), full name, role title, and human-readable status pills (`Active`, `Inactive`) — zero employee photos, profile pictures, avatars, or initials circles.
+5. **Human-Readable Labels (`Rule 14`):** All visible badges and status rows display localized human-readable copy (`Active`, `Draft`, `Finalized`, `Partially Paid`, `Open`, `Closed`, `Reopened`, `Reversed`, `Archived`) rather than raw enum codes.
 
-| Token Path | Violet Light (`light`, Default) | Dark Ledger (`dark`) | Semantic Usage | WCAG AA Contrast Check (Light) |
-|---|---|---|---|---|
-| `colors.background` | `#F6F4FC` *(Pale Lavender)* | `#0F172A` *(Slate 900)* | Root app canvas | — |
-| `colors.surface` / `card` | `#FFFFFF` *(Pure White)* | `#1E293B` *(Slate 800)* | Primary cards, bottom bar, rounded sheets | — |
-| `colors.surfaceElevated` / `inputBackground` | `#F8F7FC` | `#263349` | Nested cards, input fills, info tiles | — |
-| `colors.surfaceTint` | `#F3EFFD` | `#1E293B` | Tinted summary blocks & section headers | — |
-| `colors.surfacePressed` | `#EDE9FE` | `#334155` | Active touch feedback | — |
-| `colors.navigationBackground` | `#FFFFFF` | `#1E293B` | Bottom tab navigation bar | — |
-| `colors.border` | `#E5E0F6` | `#334155` | Card hairlines (`1 dp`) | — |
-| `colors.divider` | `#ECE8F8` | `#334155` | Key-value row dividers | — |
-| `colors.borderFocus` | `#6D28D9` | `#60A5FA` | Active input / keyboard focus ring | — |
-| `colors.textPrimary` | `#1E1B4B` *(Deep Navy)* | `#F8FAFC` | Headlines, primary totals, labels | `15.7:1` on white |
-| `colors.textSecondary` | `#47456E` | `#CBD5E1` | Subtitles, metadata, table rows | `9.0:1` on white |
-| `colors.textMuted` | `#625E84` | `#94A3B8` | Captions, placeholders, timestamps | `>= 5.5:1` on white/canvas |
-| `colors.textDisabled` | `#938FB0` | `#64748B` | Disabled input/button labels | — |
-| `colors.primary` / `primaryPressed` | `#6D28D9` / `#5B21B6` | `#3B82F6` / `#2563EB` | Primary CTAs, active tabs, links | `7.1:1` w/ `#FFFFFF` |
-| `colors.primaryGradient` | `['#4C1D95', '#6D28D9', '#7C3AED']` | `['#0F172A', '#1E293B']` | Gradient headers (`GradientSurface`) | `>= 5.7:1` w/ `#FFFFFF` |
-| `colors.secondary` / `secondaryText` | `#EDE9FE` / `#5B21B6` | `#263349` / `#F8FAFC` | Secondary button & selected chip fill | `7.6:1` |
-| `colors.primarySoft` | `#EDE9FE` | `#1D4ED838` | Code badges, active filter pills | — |
-| `colors.primaryText` | `#FFFFFF` | `#FFFFFF` | Text/icons on primary fill | `7.1:1` |
-| `colors.success` / `successBg` | `#15803D` / `#DCFCE7` | `#22C55E` / `#14532D7A` | Income inflow, Present, Verified, Paid | `>= 4.59:1` |
-| `colors.warning` / `warningBg` | `#9A4E04` / `#FEF3C7` | `#F59E0B` / `#78350F73` | Half-day, Partial pay, Outstanding | `>= 5.4:1` |
-| `colors.error` / `errorBg` | `#B91C1C` / `#FEE2E2` | `#EF4444` / `#7F1D1D73` | Expense outflow, Absent, Destructive | `>= 5.5:1` |
-| `colors.info` / `infoBg` | `#4338CA` / `#E0E7FF` | `#38BDF8` / `#0C4A6E73` | Leave/Holiday, Open period, Info tips | `>= 7.0:1` |
-| `colors.channels` | `cash:#047857`, `upi:#6D28D9`, `bank:#1D4ED8`, `card:#C2410C` | `cash:#10B981`, `upi:#8B5CF6`, `bank:#3B82F6`, `card:#F97316` | Payment-channel indicator dots | — |
+---
 
-> **Accessibility Rule:** Status badges and financial signs **never** rely on color alone—every badge pairs **hue + icon/symbol + explicit label** (e.g., `+ ₹4,250.00 Income`, `− ₹1,800.00 Expense`, `● FINALIZED (Locked)`).
+## 2. Theme Architecture (`Violet Light` Default + `Dark Ledger`)
+
+Configured in [theme.ts](../../src/theme/theme.ts), [App.tsx](../../src/app/App.tsx), and [ApplicationSettingsRepository.ts](../../src/features/settings/repositories/ApplicationSettingsRepository.ts):
+
+- **Default Theme (`Violet Light`):** `VioletLightTokens` (`mode: 'light'`, also exported as `DaylightLightTokens` for backward compatibility; `AppTheme = VioletLightTokens`). Fresh installations launch in `light` mode unless the user switches theme.
+- **Secondary Theme (`Dark Ledger`):** `DarkLedgerTokens` (`mode: 'dark'`), toggled in [SettingsHubScreen.tsx](../../src/features/settings/screens/SettingsHubScreen.tsx) via `SegmentedControl` (`Violet Light` | `Dark Ledger`) and persisted offline per device installation.
+- **Dual-Theme Consumption:** All `29` active screen/navigation shell files call `useAppTheme()` and enforce **zero hardcoded hex/rgba color literals** outside [tokens.ts](../../src/theme/tokens.ts) and [gradients.ts](../../src/theme/gradients.ts).
+
+### 2.1 Color Tokens ([tokens.ts](../../src/theme/tokens.ts))
+
+| Token Path | Violet Light (`light`, Default) | Dark Ledger (`dark`) | Semantic Usage |
+|---|---|---|---|
+| `colors.background` | `#F6F4FC` | `#0F172A` | Root app & scrollable screen canvas |
+| `colors.surface` | `#FFFFFF` | `#1E293B` | Primary cards, bottom bar, modal sheets |
+| `colors.surfaceAlt` | `#EFEBFB` | `#334155` | Secondary containers & inactive chips |
+| `colors.surfaceElevated` | `#F8F7FC` | `#263349` | Nested summary tiles & detail panels |
+| `colors.surfacePressed` | `#EDE9FE` | `#334155` | Active touch press state |
+| `colors.surfaceTint` | `#F3EFFD` | `#1E293B` | Tinted sections & card headers |
+| `colors.card` | `#FFFFFF` | `#1E293B` | Backward-compatible card fill alias |
+| `colors.inputBackground` | `#F8F7FC` | `#263349` | Input boxes & dropdown triggers |
+| `colors.navigationBackground` | `#FFFFFF` | `#1E293B` | Bottom tab navigation bar (`BottomTabBar`) |
+| `colors.primary` | `#6D28D9` | `#3B82F6` | Primary CTAs, selected tabs, focus rings |
+| `colors.primaryPressed` | `#5B21B6` | `#2563EB` | Pressed primary CTA fill |
+| `colors.primaryGradient` | `['#4C1D95', '#6D28D9', '#7C3AED']` | `['#0F172A', '#1E293B']` | Header & accent gradients (`GradientSurface`) |
+| `colors.primaryText` | `#FFFFFF` | `#FFFFFF` | Text/icons on primary fill |
+| `colors.primarySoft` | `#EDE9FE` | `rgba(29, 78, 216, 0.22)` | Active tab pill, `CodeBadge`, soft icon boxes |
+| `colors.secondary` | `#EDE9FE` | `#263349` | Secondary CTA fill |
+| `colors.secondaryText` | `#5B21B6` | `#F8FAFC` | Secondary CTA text |
+| `colors.textPrimary` | `#1E1B4B` | `#F8FAFC` | Primary headings, amounts, labels |
+| `colors.textSecondary` | `#47456E` | `#CBD5E1` | Subtitles, row metadata, body copy |
+| `colors.textMuted` | `#625E84` | `#94A3B8` | Helper copy, timestamps, placeholders |
+| `colors.textDisabled` | `#938FB0` | `#64748B` | Disabled labels |
+| `colors.headerText` | `#FFFFFF` | `#F8FAFC` | Gradient header title & controls |
+| `colors.headerSubtext` | `rgba(255, 255, 255, 0.86)` | `#CBD5E1` | Gradient header subtitle |
+| `colors.headerSurface` | `rgba(255, 255, 255, 0.18)` | `#263349` | Translucent header pills (`ContextHeader`, `IconButton`) |
+| `colors.headerBorder` | `rgba(255, 255, 255, 0.28)` | `#334155` | Hairline border inside header pills |
+| `colors.success` / `successBg` | `#15803D` / `#DCFCE7` | `#22C55E` / `rgba(20, 83, 45, 0.48)` | Income inflow, Present, Verified, Paid |
+| `colors.warning` / `warningBg` | `#9A4E04` / `#FEF3C7` | `#F59E0B` / `rgba(120, 53, 15, 0.45)` | Half-day, Partial pay, Payable liability, Outstanding |
+| `colors.error` / `errorBg` | `#B91C1C` / `#FEE2E2` | `#EF4444` / `rgba(127, 29, 29, 0.45)` | Expense outflow, Absent, Destructive alerts |
+| `colors.info` / `infoBg` | `#4338CA` / `#E0E7FF` | `#38BDF8` / `rgba(12, 74, 110, 0.45)` | Info callouts, Leave/Holiday, Cash-Basis Profit |
+| `colors.border` | `#E5E0F6` | `#334155` | Standard `1 dp` card & button border |
+| `colors.divider` | `#ECE8F8` | `#334155` | Row separators (`KeyValueRow`) |
+| `colors.borderFocus` | `#6D28D9` | `#60A5FA` | Active input border (`2 dp`) |
+| `colors.overlayScrim` | `rgba(30, 27, 75, 0.48)` | `rgba(2, 6, 23, 0.72)` | `BottomSheetModal` / `ConfirmationModal` backdrop |
+| `colors.channels.cash` | `#047857` | `#10B981` | Cash payment channel indicator |
+| `colors.channels.upi` | `#6D28D9` | `#8B5CF6` | UPI payment channel indicator |
+| `colors.channels.bank` | `#1D4ED8` | `#3B82F6` | Bank payment channel indicator |
+| `colors.channels.card` | `#C2410C` | `#F97316` | Card payment channel indicator |
 
 ---
 
 ## 3. Typography System
 
-Uses Android system UI sans-serif (`Roboto` / `sans-serif`) with `allowFontScaling: true` (tested up to `1.3×` OS font scale) and `fontVariant: ['tabular-nums']` mandatory on all financial figures, dates, employee codes, and counters.
+All text uses Android system UI fonts with OS scaling (`allowFontScaling` default) and `fontVariant: ['tabular-nums']` applied to amounts, codes, dates, and counters. Minimum readable metadata size is `11 sp` (`overlineXs`).
 
-| Role Token | Size (`sp`) | Line Height (`sp`) | Weight | Letter Spacing | Usage |
+| Token Key (Canonical / Alias) | Size (`sp`) | Line Height (`sp`) | Weight | Letter Spacing | Intended Usage |
 |---|---|---|---|---|---|
-| `display.hero` | `28` | `34` | `700` | `-0.4` | Primary Dashboard Cash Balance / Net Metric KPI |
-| `heading.xl` | `22` | `28` | `700` | `-0.2` | Onboarding titles, Backup Vault heading |
-| `heading.lg` | `18` | `24` | `700` | `-0.1` | Screen titles, Payroll Period header |
-| `heading.md` | `16` | `22` | `600` | `0` | Section headers, Card titles (`CardHeader`) |
-| `body.lg` | `15` | `22` | `500` | `0` | Primary list titles, employee names, form values |
-| `body.md` | `14` | `20` | `400` | `0` | Descriptions, notes, modal copy, guidance banners |
-| `label.md` | `13` | `18` | `600` | `0.2` | Input labels, filter chips, tab badges |
-| `caption.sm` | `12` | `16` | `500` | `0.2` | Secondary timestamps, currency tags, payment method pills |
-| `overline.xs` | `11` | `14` | `700` | `0.8` | Section eyebrows (e.g., `THIS MONTH · CLOSED`), schema status |
+| `displayHero` / `display` | `28` | `34` | `700` | `-0.4` | Hero Cash Balance & headline totals |
+| `headingXl` / `h1` | `22` | `28` | `700` | `-0.2` | Onboarding & major modal titles |
+| `headingLg` / `h2` | `18` | `24` | `700` | `-0.1` | Screen titles (`GradientHeader`), Payroll period headers |
+| `headingMd` / `h3` | `16` | `22` | `600` | `0` | Section headers (`SectionHeader`), Card headers |
+| `bodyLg` / `body` | `15` | `22` | `500` | `0` | Primary list row titles, employee names, form values |
+| `bodyMd` / `bodySmall` | `14` | `20` | `400` | `0` | Body copy, subtitles, banner descriptions |
+| `labelMd` / `label` | `13` | `18` | `600` | `0.2` | Input labels, filter chips, small badges |
+| `captionSm` / `caption` | `12` | `16` | `500` | `0.2` | Timestamps, secondary metadata, tab bar labels |
+| `overlineXs` | `11` | `14` | `700` | `0.8` | Eyebrow labels, uppercase tile headings |
+| `button` | `15` | `20` | `600` | `0.1` | `AppButton` labels |
 
 ---
 
-## 4. Spacing, Layout Grid, Radius & Elevation
+## 4. Spacing, Radius, Elevation & Motion (`4 dp` Grid)
 
-| Category | Tokens (`dp`) | Rules & Viewport Behavior |
-|---|---|---|
-| **Spacing Scale (`4 dp` grid)** | `xxs: 2`, `xs: 4`, `sm: 8`, `mdCompact: 12`, `md: 16`, `mdPlus: 20`, `lg: 24`, `xl: 32`, `xlPlus: 40`, `xxl: 48` | Full `4–48 dp` scale preserving existing keys. |
-| **Screen Padding** | Horizontal `16 dp`, Top `12 dp`, Bottom scroll inset `96 dp` (when FAB present) | Keeps content breathable on `360 dp` (`OPPO A16`) and capped at `maxWidth: 640 dp` centered on tablets/foldables. |
-| **Border Radius** | `xs: 4`, `sm: 6`, `md: 10`, `lg: 14`, `xl: 20`, `pill: 999`; semantic aliases: `small: 8`, `medium: 12`, `large: 16`, `card: 16`, `button: 12`, `input: 12`, `modal: 24` | Aligns backward-compatible `AppTheme.radius` keys with reference card/button/input/sheet geometry. |
-| **Elevation / Hairlines** | `elevation.none`, `elevation.card` (`elevation: 2` light / `1` dark), `elevation.sheet` (`elevation: 6`), `elevation.floating` (`elevation: 8`) paired with `1 dp` `border` | Soft violet-tinted shadow in Violet Light; clean hairline structure in Dark Ledger. |
-| **Gradient & SVG Icon Foundations** | [GradientSurface.tsx](file:///d:/learning/RUVILO/src/shared/components/GradientSurface.tsx) (`expo-linear-gradient`), [AppIcon.tsx](file:///d:/learning/RUVILO/src/shared/components/AppIcon.tsx) (`react-native-svg`, `20 dp` default, `1.85` stroke) | Shared gradient presets (`header`, `accent`, `subtleSurface`) & consistent stroke iconography. |
-| **Touch Targets (`NFR-ACCESSIBILITY-001`)** | `minTouchTargetDp: 48` (`>= 48×48 dp`) for **every** tap target (`hitSlop` extends compact badges/icons if visual box < 48 dp). | Minimum `8 dp` vertical/horizontal gap between adjacent destructive and safe actions. |
-
----
-
-## 5. TypeScript Design Token Contract (`src/theme/tokens.ts` Target Specification)
-
-Phase 4 extends [src/theme/theme.ts](file:///d:/learning/RUVILO/src/theme/theme.ts) without breaking existing `AppTheme` imports:
-
-```ts
-export type ThemeMode = 'dark' | 'light';
-
-export interface RuviloDesignTokens {
-  mode: ThemeMode;
-  colors: {
-    background: string;
-    surface: string;
-    surfaceAlt: string;
-    surfaceElevated: string;
-    primary: string;
-    primaryText: string;
-    primarySoft: string;
-    textPrimary: string;
-    textSecondary: string;
-    textMuted: string;
-    success: string;
-    successBg: string;
-    warning: string;
-    warningBg: string;
-    error: string;
-    errorBg: string;
-    info: string;
-    infoBg: string;
-    border: string;
-    borderFocus: string;
-    channels: {
-      cash: string;
-      upi: string;
-      bank: string;
-      card: string;
-    };
-  };
-  typography: Record<
-    'displayHero' | 'headingXl' | 'headingLg' | 'headingMd' | 'bodyLg' | 'bodyMd' | 'labelMd' | 'captionSm' | 'overlineXs',
-    { fontSize: number; lineHeight: number; fontWeight: '400' | '500' | '600' | '700'; letterSpacing: number }
-  >;
-  spacing: { xxs: 2; xs: 4; sm: 8; mdCompact: 12; md: 16; lg: 24; xl: 32; xxl: 48 };
-  radius: { xs: 4; sm: 6; md: 10; lg: 14; xl: 20; pill: 999 };
-  minTouchTargetDp: 48;
-  motion: {
-    fastMs: 120;
-    normalMs: 200;
-    sheetMs: 260;
-    reduceMotionFallback: true;
-  };
-}
-```
+| Scale | Implemented Values (`tokens.ts`) |
+|---|---|
+| **`spacing`** | `xxs: 2`, `xs: 4`, `sm: 8`, `mdCompact: 12`, `md: 16`, `mdPlus: 20`, `lg: 24`, `xl: 32`, `xlPlus: 40`, `xxl: 48` |
+| **`radius`** | Base: `xs: 4`, `sm: 6`, `md: 10`, `lg: 14`, `xl: 20`, `pill: 999`; Semantic aliases: `small: 8`, `medium: 12`, `large: 16`, `card: 16`, `button: 12`, `input: 12`, `modal: 24` |
+| **`elevation.none`** | `{ shadowOpacity: 0, shadowRadius: 0, elevation: 0 }` |
+| **`elevation.card`** | Light: `shadowColor: '#4C1D95'`, offset `(0, 2)`, opacity `0.06`, radius `6`, `elevation: 2` · Dark: `shadowColor: '#000000'`, offset `(0, 1)`, opacity `0.16`, radius `3`, `elevation: 1` |
+| **`elevation.sheet`** | Light: `shadowColor: '#1E1B4B'`, offset `(0, -2)`, opacity `0.12`, radius `12`, `elevation: 6` · Dark: `shadowColor: '#000000'`, offset `(0, 4)`, opacity `0.3`, radius `10`, `elevation: 6` |
+| **`elevation.floating`** | Light: `shadowColor: '#4C1D95'`, offset `(0, 4)`, opacity `0.14`, radius `10`, `elevation: 8` · Dark: `shadowColor: '#000000'`, offset `(0, 6)`, opacity `0.35`, radius `12`, `elevation: 8` |
+| **`minTouchTargetDp`** | `48` |
+| **`motion`** | `{ fastMs: 120, normalMs: 200, sheetMs: 260, reduceMotionFallback: true }` (`LoadingSkeleton` checks `AccessibilityInfo.isReduceMotionEnabled()`) |
 
 ---
 
-## 6. Android & Accessibility Checklist
+## 5. Gradients & Vector Iconography
 
-- **Safe Areas & Navigation Bar:** Every screen wraps root inside `SafeAreaView` (`react-native-safe-area-context`) honoring gesture/3-button Android nav insets and display cutouts.
-- **Currency & Sign Conventions (`OD-010`):** Amounts format using business currency minor units (`2` decimal places default, Indian lakh/crore or ISO grouping per currency code) and negative/outflow rows show explicit `−` prefix + semantic badge (`Outflow`, `Expense`, `Deduction`).
-- **Sensitive Screen Privacy (`security-architecture.md` §6):** App Lock PIN screen, Recovery Key reveal/export modal, and Salary Slip preview request Android `FLAG_SECURE` when enabled in Security Settings.
-- **TalkBack / Screen Reader Support:** All icon-only controls (`Back`, `Close`, `Business Switcher`, `Filter`, `Attach Receipt`, `Delete`) require explicit `accessibilityLabel`, `accessibilityRole`, and `accessibilityState` (`disabled`, `selected`, `busy`).
+### 5.1 Gradients ([gradients.ts](../../src/theme/gradients.ts) & [GradientSurface.tsx](../../src/shared/components/GradientSurface.tsx))
+
+`getGradientConfig(tokens, preset)` resolves three presets backed by `expo-linear-gradient`:
+- `'header'`: `tokens.colors.primaryGradient` diagonally `(0, 0) -> (1, 1)` for `ContextHeader`, `GradientHeader`, and `OnboardingScreen`.
+- `'accent'`: Last two stops of `primaryGradient` (or `[primary, primaryPressed]`) diagonally `(0, 0) -> (1, 1)`.
+- `'subtleSurface'`: Vertical `[surface, surfaceTint]` from `(0, 0) -> (0, 1)`.
+
+### 5.2 SVG Icon System ([AppIcon.tsx](../../src/shared/components/AppIcon.tsx))
+
+`AppIcon` renders clean stroke icons (`default size = 20`, `default strokeWidth = 1.85`, theme-aware `color`) via `react-native-svg` across **`34` typed `AppIconName` glyphs**:
+`home`, `wallet`, `users`, `chart`, `more`, `settings`, `calendar`, `payroll`, `arrowLeft`, `chevronRight`, `chevronLeft`, `chevronDown`, `plus`, `close`, `check`, `search`, `filter`, `edit`, `trash`, `lock`, `fingerprint`, `shield`, `eye`, `eyeOff`, `cloudUpload`, `download`, `share`, `info`, `warning`, `building`, `user`, `paperclip`, `sliders`, `refresh`.
+
+---
+
+## 6. Accessibility Requirements & Shared UI Patterns
+
+1. **Minimum Touch Targets (`>= 48×48 dp`):** Every button, header icon action, tab item, dropdown row, filter chip, segmented option, picker field, and switch row enforces `minHeight >= tokens.minTouchTargetDp` (`48`).
+2. **Screen Reader & State Parity:** Interactive controls provide `accessibilityRole`, `accessibilityLabel`, and `accessibilityState` (`disabled`, `selected`, `checked`, `busy`). Badges pair hue + icon/prefix symbol + human-readable text.
+3. **Android Privacy & Keyboard Safety:** Sensitive views (`AppLockScreen`, `SalarySlipScreen`) integrate Android `FLAG_SECURE`; scrollable screens and forms use `PageSurface` (`keyboardAware`, `stickyFooter`) and `BottomSheetModal` (`KeyboardAvoidingView` + safe-area insets + `BackHandler`).
+4. **Screen Anatomy:** Stack screens use `GradientHeader` (`includeTopSafeArea`, `overlapBottom`) paired with a curved `PageSurface` (`radius.modal`); tab roots render inside `WorkspaceShellScreen` with `ContextHeader` + curved workspace canvas + canonical 5-tab `BottomTabBar` (`Home`, `Money`, `Team`, `Reports`, `More`).
