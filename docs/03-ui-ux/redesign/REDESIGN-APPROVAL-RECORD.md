@@ -451,3 +451,33 @@ OPPO A16 live QA includes five captures: Team hub, Salary Management, Salary Str
 **RED-009 — Salary Advances:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The previous RED-008 predecessor gate is removed. This approval authorizes RED-009 to begin under the existing sequential plan; it does not authorize RED-010 or any parallel task execution. RED-010 onward remain blocked by their immediate predecessor approval gates.
 
 All existing D1–D5 constraints and the documented RED-005 and RED-008 QA limitations remain in force.
+
+## 19. RED-009 Owner Approval — Salary Advances
+
+**Owner decision:** The project owner explicitly approves the RED-009 Salary Advances UI redesign on **2026-12-06** and authorizes progression to RED-010 under the previously recorded sequential authorization.
+
+- **Implementation commit:** `5eea8693f668692c0a3a467130aeee7a5121318a`
+- **Branch:** `ui-redesign`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-009-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `COMPLETED / OWNER_APPROVED`
+- **Approval date:** `2026-12-06`
+
+### Accepted scope and behavior
+
+The owner accepts the visual redesign of the Salary Advance Ledger and its Issue Advance, Advance Details, Repayment, and Audit/cancellation/reversal sheets. The submitted report records preservation of `Advance − Repayments = Outstanding`, over-repayment prevention, FIFO/manual repayment and payroll deduction behavior, duplicate payroll deduction prevention, zero-repaid cancellation restrictions (`W3-Q2`), negative cash warning (`W3-Q3`), payment-channel semantics, `OD-007` audit rules, `OD-001` archived-business guards, `FIN-REC-001` separation, schema v3, owner/business isolation, offline-first behavior, and navigation route contracts.
+
+### Evidence accepted as submitted
+
+The implementation report records TypeScript typecheck and ESLint with zero errors/warnings; advance/payroll/isolation coverage of 6 suites and 29 tests; full Jest of 38 suites and 178 tests passing; and a successful Android `arm64-v8a` Release APK build (47,271,342 bytes; SHA-256 `06551623DB71397E0EF026B4C417AB8C513998ECB79F8C668C40128CCA998555`). OPPO A16 Violet Light live visual QA records four captures: ledger, issue sheet, detail sheet, and repayment sheet. These are accepted as submitted implementation evidence; this approval record does not claim independent reruns or independent reproduction of the device QA.
+
+### QA limitations retained
+
+To protect the owner's live `Beta` SQLite database, live sheet submissions, populated repayment history, `AdvanceAuditSheet` cancellation/reversal execution, and Dark Ledger rendering were verified through automated UI/integration tests rather than additional live-device actions or screenshots. These limitations remain explicit and are not represented as physical-device verification.
+
+### Sequential execution gate
+
+**RED-009:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-010 — Payroll:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The previous RED-009 predecessor gate is removed. RED-010 may begin under the existing sequential authorization. This approval does not authorize RED-011 or parallel task execution; each later task remains gated by its immediate predecessor's owner approval.
+
+All existing D1–D5 constraints and the documented QA limitations remain in force.
