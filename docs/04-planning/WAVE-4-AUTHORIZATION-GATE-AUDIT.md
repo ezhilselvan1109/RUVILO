@@ -154,3 +154,15 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 | `W4-F12` | **`NOT_IMPLEMENTED / NOT_AUTHORIZED`** | Google Drive Backup & Restore remains strictly out of scope and untouched. |
 
 **Final Gate Result:** **`WAVE_4_DECISIONS_SYNCHRONIZED / START_AUTHORIZATION_REQUIRED`**
+
+---
+
+## 9. F11-T01 Preflight Preparation — Documentation Only (2026-12-06)
+
+A separate execution checklist was prepared in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md) after reviewing the current dev snapshot 895111abfa1c88885a60fcb90da50b48d4922b22.
+
+- Preparation is documentation-only. No dependency installation, lockfile change, expo prebuild, Gradle build, Android device test, source/test change, schema change, or route change was performed.
+- The current repository manifest and lockfile do not declare expo-print or expo-sharing; the previously audited SDK 55 targets remain expo-print@~55.0.19 and expo-sharing@~55.0.25, subject to revalidation when execution is authorized.
+- prebuild:android invokes npx expo prebuild --platform android --clean. Since android/ is Git-ignored, the local native project must be inspected and preserved before any clean prebuild. The tracked repository snapshot does not contain the generated Android manifest or Gradle project.
+- The checklist defines dependency, native generation, PDF/offline, Share Sheet, SAF Downloads, FLAG_SECURE, regression, and evidence gates for a future authorized F11-T01 run.
+- Current state: PREPARATION_COMPLETE / LIVE_PREFLIGHT_NOT_RUN / START_AUTHORIZATION_REQUIRED. The checklist is not an implementation-start authorization.
