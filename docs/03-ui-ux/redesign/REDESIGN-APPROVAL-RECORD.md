@@ -541,3 +541,34 @@ The report records OPPO A16 read-only Violet Light QA captures for Money Overvie
 
 All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
 
+
+
+## 22. RED-012 Owner Approval — Expenses and Month Closing
+
+**Owner decision:** The project owner explicitly approves the RED-012 Expenses and Month Closing UI redesign on **2026-12-06** and authorizes progression to RED-013 under the previously recorded sequential authorization.
+
+- **Implementation commit:** `551153a80891bb251d920fdf93df1cbf12766db2`
+- **Branch:** `ui-redesign`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-012-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `COMPLETED / OWNER_APPROVED`
+- **Approval date:** `2026-12-06`
+
+### Accepted scope and behavior
+
+The owner accepts the Expense Ledger, Expense Detail, Expense Form, and Closed Periods visual redesign, including `ExpenseUiHelpers`, filtering and search, app-private receipt presentation, payroll-linked read-only safeguards (`AC-EXPENSE-002`), and `OD-007 Option B` close/reopen/reversal affordances. The submitted report records preservation of `FR-EXPENSE-001..003`, `AC-EXPENSE-001..002`, `FR-CASH-001..002`, `FR-REPORT-001`, `FIN-REC-001`, `SALARY_PAYMENTS` and payroll linkage, `OD-001` archived-business guards, schema v3, SQLite/SQLCipher, offline-first behavior, owner/business isolation, and route contracts.
+
+### Evidence accepted as submitted
+
+The implementation report records zero hardcoded color matches across the five Expense UI files; TypeScript typecheck with zero errors; ESLint with zero errors/warnings; the new expense UI suite passing (`7/7`); full Jest passing (**41/41 suites, 199/199 tests**); and a successful Android `arm64-v8a` Release APK build (**47,294,158 bytes**, SHA-256 `A70860D7A1AE897C5292A67706D58C26B5135922C54653A6615E12CCA8769A2D`). These are accepted as submitted implementation evidence; this approval does not claim independent reruns.
+
+### QA limitations retained
+
+The report records OPPO A16 read-only live UI hierarchy and dp-bounds verification for Expense Ledger, Expense Form, and Closed Periods. Android `screencap` returned zero bytes, so no visual PNG screenshots were retained. Populated transaction rows, Expense Detail, populated closed-period history/unlock sheets, receipt file-picker OS intents, and Dark Ledger runtime parity were verified through automated tests rather than additional live-device actions. These limitations remain explicit and are not represented as completed live-device verification. Live Beta data was not mutated for QA.
+
+### Sequential execution gate
+
+**RED-012:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-013 — Reports:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The RED-012 predecessor gate is removed. RED-013 may begin under the existing sequential authorization and its exact workflow scope. RED-014 and RED-015 remain gated by their immediate predecessor's owner approval. Do not execute tasks in parallel or skip review gates.
+
+All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
