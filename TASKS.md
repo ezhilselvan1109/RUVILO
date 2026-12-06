@@ -95,7 +95,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 
 **RED-014 evidence reference:** [QA report](docs/03-ui-ux/redesign/RED-014-IMPLEMENTATION-REPORT.md), submission §25 in [REDESIGN-APPROVAL-RECORD.md](docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md), regression suite [red014FullRegressionQa.test.tsx](tests/unit/redesign/red014FullRegressionQa.test.tsx), committed screenshots `docs/03-ui-ux/device-verification/red014_*.png`.
 
-**Governance note:** RED-003 through RED-013 are owner-approved. RED-014 regression and visual QA is completed (`APPROVAL_PENDING / OWNER_APPROVAL_PENDING`); RED-015 remains sequentially gated and has not started.
+**Governance note:** RED-003 through RED-014 are owner-approved. RED-015 (Documentation and Release Gate) is authorized and unblocked as the next sequential task; it has not started.
 
 ## Current UI Redesign Workflow
 
@@ -113,11 +113,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 10 | `RED-011 — Money and Income` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `b369b63fe5ddab16125e11152635b7ac704bc258`) |
 | 11 | `RED-012 — Expenses and Month Closing` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `551153a80891bb251d920fdf93df1cbf12766db2`) |
 | 12 | `RED-013 — Cash, Settings and Wave 4 Placeholders` | `COMPLETED` | `OWNER_APPROVED` (Option A missing-reference exception accepted; 2026-12-06) |
-| 13 | `RED-014 — Regression and Visual QA` | `COMPLETED` | `APPROVAL_PENDING` (`OWNER_APPROVAL_PENDING`) |
+| 13 | `RED-014 — Regression and Visual QA` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `7d4eb04acc76c59a127e3bc083999e0c95ace960`) |
 
-**Current workflow:** RED-003 through RED-013 completed and owner-approved → RED-014 `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING` → RED-015 remains gated.
+**Current workflow:** RED-003 through RED-014 completed and owner-approved → RED-015 `AUTHORIZED / UNBLOCKED / NOT_STARTED`.
 
-**Execution gate:** RED-014 is submitted for owner review. Do not start RED-015 until RED-014 is reviewed and explicitly owner-approved.
+**Execution gate:** RED-014 is explicitly owner-approved. RED-015 — Documentation and Release Gate — is the next authorized task; execute only its defined scope and retain the final owner sign-off gate.
 
 
 ## UI Redesign Sequential Authorization (2026-12-05)
@@ -133,8 +133,8 @@ The project owner has authorized the remaining redesign tasks `RED-007` through 
 | RED-011 | `AUTHORIZED` | Owner-approved (`b369b63fe5ddab16125e11152635b7ac704bc258`) |
 | RED-012 | `AUTHORIZED` | Owner-approved (`551153a80891bb251d920fdf93df1cbf12766db2`) |
 | RED-013 | `AUTHORIZED` | `COMPLETED / OWNER_APPROVED` (Option A accepted on 2026-12-06) |
-| RED-014 | `AUTHORIZED` | `COMPLETED / APPROVAL_PENDING` (`OWNER_APPROVAL_PENDING`) |
-| RED-015 | `BLOCKED` | Blocked until RED-014 is explicitly owner-approved |
+| RED-014 | `AUTHORIZED` | `COMPLETED / OWNER_APPROVED` (`2026-12-06`; implementation `7d4eb04acc76c59a127e3bc083999e0c95ace960`) |
+| RED-015 | `AUTHORIZED` | `UNBLOCKED / NOT_STARTED`; RED-014 owner-approved (`2026-12-06`) |
 
 Authorization does not mean implementation is started or approved. Complete one task at a time, submit its report and evidence, obtain explicit owner approval, and only then proceed to the next task. Follow the exact scope and dependencies in `docs/03-ui-ux/redesign/REDESIGN-WORKFLOW.md`. No parallel task execution or skipped review gates.
 
@@ -153,3 +153,18 @@ The project owner explicitly approved RED-013 and accepted Option A for the miss
 - RED-015 remains blocked until RED-014 is completed, reviewed, and explicitly owner-approved.
 
 This entry supersedes earlier RED-013 PENDING/BLOCKED status statements in this file. All existing project constraints and sequential execution rules remain active.
+
+
+## RED-014 Owner Approval — Current Governance Override (2026-12-06)
+
+The project owner explicitly approved RED-014 after reviewing the submitted regression and visual QA report, verification results, Android Release APK evidence, eleven OPPO A16 captures, and documented QA limitations.
+
+- RED-014: `COMPLETED / OWNER_APPROVED`.
+- Accepted implementation commit: `7d4eb04acc76c59a127e3bc083999e0c95ace960`.
+- Accepted report: `docs/03-ui-ux/redesign/RED-014-IMPLEMENTATION-REPORT.md`.
+- Accepted QA limitations: `DEF-014-002` real-device biometrics `NOT_VERIFIED`; `DEF-014-003` live Beta database mutation, populated data, onboarding wipe, and two-device backup/restore transfer were not physically executed; `F7-REV-003` cosmetic Reports pending-copy issue remains documented.
+- Reported verification accepted as submitted: TypeScript 0 errors; ESLint 0 warnings/errors; Jest 43/43 suites and 208/208 tests; Android arm64-v8a Release APK 47,297,918 bytes, SHA-256 `18EB3488A76FE676A7117DB138C97517CA1BB76937376F6B833A38924BD308AB`; eleven committed OPPO A16 captures.
+- `W4-F11` reports/exports and `W4-F12` Google Drive backup/restore remain `NOT_IMPLEMENTED`.
+- RED-015 — Documentation and Release Gate: `AUTHORIZED / UNBLOCKED / NOT_STARTED`.
+
+This entry supersedes earlier RED-014 approval-pending and RED-015 blocked statements in this file. All D1–D5 constraints and sequential execution rules remain active. RED-015 must complete its documentation synchronization and release gate, then be submitted for explicit final owner sign-off.
