@@ -68,11 +68,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | `RED-007` | Employee and Attendance | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-05`) | Owner explicitly accepted implementation commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`; RED-008 is unblocked |
 | `RED-008` | Salary Configuration and Templates | `COMPLETED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `43596a5b8dc8b7b8a19687f5182cf2eca53a2804` on `2026-12-06`; full Jest `37/37` suites / `171/171` tests, typecheck/lint pass, Android arm64 Release APK, OPPO A16 five live captures. Details, assignment and Dark Ledger test-verified rather than separately live-captured; limitations retained. RED-009 unblocked |
 | `RED-009` | Salary Advances | `COMPLETED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `5eea8693f668692c0a3a467130aeee7a5121318a` on `2026-12-06`; accepted submitted verification (38/38 suites, 178/178 tests, typecheck/lint clean, Android arm64 Release APK, four OPPO A16 Violet Light captures); live DB protection limits retained. RED-010 unblocked |
-| `RED-010` | Payroll | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` | Implementation submitted (`RED-010-IMPLEMENTATION-REPORT.md`); `39/39` Jest suites (`185/185` tests), `tsc=0`, `lint=0`, arm64 Release APK (`47,284,050` B), OPPO A16 read-only Violet Light captures; stopped cleanly before `RED-011` awaiting owner approval |
+| `RED-010` | Payroll | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner explicitly approved implementation commit `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`; accepted reported verification (39/39 Jest suites, 185/185 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only captures for Home/Payroll Periods/New Period sheet; populated detail, Salary Slip/FLAG_SECURE and Dark Ledger test-verified to protect live Beta DB. RED-011 unblocked |
 
 **RED-007 owner acceptance:** Explicitly approved by the project owner on `2026-12-05` after review of the implementation report on branch `ui-redesign`, commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`. See `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md` for scope, verification results, and known QA evidence limitations.
 
-**Current gate:** `RED-009 — Salary Advances` is **`COMPLETED` / `OWNER_APPROVED`**. `RED-010 — Payroll` implementation is complete and **`APPROVAL_PENDING` / `OWNER_APPROVAL_PENDING`**. `RED-011 — Money and Income` remains **`BLOCKED` / `NOT_STARTED`** until explicit owner approval of `RED-010`.
+**Current gate:** `RED-010 — Payroll` is **`COMPLETED` / `OWNER_APPROVED`**. `RED-011 — Money and Income` is **`AUTHORIZED` / `UNBLOCKED` / `NOT_STARTED`** and may begin under the sequential authorization.
 
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.  
 **RED-004 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-004-IMPLEMENTATION-REPORT.md), implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`.  
@@ -97,11 +97,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 6 | `RED-007 — Employee and Attendance` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-05`; implementation `743a4926caa615d6ebe4957cb650d8c7d4227e44`) |
 | 7 | `RED-008 — Salary Configuration and Templates` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `43596a5b8dc8b7b8a19687f5182cf2eca53a2804`) |
 | 8 | `RED-009 — Salary Advances` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `5eea8693f668692c0a3a467130aeee7a5121318a`) |
-| 9 | `RED-010 — Payroll` | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` (awaiting owner review before `RED-011`) |
+| 9 | `RED-010 — Payroll` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`) |
 
-**Current workflow:** RED-003 through RED-009 completed and owner-approved → RED-010 implementation completed (`APPROVAL_PENDING`) → RED-011 through RED-015 remain sequentially gated.
+**Current workflow:** RED-003 through RED-010 completed and owner-approved → RED-011 authorized and unblocked; RED-012 through RED-015 remain sequentially gated.
 
-**Execution gate:** RED-010 stopped cleanly at review gate. RED-011 onward remain gated until explicit owner approval of RED-010.
+**Execution gate:** RED-010 owner approval recorded. RED-011 is the sole next unblocked task; RED-012 onward remain gated by immediate predecessor approvals.
 
 
 ## UI Redesign Sequential Authorization (2026-12-05)
@@ -113,8 +113,8 @@ The project owner has authorized the remaining redesign tasks `RED-007` through 
 | RED-007 | `AUTHORIZED` | Owner-approved (`743a4926caa615d6ebe4957cb650d8c7d4227e44`) |
 | RED-008 | `AUTHORIZED` | Owner-approved (`43596a5b8dc8b7b8a19687f5182cf2eca53a2804`) |
 | RED-009 | `AUTHORIZED` | Owner-approved (`5eea8693f668692c0a3a467130aeee7a5121318a`) |
-| RED-010 | `AUTHORIZED` | Implementation complete (`APPROVAL_PENDING`) |
-| RED-011 | `AUTHORIZED` | Blocked until RED-010 is owner-approved |
+| RED-010 | `AUTHORIZED` | Owner-approved implementation (`b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`) |
+| RED-011 | `AUTHORIZED` | `UNBLOCKED / NOT_STARTED`; RED-010 owner-approved on `2026-12-06` |
 | RED-012 | `AUTHORIZED` | Blocked until RED-011 is owner-approved |
 | RED-013 | `AUTHORIZED` | Blocked until RED-012 is owner-approved |
 | RED-014 | `AUTHORIZED` | Blocked until RED-013 is owner-approved |
