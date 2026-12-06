@@ -76,6 +76,19 @@ import {
 } from '@features/payroll/repositories/PayrollRepository';
 import { PayrollUseCases } from '@features/payroll/use-cases/PayrollUseCases';
 import { OwnerUseCases } from '@features/owner/use-cases/OwnerUseCases';
+import {
+  SQLiteConsolidatedReportRepository,
+  type ConsolidatedReportRepository,
+} from '@features/reports/repositories/ConsolidatedReportRepository';
+import {
+  SQLiteReportQueryRepository,
+  type ReportQueryRepository,
+} from '@features/reports/repositories/ReportQueryRepository';
+import { LocalReportExporterAdapter } from '@features/reports/services/LocalReportExporterAdapter';
+import type { ReportFileExporterPort } from '@features/reports/services/ReportFileExporterPort';
+import { ExportReportUseCase } from '@features/reports/use-cases/ExportReportUseCase';
+import { GenerateBusinessReportUseCase } from '@features/reports/use-cases/GenerateBusinessReportUseCase';
+import { GenerateConsolidatedOwnerReportUseCase } from '@features/reports/use-cases/GenerateConsolidatedOwnerReportUseCase';
 import { RestoreCoordinator } from '@features/restore/use-cases/RestoreCoordinator';
 import { ApplicationSettingsRepository } from '@features/settings/repositories/ApplicationSettingsRepository';
 import { SecurityAndSettingsUseCases } from '@features/settings/use-cases/SecurityAndSettingsUseCases';
@@ -100,6 +113,9 @@ export interface AppContainer {
   readonly advanceRepo: AdvanceRepository;
   readonly payrollRepo: PayrollRepository;
   readonly dashboardSummaryRepo: DashboardSummaryQueryRepository;
+  readonly reportQueryRepo: ReportQueryRepository;
+  readonly consolidatedReportRepo: ConsolidatedReportRepository;
+  readonly reportExporter: ReportFileExporterPort;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
   readonly cryptoProvider: NativeCryptoProvider;
@@ -118,6 +134,9 @@ export interface AppContainer {
   readonly securityUseCases: SecurityAndSettingsUseCases;
   readonly getDashboardSnapshot: GetDashboardSnapshotUseCase;
   readonly getWorkspaceSummary: GetWorkspaceSummaryUseCase;
+  readonly generateBusinessReport: GenerateBusinessReportUseCase;
+  readonly generateConsolidatedOwnerReport: GenerateConsolidatedOwnerReportUseCase;
+  readonly exportReport: ExportReportUseCase;
   readonly backupCoordinator: BackupCoordinator;
   readonly restoreCoordinator: RestoreCoordinator;
   dispose(): Promise<void>;
@@ -196,6 +215,10 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const advanceRepo = new SQLiteAdvanceRepository(connection, txManager);
   const payrollRepo = new SQLitePayrollRepository(connection, txManager, advanceRepo);
   const dashboardSummaryRepo = new SQLiteDashboardSummaryQueryRepository(connection);
+  const reportQueryRepo = new SQLiteReportQueryRepository(connection);
+  const consolidatedReportRepo = new SQLiteConsolidatedReportRepository(connection);
+  const reportExporter = new LocalReportExporterAdapter(Paths.cache.uri);
+  void reportExporter.cleanupStaleReportExports().catch(() => 0);
   const attachmentStorage = new LocalAttachmentStorageService(
     Paths.document.uri,
     fs,
@@ -258,6 +281,9 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     advanceRepo,
     payrollRepo,
     dashboardSummaryRepo,
+    reportQueryRepo,
+    consolidatedReportRepo,
+    reportExporter,
     settingsRepo,
     backupHistoryRepo,
     cryptoProvider,
@@ -276,6 +302,11 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     securityUseCases,
     getDashboardSnapshot: new GetDashboardSnapshotUseCase(dashboardSummaryRepo),
     getWorkspaceSummary: new GetWorkspaceSummaryUseCase(ownerRepo, businessRepo, random16),
+    generateBusinessReport: new GenerateBusinessReportUseCase(reportQueryRepo),
+    generateConsolidatedOwnerReport: new GenerateConsolidatedOwnerReportUseCase(
+      consolidatedReportRepo
+    ),
+    exportReport: new ExportReportUseCase(reportExporter),
     backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
     restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),
     async dispose() {
@@ -288,6 +319,9 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     schemaVersion,
     dashboardSummaryRepoRegistered: Boolean(activeContainer.dashboardSummaryRepo),
     getDashboardSnapshotRegistered: Boolean(activeContainer.getDashboardSnapshot),
+    reportQueryRepoRegistered: Boolean(activeContainer.reportQueryRepo),
+    consolidatedReportRepoRegistered: Boolean(activeContainer.consolidatedReportRepo),
+    exportReportRegistered: Boolean(activeContainer.exportReport),
   });
 
   return activeContainer;
