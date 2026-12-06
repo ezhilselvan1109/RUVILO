@@ -572,3 +572,45 @@ The report records OPPO A16 read-only live UI hierarchy and dp-bounds verificati
 **RED-013 — Reports:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The RED-012 predecessor gate is removed. RED-013 may begin under the existing sequential authorization and its exact workflow scope. RED-014 and RED-015 remain gated by their immediate predecessor's owner approval. Do not execute tasks in parallel or skip review gates.
 
 All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
+
+
+
+## 23. RED-013 Implementation Submitted for Owner Review
+
+- **Task:** `RED-013 — Cash, Settings and Wave 4 Placeholder UI Redesign`
+- **Branch:** `ui-redesign`
+- **Implementation commit:** `95bb031a4c974969c63c47976244ffe966d52918`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-013-IMPLEMENTATION-REPORT.md`
+- **Submitted status:** `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING` *(Submitted for Project Owner review; NOT owner-approved.)*
+
+### Scope submitted for review
+
+- **Cash Adjustment (`SCR-20`):** Redesigned `CashAdjustmentScreen.tsx` using approved `RED-002` Violet Light / Dark Ledger tokens and `RED-003` shared primitives (`GradientHeader`, `PageSurface`, `MetricCard`, `FilterChipGroup`, `SegmentedControl`, `ListCard`, `KeyValueRow`, `TransactionRow`, `StateBanner`, `EmptyState`, `BottomSheetModal`, `ConfirmationModal`) while preserving `FR-CASH-001`–`002`, `OD-014` `CASH`-only drawer semantics, negative cash warnings, single active `OPENING_BALANCE` guard, `OD-007` closed-month guards & auditable reversal flows, `OD-001` archive read-only guards, `!isLocked` / `requestIdRef` fetch guards, and route contract `CashAdjustment`.
+- **Settings Hub (`SCR-27`):** Redesigned `SettingsHubScreen.tsx` per `reference_image/RUVILO Settings Hub Screens.png` (`PageSurface`, `SectionHeader`, `SettingsRow`, `SegmentedControl`, `ListCard`, `KeyValueRow`, `AppSwitch`, `SelectDropdown`, `StateBanner`, `BottomSheetModal`, `ConfirmationModal`), preserving Owner/Business navigation callbacks, `Income` & `Expense` Category sheets (`SALARY_PAYMENTS` protected), Appearance theme persistence (`Violet Light` <-> `Dark Ledger`), Security (`OD-009` PIN setup/change/disable, biometrics, auto-lock timeout, `FLAG_SECURE`, `Lock RUVILO Now`), `!isLocked` fetch guard, `Offline Encrypted Workspace Health` (`Local Data Encryption · Always Active` non-toggleable card + `Verify Crypto`), honest `Google Drive Backup & Restore · Wave 4 Pending` boundary, and tinted red `Reset All Local Data` checkbox confirmation guard.
+- **Wave 4 Placeholders & Boundary (`D5`):** Refined the existing `Reports` tab Wave 4 placeholder inside `WorkspaceShellScreen.tsx` (`Wave 4 Reports Module Pending`, `EmptyState`, architectural `KeyValueRow` boundary card) and added `Wave 4 Pending` backup notices on `SettingsHubScreen.tsx`. **`W4-F11` (`SCR-22`, `SCR-23`, `src/features/reports/`) and `W4-F12` (`SCR-24`–`SCR-26`, `SCR-28`) remain `NOT_IMPLEMENTED`.**
+
+### Verification & build results (reported implementation evidence)
+
+- **Hardcoded color audit (`CashAdjustmentScreen.tsx`, `SettingsHubScreen.tsx`, `WorkspaceShellScreen.tsx`):** `0` matches (`#[0-9a-fA-F]{3,8}` / `rgba?(`).
+- **TypeScript (`npm run typecheck`):** `tsc --noEmit` — `0` errors.
+- **ESLint (`npm run lint`):** `eslint "src/**/*.{ts,tsx}" "tests/**/*.{ts,tsx}"` — `0` errors/warnings.
+- **Jest full suite (`npx jest --runInBand`):** **`42/42` suites, `205/205` tests passing** *(including `tests/unit/features/cashAndSettingsScreensUi.test.tsx` `6/6`, `dashboardScreenUi.test.tsx` `13/13`, `appShellAndNavigation.test.tsx`, `cashPolicy.test.ts`, `cashManagement.test.ts`, and `wave1SecurityAndPolicy.test.ts`)*.
+- **Android Release Build (`ANDROID_HOME=R:\` + `expo prebuild --platform android --no-install` + `assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a`):** `BUILD SUCCESSFUL` (**47,297,382 bytes**, SHA-256 `D593E65575F3168E59576350BC43EBF08FDFB4DC93947959E18385129C80CEEB`).
+
+*(Note: These results reflect the submitted implementation evidence from commit `95bb031a4c974969c63c47976244ffe966d52918` and do not constitute independent owner verification.)*
+
+### Screenshot accessibility & physical QA limitations
+
+- **Screenshot accessibility status:** All `9` original unedited PNG captures from the live OPPO A16 (`CPH2269`, `LRDYR8SKTW6HFE4D`) verification pass have been preserved and committed under `docs/03-ui-ux/device-verification/red013_*.png` (`red013_home.png`, `red013_cash_adjustment_top.png`, `red013_cash_adjustment_scrolled.png`, `red013_cash_drawer_correction.png`, `red013_reports_pending.png`, `red013_settings_hub_top.png`, `red013_settings_hub_mid.png`, `red013_settings_hub_bottom.png`, `red013_settings_dark_ledger.png`) with portable repository-relative links in `RED-013-IMPLEMENTATION-REPORT.md`.
+- **Physical QA limitations retained:** Live device inspection on OPPO A16 was strictly read-only against the empty live `Beta` database (`0` cash adjustments, unconfigured App PIN). Creating or reversing cash adjustments on-device, populated `Cash Drawer Ledger` rows, `Detail` / `Reverse & Replace` sheets & `ConfirmationModal`, on-device `OD-007` closed-month date validation, PIN modal submission, live `Categories` modal mutations, live `Verify Crypto` trigger, `Reset All Local Data` execution, and Dark Ledger rendering on `CashAdjustmentScreen` / `Reports` tab were verified through automated UI and SQLite integration tests rather than mutating live `Beta`.
+
+### Owner decision requested — `SCR-20` Missing Reference Exception (`Rule 1` / `Rule 23`)
+
+- **`NO DEDICATED REFERENCE IMAGE AVAILABLE` for `SCR-20 — CashAdjustmentScreen`:** Confirmed across all `11` PNGs in `reference_image/`. Project Owner decision is requested prior to `RED-013` approval:
+  - **Option A:** Accept the missing-reference exception and approve `CashAdjustmentScreen` styled with the approved `RED-002` / `RED-003` Violet Light and Dark Ledger system.
+  - **Option B:** Supply a dedicated reference PNG for `SCR-20` under `reference_image/` for targeted layout updates.
+
+### Sequential execution gate
+
+- **`RED-013`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Owner review pending; NOT approved.)*
+- **`RED-014` (`Regression and Visual QA`) & `RED-015` (`Documentation and Release Gate`):** Remain **`BLOCKED` / `NOT_STARTED`** until explicit Project Owner approval of `RED-013`.
