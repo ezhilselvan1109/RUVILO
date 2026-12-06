@@ -1,3 +1,10 @@
+## 2026-12-06 — RED-014 Owner Approval
+
+- Recorded explicit Project Owner approval for RED-014 — Regression and Visual QA (accepted implementation commit `7d4eb04acc76c59a127e3bc083999e0c95ace960`).
+- Accepted the submitted evidence: TypeScript 0 errors, ESLint 0 warnings/errors, Jest 43/43 suites and 208/208 tests, Android arm64-v8a Release APK, and eleven OPPO A16 captures.
+- Retained documented QA limitations: real-device biometrics not verified; live Beta DB mutations, populated financial states, onboarding wipe, and two-device backup/restore transfer covered by automated tests rather than live Beta execution; cosmetic Reports pending-copy issue remains noted.
+- RED-015 — Documentation and Release Gate — is now authorized and unblocked as the next sequential task. Wave 4 reports/exports (`W4-F11`) and Google Drive backup/restore (`W4-F12`) remain `NOT_IMPLEMENTED`.
+
 ## 2026-12-06 — RED-013 Owner Approval
 
 - Owner explicitly approved RED-013 (Cash, Settings and Wave 4 Placeholders) and accepted Option A: no dedicated SCR-20 CashAdjustmentScreen reference image is available; the screen's use of the approved Violet Light / Dark Ledger system and shared primitives is accepted.
