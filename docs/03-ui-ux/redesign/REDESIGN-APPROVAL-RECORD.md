@@ -680,3 +680,37 @@ All D1–D5 constraints, schema v3, offline-first architecture, financial/busine
 
 - **`RED-014`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Owner review pending; NOT self-approved.)*
 - **`RED-015` (`Documentation and Release Gate`):** Remains **`BLOCKED / NOT_STARTED`** until explicit Project Owner approval of `RED-014`.
+
+
+## 26. RED-014 Owner Approval — Regression and Visual QA
+
+- **Task ID:** `RED-014 — Regression and Visual QA`
+- **Owner decision:** **APPROVED** — explicit Project Owner approval received on 2026-12-06.
+- **Accepted implementation commit:** `7d4eb04acc76c59a127e3bc083999e0c95ace960`
+- **Accepted report:** [RED-014-IMPLEMENTATION-REPORT.md](RED-014-IMPLEMENTATION-REPORT.md)
+- **Status:** **`COMPLETED / OWNER_APPROVED`**
+
+The owner accepts the submitted RED-014 implementation, regression results, Android arm64-v8a Release APK evidence, and eleven committed OPPO A16 screenshots. The reported verification is accepted as submitted; this approval does not claim an independent rerun.
+
+### Accepted verification evidence
+
+- TypeScript: `0` errors.
+- ESLint: `0` warnings/errors.
+- Jest: `43/43` suites and `208/208` tests passed.
+- Android arm64-v8a Release APK: `47,297,918` bytes; SHA-256 `18EB3488A76FE676A7117DB138C97517CA1BB76937376F6B833A38924BD308AB`.
+- Static audits: no hardcoded colors outside approved theme files; no employee avatar/initials placeholders; canonical five-tab navigation and `FIN-REC-001` separation retained.
+- Eleven unedited OPPO A16 screenshots are retained under `docs/03-ui-ux/device-verification/red014_*.png`.
+
+### QA limitations explicitly accepted
+
+- `DEF-014-002`: real-device biometric authentication remains `NOT_VERIFIED` because App Lock was Off on the live Beta device.
+- `DEF-014-003`: live Beta database mutation, populated financial data, fresh onboarding wipe, and two-device backup/restore transfer were not performed against the live Beta database; automated Jest/SQLite integration coverage was used to protect active device data.
+- `F7-REV-003`: cosmetic literal-backtick issue in Reports pending copy remains documented.
+
+These limitations are accepted as documented QA exceptions; they are not represented as physically verified. The approval does not authorize or claim Wave 4 features: `W4-F11` reports/exports and `W4-F12` Google Drive backup/restore remain `NOT_IMPLEMENTED`.
+
+### Sequential execution gate
+
+- **RED-014:** `COMPLETED / OWNER_APPROVED`.
+- **RED-015 — Documentation and Release Gate:** **AUTHORIZED / UNBLOCKED / NOT_STARTED**. It may now begin within its exact approved workflow scope.
+- No parallel execution or scope expansion is authorized. Preserve all D1–D5 constraints, schema v3, offline-first architecture, financial/business rules, owner/business isolation, route contracts, security, and backup/restore boundaries.
