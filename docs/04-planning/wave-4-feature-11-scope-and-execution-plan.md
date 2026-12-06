@@ -300,7 +300,7 @@ Sequence respects bottom-up `ADR-006` dependencies: **(1) Architecture & decisio
 
 ## 17. Project Owner Decision Resolution — 2026-12-06
 
-The Project Owner explicitly approved W4-F2, approved the W4-F11 scope, and resolved W4-F11-Q1 through W4-F11-Q4 on 2026-12-06. The canonical decision record is [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
+The Project Owner explicitly approved W4-F2, approved the W4-F11 scope and selected the Q1–Q4 options; the separate SCR-22 transaction-row drilldown subdecision remains open on 2026-12-06. The canonical decision record is [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
 
 | Decision | Approved choice |
 |---|---|
