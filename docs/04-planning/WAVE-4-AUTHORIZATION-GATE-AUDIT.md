@@ -1,7 +1,7 @@
 # RUVILO — Wave 4 Authorization Gate & Compatibility Audit (`W4-F2` & `W4-F11`)
 
 - **Audit Date:** `2026-12-06`
-- **Outcome State:** **`WAVE_4_DECISIONS_SYNCHRONIZED / OWNER_DECISION_REQUIRED`**
+- **Outcome State:** **`WAVE_4_DECISIONS_SYNCHRONIZED / START_AUTHORIZATION_REQUIRED`**
 - **Scope:** Documentation synchronization, `W4-F2` dependency contract revalidation, and read-only technical preflight compatibility audit for `W4-F11` *(zero source, test, schema, migration, navigation, or dependency modifications executed)*
 
 ---
@@ -41,7 +41,7 @@ Recorded in [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md):
 | `W4-F11` Scope (`SCR-22`, `SCR-23`) | `APPROVE` *(exclusions & `schema v3` fixed)* | `SCOPE_APPROVED` |
 | `W4-F11-Q1` — PDF Engine | **Option A:** `expo-print` + `expo-sharing` for PDF; pure-TS RFC 4180 CSV | `APPROVED` *(install deferred until `F11-T01` start authorization)* |
 | `W4-F11-Q2` — Export Delivery | **Both:** Android Share Sheet + Save to Device / Downloads | `APPROVED` |
-| `W4-F11-Q3` — Navigation | **Reports tab:** Business + Consolidated modes inside existing `Reports` tab | `APPROVED` *(with `SCR-22` drilldown subdecision **OPEN**)* |
+| `W4-F11-Q3` — Navigation | **Reports tab:** Business + Consolidated modes inside existing `Reports` tab; SCR-22 Option B uses existing detail routes | `APPROVED` |
 | `W4-F11-Q4` — `FLAG_SECURE` | **YES:** Honor `security.flagSecureEnabled` when viewing Salary/Payroll reports | `APPROVED` |
 | `W4-F12` — Google Drive Backup & Restore | Excluded from `W4-F11` | `NOT_IMPLEMENTED / NOT_AUTHORIZED` |
 
@@ -55,7 +55,7 @@ Recorded in [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md):
 | [wave-4-feature-11-scope-and-execution-plan.md](wave-4-feature-11-scope-and-execution-plan.md) | Stale pre-approval middle sections (`§4`, `§9`, `§13`, `§15`, `§16`) updated to reflect `Q1`–`Q4` decisions, `W4-F2` approval, `SCR-22` drilldown (APPROVED — Option B), and `PENDING / AUDIT REQUIRED` preflight state alongside preserved `§17`. |
 | [wave-4-feature-breakdown.md](wave-4-feature-breakdown.md) | `W4-F11` dependency rationale (`§2`) and planned task summary (`ExportReportUseCase`) synchronized with `wave-4-owner-decision-record.md` and this audit; `W4-F2` and `W4-F12` scopes preserved. |
 | [f2-t06-dashboard-final-completion-report.md](../05-testing/f2-t06-dashboard-final-completion-report.md) | **Verified unchanged:** already carries `COMPLETED / OWNER_APPROVED (2026-12-06)` and `§17` resolution while preserving all `§14` QA/technical limitations. |
-| [TASKS.md](../../TASKS.md) | `WAVE-4` and `W4-F11-SCOPE` rows verified and linked to this audit with explicit `OWNER_DECISION_REQUIRED` / `PENDING / AUDIT REQUIRED` / `START_AUTHORIZATION_REQUIRED` / `W4-F12 NOT_AUTHORIZED` separation. |
+| [TASKS.md](../../TASKS.md) | `WAVE-4` and `W4-F11-SCOPE` rows synchronized with SCR-22 Option B approval, `PENDING / AUDIT REQUIRED` technical preflight, `START_AUTHORIZATION_REQUIRED`, and `W4-F12 NOT_AUTHORIZED` separation. |
 | [CHANGELOG.md](../../CHANGELOG.md) | Updated cleanly under `2026-12-06 — Wave 4 Owner Decisions` referencing this audit and exact Wave 4 gate statuses without duplicating approval sections. |
 
 ---
@@ -104,9 +104,9 @@ Revalidated directly against `dev` `HEAD` (`91148e0`) source files:
 
 ---
 
-## 8. Remaining Open Owner Decision (`OWNER_DECISION_REQUIRED`)
+## 8. SCR-22 Transaction-Row Decision — RESOLVED
 
-While `W4-F11-Q1` through `W4-F11-Q4` are resolved, one subdecision under `Q3` remains **OPEN (`OWNER_DECISION_REQUIRED`)** and must be decided by the Project Owner before `F11-T01` starts:
+The Project Owner resolved the remaining SCR-22 transaction-row behavior decision on 2026-12-06:
 
 - **`SCR-22` Transaction-Row Drilldown Behavior — APPROVED: Option B (2026-12-06).** Tapping eligible `SCR-22` detail rows navigates to existing `RootStack` detail screens ([types.ts](../../src/navigation/types.ts)): `IncomeDetail` (`{ incomeId }`), `ExpenseDetail` (`{ expenseId }`), and `SalarySlip` (`{ payrollItemId }`). No new route or route-contract change is authorized. `ARCHIVED` business read-only protections on target detail screens remain unchanged.
 
@@ -150,7 +150,7 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 | `W4-F11 scope` | **`SCOPE_APPROVED`** | `SCR-22`, `SCR-23`, and `Q1`–`Q4` (`Option A`, `Both`, `Reports tab`, `FLAG_SECURE YES`) approved. |
 | `W4-F11 SCR-22 drilldown` | **`APPROVED — OPTION B`** | Eligible rows navigate to existing `IncomeDetail` / `ExpenseDetail` / `SalarySlip` routes; no new routes; archived-business protections unchanged. |
 | `W4-F11 technical preflight` | **`PENDING / AUDIT REQUIRED`** | Static SDK 55 & Android audit completed here; live package installation (`expo-print`, `expo-sharing`), `expo prebuild`, and device export runtime checks pending `F11-T01` authorization. |
-| `W4-F11 implementation` | **`NOT_STARTED / START_AUTHORIZATION_REQUIRED`** | `src/features/reports/` does not exist; awaits `SCR-22` drilldown decision + explicit start instruction. |
+| `W4-F11 implementation` | **`NOT_STARTED / START_AUTHORIZATION_REQUIRED`** | `src/features/reports/` does not exist; awaits live technical preflight and separate explicit start instruction. |
 | `W4-F12` | **`NOT_IMPLEMENTED / NOT_AUTHORIZED`** | Google Drive Backup & Restore remains strictly out of scope and untouched. |
 
-**Final Gate Result:** **`WAVE_4_DECISIONS_SYNCHRONIZED / OWNER_DECISION_REQUIRED`**
+**Final Gate Result:** **`WAVE_4_DECISIONS_SYNCHRONIZED / START_AUTHORIZATION_REQUIRED`**
