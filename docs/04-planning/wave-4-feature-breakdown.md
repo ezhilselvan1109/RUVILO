@@ -69,7 +69,7 @@ Per [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning
 
 - W4-F2 (F2-T01–F2-T06): COMPLETED / OWNER_APPROVED.
 - W4-F11: SCOPE_APPROVED; Q1 Option A (expo-print + expo-sharing PDF, pure-TypeScript CSV), Q2 Both (Share Sheet + Save to Downloads), Q3 Reports-tab Business / Consolidated mode, and Q4 FLAG_SECURE when enabled.
-- W4-F11 implementation has not been authorized to start. It remains NOT_STARTED / START_AUTHORIZATION_REQUIRED pending technical preflight and a separate explicit start instruction.
+- W4-F11 implementation has not been authorized to start. It remains NOT_STARTED / START_AUTHORIZATION_REQUIRED pending the SCR-22 transaction-row drilldown decision, technical preflight, and a separate explicit start instruction.
 - W4-F12 remains NOT_IMPLEMENTED and out of scope.
 
 Canonical decision record: [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
