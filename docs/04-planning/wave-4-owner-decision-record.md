@@ -101,4 +101,4 @@ Until the remaining technical preflight and separate start-authorization gates a
 | W4-F11 implementation start | Not granted in this decision | START_AUTHORIZATION_REQUIRED |
 | W4-F12 | Excluded | NOT_IMPLEMENTED |
 
-- **Companion Audit & Technical Preflight Record:** [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md) *(records static SDK/dependency/manifest compatibility audit, `W4-F2` dependency contract revalidation, and remaining pre-`F11-T01` live preflight & `SCR-22` drilldown gates)*.
+- **Companion Audit & Technical Preflight Record:** [WAVE-4-AUTHORIZATION-GATE-AUDIT.md](WAVE-4-AUTHORIZATION-GATE-AUDIT.md) *(records static SDK/dependency/manifest compatibility audit, `W4-F2` dependency contract revalidation, approved SCR-22 Option B behavior, and remaining pre-`F11-T01` live technical preflight gate)*.
