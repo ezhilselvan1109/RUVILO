@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
@@ -13,12 +13,19 @@ import {
   AppSwitch,
   BottomSheetModal,
   ConfirmationModal,
+  KeyValueRow,
   ListCard,
+  PageSurface,
+  SectionHeader,
+  SegmentedControl,
   SelectDropdown,
+  SettingsRow,
+  StateBanner,
+  StatusPill,
   ToastBanner,
 } from '@shared/components';
-import { StatusPill } from '@shared/components/StatusPill';
 import { useAppTheme } from '@theme/theme';
+import type { ThemeMode } from '@theme/tokens';
 
 interface CategoryItem {
   readonly id: string;
@@ -82,6 +89,7 @@ export function SettingsHubScreen({
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
 
   // Category manager state
@@ -89,6 +97,7 @@ export function SettingsHubScreen({
   const [categoryKind, setCategoryKind] = useState<'INCOME' | 'EXPENSE'>('EXPENSE');
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [newCatName, setNewCatName] = useState('');
+  const [catError, setCatError] = useState<string | null>(null);
   const [catBusy, setCatBusy] = useState(false);
 
   // Reset confirmation
@@ -187,12 +196,14 @@ export function SettingsHubScreen({
   const handleOpenCategories = async (kind: 'INCOME' | 'EXPENSE') => {
     setCategoryKind(kind);
     setNewCatName('');
+    setCatError(null);
     setShowCategorySheet(true);
     await loadCategories(kind);
   };
 
   const handleSubmitPinSheet = async () => {
     if (pinBusy || !pinSheetMode) return;
+    setPinError(null);
     setPinBusy(true);
     try {
       const sec = getAppContainer().securityUseCases;
@@ -222,11 +233,13 @@ export function SettingsHubScreen({
       setConfirmPin('');
       await loadSettingsState();
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Operation failed.';
+      setPinError(msg);
       setToast({
         visible: true,
         tone: 'error',
         title: 'Security Action Failed',
-        message: err instanceof Error ? err.message : 'Operation failed.',
+        message: msg,
       });
     } finally {
       setPinBusy(false);
@@ -271,24 +284,27 @@ export function SettingsHubScreen({
   };
 
   const handleToggleTheme = async (light: boolean) => {
-    const nextMode = light ? 'light' : 'dark';
+    const nextMode: ThemeMode = light ? 'light' : 'dark';
     setThemeMode(nextMode);
     await getAppContainer().securityUseCases.saveThemeMode(nextMode);
   };
 
   const handleCreateCategory = async () => {
     if (catBusy || !newCatName.trim()) return;
+    setCatError(null);
     setCatBusy(true);
     try {
       await getAppContainer().securityUseCases.createCustomCategory(categoryKind, newCatName.trim());
       setNewCatName('');
       await loadCategories(categoryKind);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not add category.';
+      setCatError(msg);
       setToast({
         visible: true,
         tone: 'error',
         title: 'Category Error',
-        message: err instanceof Error ? err.message : 'Could not add category.',
+        message: msg,
       });
     } finally {
       setCatBusy(false);
@@ -297,17 +313,20 @@ export function SettingsHubScreen({
 
   const handleToggleCategory = async (item: CategoryItem) => {
     if (catBusy) return;
+    setCatError(null);
     setCatBusy(true);
     try {
       const nextStatus = item.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
       await getAppContainer().securityUseCases.toggleCategoryStatus(categoryKind, item.id, nextStatus);
       await loadCategories(categoryKind);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Cannot modify protected category.';
+      setCatError(msg);
       setToast({
         visible: true,
         tone: 'warning',
         title: 'Protected Category',
-        message: err instanceof Error ? err.message : 'Cannot modify protected category.',
+        message: msg,
       });
     } finally {
       setCatBusy(false);
@@ -335,186 +354,324 @@ export function SettingsHubScreen({
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}>
-      <ToastBanner
-        visible={toast.visible}
-        tone={toast.tone}
-        title={toast.title}
-        message={toast.message}
-        onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
-      />
+    <PageSurface scrollable overlapHeader={false} surfaceTone="background" safeBottom={false}>
+      {toast.visible ? (
+        <ToastBanner
+          visible
+          tone={toast.tone}
+          title={toast.title}
+          message={toast.message}
+          onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
+        />
+      ) : null}
 
-      {/* Workspace Profiles & Businesses */}
-      <ListCard padding="md">
+      {/* Section 1: Owner & Business Management */}
+      <View style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title="Settings & Workspace"
+          subtitle={`${activeOwnerName ?? 'None'} · ${activeBusinessName ? `${activeBusinessName} (${activeCurrency})` : 'No Active Business'}`}
+        />
+
+        <SettingsRow
+          icon="user"
+          title="Owner Profile"
+          subtitle={activeOwnerName ? `Signed in locally as ${activeOwnerName}` : 'Update owner details'}
+          onPress={onEditActiveOwner}
+          testID="settings-edit-owner-row"
+        />
+
+        <SettingsRow
+          icon="users"
+          title="Switch Owner"
+          subtitle="Switch isolated owner workspace on this phone"
+          badgeText={`${ownerCount}`}
+          badgeTone="neutral"
+          onPress={onOpenOwnerSwitcher}
+          testID="settings-switch-owner-row"
+        />
+
+        <SettingsRow
+          icon="building"
+          title="Business Management"
+          subtitle={
+            activeBusinessName
+              ? `Active: ${activeBusinessName} (${activeCurrency})`
+              : 'Select or create a business workspace'
+          }
+          badgeText={`${businessCount} Active`}
+          badgeTone="info"
+          onPress={onOpenBusinessSwitcher}
+          testID="settings-switch-business-row"
+        />
+
+        {activeBusinessId ? (
+          <SettingsRow
+            icon="edit"
+            title="Edit or Archive Business"
+            subtitle="Update business details or archive history (OD-001)"
+            badgeText="Active"
+            badgeTone="success"
+            onPress={() => onEditActiveBusiness(activeBusinessId)}
+            testID="settings-edit-business-row"
+          />
+        ) : null}
+      </View>
+
+      {/* Business Categories */}
+      {activeBusinessId ? (
         <View style={{ gap: tokens.spacing.sm }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-            Owner & Business Management
-          </Text>
-          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            Active: {activeOwnerName ?? 'None'} · {activeBusinessName ? `${activeBusinessName} (${activeCurrency})` : 'No Active Business'}
-          </Text>
-          <View style={styles.btnPair}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="Switch Owner" variant="outline" onPress={onOpenOwnerSwitcher} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppButton title="Edit Owner" variant="secondary" onPress={onEditActiveOwner} />
-            </View>
-          </View>
-          <View style={styles.btnPair}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="Switch Business" variant="outline" onPress={onOpenBusinessSwitcher} />
-            </View>
-            {activeBusinessId ? (
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Edit / Archive Biz"
-                  variant="secondary"
-                  onPress={() => onEditActiveBusiness(activeBusinessId)}
-                />
-              </View>
-            ) : null}
-          </View>
+          <SectionHeader
+            title="Business Categories"
+            subtitle={`Income and expense categories scoped to ${activeBusinessName ?? 'active business'}`}
+          />
+          <SettingsRow
+            icon="wallet"
+            title="Income Categories"
+            subtitle="Manage custom and default income categories"
+            onPress={() => {
+              handleOpenCategories('INCOME').catch(() => undefined);
+            }}
+            testID="settings-income-categories-row"
+          />
+          <SettingsRow
+            icon="sliders"
+            title="Expense Categories"
+            subtitle="Manage expense categories (Salary Payments protected)"
+            onPress={() => {
+              handleOpenCategories('EXPENSE').catch(() => undefined);
+            }}
+            testID="settings-expense-categories-row"
+          />
         </View>
-      </ListCard>
+      ) : null}
 
-      {/* Security & App Lock (OD-009) */}
-      <ListCard padding="md">
-        <View style={{ gap: tokens.spacing.sm }}>
-          <View style={styles.rowBetween}>
-            <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-              Security & App Lock (OD-009)
-            </Text>
+      {/* Section 2: Appearance */}
+      <View style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title="Appearance"
+          subtitle="Persists per device installation offline"
+        />
+        <ListCard padding="md">
+          <View style={{ gap: tokens.spacing.sm }}>
+            <View style={styles.rowBetween}>
+              <Text
+                style={{
+                  color: tokens.colors.textPrimary,
+                  fontSize: tokens.typography.body.fontSize,
+                  fontWeight: '700',
+                }}
+              >
+                Display Theme
+              </Text>
+              <StatusPill
+                label={mode === 'light' ? 'Violet Light' : 'Dark Ledger'}
+                tone={mode === 'light' ? 'info' : 'neutral'}
+              />
+            </View>
+            <SegmentedControl<ThemeMode>
+              testID="settings-theme-selector"
+              value={mode}
+              onChange={(nextMode) => {
+                handleToggleTheme(nextMode === 'light').catch(() => undefined);
+              }}
+              options={[
+                { label: 'Violet Light', value: 'light', testID: 'settings-theme-light' },
+                { label: 'Dark Ledger', value: 'dark', testID: 'settings-theme-dark' },
+              ]}
+            />
+          </View>
+        </ListCard>
+      </View>
+
+      {/* Section 3: App Security & Privacy (OD-009) */}
+      <View style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title="Security & App Lock (OD-009)"
+          subtitle="Local Android Keystore PIN, biometrics, and task-switcher privacy"
+          rightSlot={
             <StatusPill
               label={pinEnabled ? 'PIN Active' : 'PIN Off'}
               tone={pinEnabled ? 'success' : 'neutral'}
             />
-          </View>
+          }
+        />
 
-          {!pinEnabled ? (
-            <AppButton
-              title="Enable Optional App Lock PIN"
-              variant="primary"
-              onPress={() => setPinSheetMode('setup')}
+        <ListCard padding="md">
+          <View style={{ gap: tokens.spacing.sm }}>
+            {!pinEnabled ? (
+              <AppButton
+                title="Enable Optional App Lock PIN"
+                variant="primary"
+                onPress={() => {
+                  setPinError(null);
+                  setPinSheetMode('setup');
+                }}
+                testID="settings-enable-pin-btn"
+              />
+            ) : (
+              <View style={{ gap: tokens.spacing.sm }}>
+                <View style={styles.btnPair}>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      title="Change PIN"
+                      variant="secondary"
+                      onPress={() => {
+                        setPinError(null);
+                        setPinSheetMode('change');
+                      }}
+                      testID="settings-change-pin-btn"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      title="Disable Lock"
+                      variant="outline"
+                      onPress={() => {
+                        setPinError(null);
+                        setPinSheetMode('disable');
+                      }}
+                      testID="settings-disable-pin-btn"
+                    />
+                  </View>
+                </View>
+                <AppButton
+                  title="Lock RUVILO Now"
+                  variant="outline"
+                  onPress={() => setLocked(true)}
+                  testID="settings-lock-now-btn"
+                />
+              </View>
+            )}
+
+            <AppSwitch
+              label="Biometric Unlock (Android)"
+              description={
+                biometricAvailable
+                  ? 'Use fingerprint or biometrics with local PIN fallback.'
+                  : 'Enroll fingerprint/biometrics in Android settings to activate.'
+              }
+              value={biometricEnabled}
+              onValueChange={handleToggleBiometrics}
+              testID="settings-biometric-switch"
             />
-          ) : (
-            <View style={styles.btnPair}>
-              <View style={{ flex: 1 }}>
-                <AppButton title="Change PIN" variant="secondary" onPress={() => setPinSheetMode('change')} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton title="Disable Lock" variant="outline" onPress={() => setPinSheetMode('disable')} />
-              </View>
-            </View>
-          )}
 
-          <AppSwitch
-            label="Biometric Unlock (Android)"
-            description={
-              biometricAvailable
-                ? 'Use fingerprint or biometrics with local PIN fallback.'
-                : 'Enroll fingerprint/biometrics in Android settings to activate.'
-            }
-            value={biometricEnabled}
-            onValueChange={handleToggleBiometrics}
-          />
+            <SelectDropdown
+              label="Auto-Lock Timeout"
+              value={autoLockSeconds}
+              options={TIMEOUT_OPTIONS}
+              onSelect={handleSelectTimeout}
+              disabled={!pinEnabled}
+              testID="settings-autolock-select"
+            />
 
-          <SelectDropdown
-            label="Auto-Lock Timeout"
-            value={autoLockSeconds}
-            options={TIMEOUT_OPTIONS}
-            onSelect={handleSelectTimeout}
-            disabled={!pinEnabled}
-          />
+            <AppSwitch
+              label="Screen Privacy Guard"
+              description="Hide sensitive financial screens from Android task switcher previews."
+              value={flagSecure}
+              onValueChange={handleToggleFlagSecure}
+              testID="settings-flag-secure-switch"
+            />
+          </View>
+        </ListCard>
+      </View>
 
-          <AppSwitch
-            label="Screen Privacy Guard"
-            description="Hide sensitive financial screens from Android task switcher previews."
-            value={flagSecure}
-            onValueChange={handleToggleFlagSecure}
-          />
+      {/* Section 4: Data Security, Backup Boundary & Workspace Health */}
+      <View style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title="Offline Encrypted Workspace Health"
+          subtitle="Mandatory SQLCipher local storage & backup readiness"
+        />
 
-          {pinEnabled ? (
-            <AppButton title="Lock RUVILO Now" variant="outline" onPress={() => setLocked(true)} />
-          ) : null}
-        </View>
-      </ListCard>
+        <SettingsRow
+          icon="shield"
+          title="Local Data Encryption"
+          subtitle="SQLCipher AES encryption is always enabled on this device"
+          badgeText="Always Active"
+          badgeTone="success"
+          testID="settings-sqlcipher-row"
+        />
 
-      {/* Appearance & Categories */}
-      <ListCard padding="md">
-        <View style={{ gap: tokens.spacing.sm }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-            Appearance & Business Categories
-          </Text>
-          <AppSwitch
-            label={mode === 'light' ? 'Theme: Violet Light' : 'Theme: Dark Ledger'}
-            description="Persists per device installation offline."
-            value={mode === 'light'}
-            onValueChange={handleToggleTheme}
-          />
-          {activeBusinessId ? (
-            <View style={styles.btnPair}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Income Categories"
-                  variant="outline"
-                  onPress={() => handleOpenCategories('INCOME')}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Expense Categories"
-                  variant="outline"
-                  onPress={() => handleOpenCategories('EXPENSE')}
-                />
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </ListCard>
-
-      {/* Offline Encrypted Workspace Health */}
-      <ListCard padding="md">
-        <View style={{ gap: tokens.spacing.sm }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-            Offline Encrypted Workspace Health
-          </Text>
-          <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-            Owners: {ownerCount} · Active Businesses for Owner: {businessCount}
-          </Text>
-          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            SQLCipher {sqlCipherVersion ?? 'unknown'} · Schema v{schemaVersion ?? 0} ·{' '}
-            {getAppContainer().backupCoordinator.getCryptoProviderName()}
-          </Text>
-          {cryptoReport ? (
-            <Text style={{ color: tokens.colors.success, fontSize: 12 }}>
-              Verified: PBKDF2 600k median {cryptoReport.pbkdf2MedianMs} ms · RVBAK2 PASS
+        <ListCard padding="md">
+          <View style={{ gap: tokens.spacing.sm }}>
+            <Text style={{ color: tokens.colors.textSecondary, fontSize: tokens.typography.captionSm.fontSize }}>
+              {`Owners: ${ownerCount} · Active Businesses for Owner: ${businessCount}`}
             </Text>
-          ) : null}
-          <AppButton
-            title={cryptoBusy ? 'Verifying...' : 'Verify Crypto'}
-            variant="secondary"
-            loading={cryptoBusy}
-            onPress={handleVerifyNativeCrypto}
-            testID="settings-verify-crypto-btn"
-          />
-        </View>
-      </ListCard>
+            <KeyValueRow
+              label="SQLCipher Engine"
+              value={sqlCipherVersion ?? 'unknown'}
+            />
+            <KeyValueRow
+              label="Database Schema"
+              value={`v${schemaVersion ?? 0}`}
+            />
+            <KeyValueRow
+              label="Crypto Provider"
+              value={getAppContainer().backupCoordinator.getCryptoProviderName()}
+              showDivider={false}
+            />
+            {cryptoReport ? (
+              <StateBanner
+                kind="success"
+                title="Native Cryptography Verified"
+                description={`Verified: PBKDF2 600k median ${cryptoReport.pbkdf2MedianMs} ms · RVBAK2 PASS`}
+              />
+            ) : null}
+            <AppButton
+              title={cryptoBusy ? 'Verifying...' : 'Verify Crypto'}
+              variant="secondary"
+              loading={cryptoBusy}
+              onPress={handleVerifyNativeCrypto}
+              testID="settings-verify-crypto-btn"
+            />
+          </View>
+        </ListCard>
 
-      {/* Danger Zone */}
-      <ListCard padding="md">
-        <View style={{ gap: tokens.spacing.sm }}>
-          <Text style={{ color: tokens.colors.error, fontSize: 16, fontWeight: '700' }}>
-            Danger Zone
+        <SettingsRow
+          icon="cloudUpload"
+          title="Google Drive Backup & Restore"
+          subtitle="Encrypted Drive snapshots, recovery vault & restore wizard arrive in Wave 4 (W4-F12). SQLite remains primary local storage."
+          badgeText="Wave 4 Pending"
+          badgeTone="neutral"
+          testID="settings-backup-pending-row"
+        />
+
+        <StateBanner
+          kind="info"
+          title="Wave 4 Backup & Restore Pending (W4-F12)"
+          description="This build works 100% offline using local encrypted SQLite/SQLCipher. Google Drive backup & restore UI (SCR-24–SCR-26) is not enabled yet and never performs real-time cloud sync."
+          testID="settings-backup-pending-banner"
+        />
+      </View>
+
+      {/* Section 5: Danger Zone */}
+      <View style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title="Danger Zone"
+          subtitle="Irreversible local device data reset"
+        />
+        <SettingsRow
+          danger
+          icon="trash"
+          title="Reset All Local Data"
+          subtitle="Permanently erase all local owners, businesses, transactions, settings, and App Lock credentials from this device."
+          onPress={() => setShowResetConfirm(true)}
+          testID="settings-reset-data-row"
+        />
+      </View>
+
+      {/* Footer Workspace Status */}
+      <ListCard padding="sm" variant="tinted">
+        <View style={styles.rowBetween}>
+          <Text
+            style={{
+              color: tokens.colors.textSecondary,
+              fontSize: tokens.typography.captionSm.fontSize,
+              fontWeight: '700',
+            }}
+          >
+            RUVILO · Offline First · Schema v{schemaVersion ?? 0}
           </Text>
-          <Text style={{ color: tokens.colors.textMuted, fontSize: 12, lineHeight: 17 }}>
-            Permanently erase all local owners, businesses, transactions, settings, and App Lock credentials from this device.
-          </Text>
-          <AppButton
-            title="Reset All Local Data"
-            variant="destructive"
-            onPress={() => setShowResetConfirm(true)}
-          />
+          <StatusPill label="Offline Ready" tone="success" />
         </View>
       </ListCard>
 
@@ -529,52 +686,63 @@ export function SettingsHubScreen({
               : 'Disable App Lock'
         }
         subtitle="Salted PBKDF2-HMAC-SHA256 stored strictly in Android Keystore"
+        maxHeightRatio={0.85}
         onClose={() => {
           setPinSheetMode(null);
           setCurrentPin('');
           setNewPin('');
           setConfirmPin('');
+          setPinError(null);
         }}
       >
-        {pinSheetMode === 'change' || pinSheetMode === 'disable' ? (
-          <AppInput
-            label="Current App PIN"
-            value={currentPin}
-            onChangeText={setCurrentPin}
-            keyboardType="number-pad"
-            maxLength={6}
-            secureTextEntry
-            required
+        <View style={{ gap: tokens.spacing.sm }}>
+          {pinError ? (
+            <StateBanner kind="error" title="PIN Action Failed" description={pinError} />
+          ) : null}
+          {pinSheetMode === 'change' || pinSheetMode === 'disable' ? (
+            <AppInput
+              label="Current App PIN"
+              value={currentPin}
+              onChangeText={setCurrentPin}
+              keyboardType="number-pad"
+              maxLength={6}
+              secureTextEntry
+              required
+              testID="settings-current-pin-input"
+            />
+          ) : null}
+          {pinSheetMode === 'setup' || pinSheetMode === 'change' ? (
+            <>
+              <AppInput
+                label="New 4–6 Digit PIN"
+                value={newPin}
+                onChangeText={setNewPin}
+                keyboardType="number-pad"
+                maxLength={6}
+                secureTextEntry
+                required
+                testID="settings-new-pin-input"
+              />
+              <AppInput
+                label="Confirm New PIN"
+                value={confirmPin}
+                onChangeText={setConfirmPin}
+                keyboardType="number-pad"
+                maxLength={6}
+                secureTextEntry
+                required
+                testID="settings-confirm-pin-input"
+              />
+            </>
+          ) : null}
+          <AppButton
+            title={pinSheetMode === 'disable' ? 'Verify & Disable App Lock' : 'Save Encrypted PIN'}
+            variant={pinSheetMode === 'disable' ? 'destructive' : 'primary'}
+            loading={pinBusy}
+            onPress={handleSubmitPinSheet}
+            testID="settings-submit-pin-btn"
           />
-        ) : null}
-        {pinSheetMode === 'setup' || pinSheetMode === 'change' ? (
-          <>
-            <AppInput
-              label="New 4–6 Digit PIN"
-              value={newPin}
-              onChangeText={setNewPin}
-              keyboardType="number-pad"
-              maxLength={6}
-              secureTextEntry
-              required
-            />
-            <AppInput
-              label="Confirm New PIN"
-              value={confirmPin}
-              onChangeText={setConfirmPin}
-              keyboardType="number-pad"
-              maxLength={6}
-              secureTextEntry
-              required
-            />
-          </>
-        ) : null}
-        <AppButton
-          title={pinSheetMode === 'disable' ? 'Verify & Disable App Lock' : 'Save Encrypted PIN'}
-          variant={pinSheetMode === 'disable' ? 'destructive' : 'primary'}
-          loading={pinBusy}
-          onPress={handleSubmitPinSheet}
-        />
+        </View>
       </BottomSheetModal>
 
       {/* Categories Sheet */}
@@ -582,14 +750,19 @@ export function SettingsHubScreen({
         visible={showCategorySheet}
         title={categoryKind === 'INCOME' ? 'Income Categories' : 'Expense Categories'}
         subtitle={activeBusinessName ? `Scoped to ${activeBusinessName}` : undefined}
+        maxHeightRatio={0.85}
         onClose={() => setShowCategorySheet(false)}
       >
         <View style={{ gap: tokens.spacing.sm }}>
+          {catError ? (
+            <StateBanner kind="error" title="Category Notice" description={catError} />
+          ) : null}
           <AppInput
             label={`New ${categoryKind === 'INCOME' ? 'Income' : 'Expense'} Category`}
             value={newCatName}
             onChangeText={setNewCatName}
             placeholder="e.g. Packaging Materials"
+            testID="settings-new-category-input"
           />
           <AppButton
             title="+ Add Custom Category"
@@ -597,20 +770,27 @@ export function SettingsHubScreen({
             loading={catBusy}
             disabled={!newCatName.trim()}
             onPress={handleCreateCategory}
+            testID="settings-add-category-btn"
           />
         </View>
 
-        <View style={{ gap: 8, marginTop: 8 }}>
+        <View style={{ gap: tokens.spacing.sm, marginTop: tokens.spacing.sm }}>
           {categories.map((cat) => {
             const isProtected = cat.systemCode === 'SALARY_PAYMENTS';
             return (
               <ListCard key={cat.id} padding="sm">
                 <View style={styles.rowBetween}>
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '600' }}>
+                    <Text
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: tokens.typography.bodySmall.fontSize,
+                        fontWeight: '600',
+                      }}
+                    >
                       {cat.name}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={styles.pillRow}>
                       <StatusPill
                         label={cat.status === 'ACTIVE' ? 'Active' : 'Inactive'}
                         tone={cat.status === 'ACTIVE' ? 'success' : 'neutral'}
@@ -622,6 +802,7 @@ export function SettingsHubScreen({
                     <AppButton
                       title={cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
                       variant="outline"
+                      size="md"
                       fullWidth={false}
                       disabled={catBusy}
                       onPress={() => handleToggleCategory(cat)}
@@ -648,12 +829,14 @@ export function SettingsHubScreen({
         loading={resetBusy}
         onCancel={() => setShowResetConfirm(false)}
         onConfirm={handleConfirmReset}
+        testID="settings-reset-confirm-modal"
       />
-    </ScrollView>
+    </PageSurface>
   );
 }
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   btnPair: { flexDirection: 'row', gap: 8 },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

@@ -1,14 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
@@ -26,23 +17,47 @@ import {
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   BottomSheetModal,
   ConfirmationModal,
   CurrencyInput,
   DatePickerField,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
   MetricCard,
+  PageSurface,
+  SectionHeader,
+  SegmentedControl,
+  StateBanner,
   StatusPill,
   ToastBanner,
   TransactionRow,
+  type FilterChipOption,
 } from '@shared/components';
 import { formatDisplayIsoDate, formatSignedCurrency } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CashAdjustment'>;
+type ReversalMode = 'reverse' | 'replace';
+
+const ADJUSTMENT_TYPE_OPTIONS: ReadonlyArray<FilterChipOption<CashAdjustmentType>> =
+  CASH_ADJUSTMENT_TYPE_META.map((opt) => ({
+    value: opt.value,
+    label: opt.label,
+    testID: `cash-type-${opt.value}`,
+  }));
+
+const REPLACEMENT_TYPE_OPTIONS: ReadonlyArray<FilterChipOption<CashAdjustmentType>> =
+  CASH_ADJUSTMENT_TYPE_META.map((opt) => ({
+    value: opt.value,
+    label: opt.label,
+    testID: `cash-rep-type-${opt.value}`,
+  }));
 
 export function CashAdjustmentScreen({ navigation, route }: Props) {
   const { tokens } = useAppTheme();
@@ -50,6 +65,12 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
+
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
+  const requestIdRef = useRef(0);
 
   const [loading, setLoading] = useState(true);
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
@@ -91,7 +112,8 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
   }>({ visible: false, tone: 'info', title: '' });
 
   const loadData = useCallback(async () => {
-    if (!activeOwnerId || !activeBusinessId) {
+    const requestId = ++requestIdRef.current;
+    if (isLocked || !activeOwnerId || !activeBusinessId) {
       setItems([]);
       setLoading(false);
       return;
@@ -102,6 +124,9 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
       const res = await getAppContainer().cashUseCases.listCashAdjustments({
         includeReversed: showReversed,
       });
+      if (requestIdRef.current !== requestId || useSessionStore.getState().isLocked) {
+        return;
+      }
       setIsArchivedBusiness(res.isArchivedBusiness);
       setItems(res.items);
       setActiveCount(res.activeCount);
@@ -112,6 +137,7 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
         setFormType((prev) => (prev === 'OPENING_BALANCE' ? 'OWNER_DEPOSIT' : prev));
       }
     } catch (err) {
+      if (requestIdRef.current !== requestId) return;
       setToast({
         visible: true,
         tone: 'error',
@@ -119,13 +145,33 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
         message: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
-  }, [activeOwnerId, activeBusinessId, showReversed, route.params?.initialType]);
+  }, [isLocked, activeOwnerId, activeBusinessId, showReversed, route.params?.initialType]);
 
   useEffect(() => {
     loadData().catch(() => undefined);
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadData]);
+
+  useEffect(() => {
+    if (typeof navigation.addListener !== 'function') return;
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
+      loadData().catch(() => undefined);
+    });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
+  }, [navigation, loadData]);
 
   // Keep locked directions aligned on type change
   useEffect(() => {
@@ -172,7 +218,8 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
         visible: true,
         tone: 'success',
         title: `${getCashAdjustmentTypeLabel(saved.adjustmentType)} Saved`,
-        message: 'Physical Cash Balance updated (excluded from Operating Surplus & Cash-Basis Net Profit).',
+        message:
+          'Physical Cash Balance updated (excluded from Operating Surplus & Cash-Basis Net Profit).',
       });
     } catch (err) {
       setToast({
@@ -276,179 +323,107 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
   const lockedRepDirection = getLockedDirectionForType(repType);
   const isNegativeBalance = physicalCashPaise < 0;
 
+  const selectedTypeHelper = useMemo(
+    () => CASH_ADJUSTMENT_TYPE_META.find((m) => m.value === formType)?.helperText ?? '',
+    [formType]
+  );
+
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      {/* Top Bar */}
-      <View
-        style={[
-          styles.headerBar,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Money Overview"
-          onPress={() => navigation.goBack()}
-          style={[styles.backBtn, { minHeight: tokens.minTouchTargetDp }]}
-          testID="cash-adjustment-back-btn"
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 16, fontWeight: '700' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.root, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar barStyle="light-content" backgroundColor={tokens.colors.primaryGradient[0]} />
+      ) : null}
 
-        <View style={{ flex: 1 }}>
-          <Text
-            numberOfLines={1}
-            style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}
-          >
-            Cash Adjustments
-          </Text>
-          <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            {activeBusinessName ?? 'Business'} · CASH Drawer Only ({activeCurrency})
-          </Text>
-        </View>
+      <GradientHeader
+        title="Cash Adjustments"
+        subtitle={`${activeBusinessName ?? 'Business'} · CASH Drawer Only (${activeCurrency})`}
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Back to Money Overview"
+        rightSlot={<StatusPill label="Cash Only" tone="success" />}
+        testID="cash-adjustment-header"
+      />
 
-        <StatusPill label="Cash Only" tone="success" />
-      </View>
-
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'android' ? undefined : 'padding'}
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            padding: tokens.spacing.md,
-            gap: tokens.spacing.md,
-            paddingBottom: 36,
-          }}
-        >
-          {toast.visible ? (
-            <ToastBanner
-              visible
-              tone={toast.tone}
-              title={toast.title}
-              message={toast.message}
-              onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
-            />
-          ) : null}
-
-          {/* OD-014 Non-P&L Notice */}
+      <PageSurface scrollable keyboardAware safeBottom surfaceTone="background">
+        {toast.visible ? (
           <ToastBanner
             visible
-            tone="info"
-            title="Excluded from Operating Surplus & Cash-Basis Net Profit (OD-014)"
-            message="Opening cash, owner till deposits, withdrawals, and drawer corrections strictly adjust physical CASH only and never change business P&L."
+            tone={toast.tone}
+            title={toast.title}
+            message={toast.message}
+            onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
           />
+        ) : null}
 
-          {isArchivedBusiness ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Archived Business (OD-001)"
-              message="This business is read-only. Historical cash drawer entries can be inspected, not added or reversed."
+        <StateBanner
+          kind="info"
+          title="Excluded from Operating Surplus & Cash-Basis Net Profit (OD-014)"
+          description="Opening cash, owner till deposits, withdrawals, and drawer corrections strictly adjust physical CASH only and never change business P&L."
+          testID="cash-od014-banner"
+        />
+
+        {isArchivedBusiness ? (
+          <StateBanner
+            kind="archived"
+            title="Archived Business (OD-001)"
+            description="This business is read-only. Historical cash drawer entries can be inspected, not added or reversed."
+            testID="cash-archived-banner"
+          />
+        ) : null}
+
+        {isNegativeBalance ? (
+          <ToastBanner
+            visible
+            tone="warning"
+            title="Negative Physical Cash Balance"
+            message={`Current drawer balance is ${formatMinorUnits(physicalCashPaise, activeCurrency)}. Record Opening Cash Balance or an Owner Deposit if cash is physically present.`}
+          />
+        ) : null}
+
+        {loading ? (
+          <LoadingSkeleton variant="detail" count={2} />
+        ) : (
+          <>
+            <MetricCard
+              title="Physical Cash Balance"
+              formattedAmount={formatMinorUnits(physicalCashPaise, activeCurrency)}
+              subtitle={`${activeCount} active cash adjustment${activeCount === 1 ? '' : 's'} · Opening Cash: ${hasActiveOpening ? 'Set (Active)' : 'Not Set'}`}
+              badgeText={isNegativeBalance ? 'Below Zero' : 'Cash Drawer'}
+              badgeTone={isNegativeBalance ? 'warning' : 'success'}
+              tint={isNegativeBalance ? 'warning' : 'primary'}
+              iconName="wallet"
+              accentColor={isNegativeBalance ? tokens.colors.warning : undefined}
+              testID="cash-adjustment-balance-card"
             />
-          ) : null}
 
-          {isNegativeBalance ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Negative Physical Cash Balance"
-              message={`Current drawer balance is ${formatMinorUnits(physicalCashPaise, activeCurrency)}. Record Opening Cash Balance or an Owner Deposit if cash is physically present.`}
-            />
-          ) : null}
+            {!isArchivedBusiness ? (
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Record Cash Drawer Movement"
+                  subtitle="Physical till entry (CASH only · OD-014)"
+                  rightSlot={<StatusPill label="CASH Only" tone="neutral" />}
+                />
 
-          {loading ? (
-            <LoadingSkeleton variant="detail" count={2} />
-          ) : (
-            <>
-              <MetricCard
-                title="Physical Cash Balance"
-                formattedAmount={formatMinorUnits(physicalCashPaise, activeCurrency)}
-                subtitle={`${activeCount} active cash adjustment${activeCount === 1 ? '' : 's'} · Opening Cash: ${hasActiveOpening ? 'Set (Active)' : 'Not Set'}`}
-                badgeText={isNegativeBalance ? 'Below Zero' : 'Cash Drawer'}
-                badgeTone={isNegativeBalance ? 'warning' : 'success'}
-                accentColor={isNegativeBalance ? tokens.colors.warning : tokens.colors.channels.cash}
-                testID="cash-adjustment-balance-card"
-              />
-
-              {/* Add Cash Drawer Movement Form */}
-              {!isArchivedBusiness ? (
                 <ListCard padding="md">
-                  <View style={{ gap: 12 }}>
-                    <View style={styles.rowBetween}>
-                      <Text
-                        style={{
-                          color: tokens.colors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: '700',
-                        }}
-                      >
-                        Record Cash Drawer Movement
-                      </Text>
-                      <StatusPill label="CASH Only" tone="neutral" />
-                    </View>
-
-                    {/* Adjustment Type Selector */}
-                    <View style={{ gap: 6 }}>
+                  <View style={{ gap: tokens.spacing.mdCompact }}>
+                    <View style={{ gap: tokens.spacing.xs }}>
                       <Text
                         style={{
                           color: tokens.colors.textSecondary,
-                          fontSize: 13,
+                          fontSize: tokens.typography.label.fontSize,
                           fontWeight: '600',
                         }}
                       >
                         Adjustment Type *
                       </Text>
-                      <View style={styles.chipWrap}>
-                        {CASH_ADJUSTMENT_TYPE_META.map((opt) => {
-                          const selected = formType === opt.value;
-                          return (
-                            <Pressable
-                              key={opt.value}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected }}
-                              testID={`cash-type-${opt.value}`}
-                              onPress={() => setFormType(opt.value)}
-                              style={[
-                                styles.chip,
-                                {
-                                  minHeight: tokens.minTouchTargetDp,
-                                  borderRadius: tokens.radius.pill,
-                                  borderColor: selected
-                                    ? tokens.colors.primary
-                                    : tokens.colors.border,
-                                  backgroundColor: selected
-                                    ? tokens.colors.surfaceElevated
-                                    : tokens.colors.surface,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  color: selected
-                                    ? tokens.colors.primary
-                                    : tokens.colors.textPrimary,
-                                  fontSize: 13,
-                                  fontWeight: selected ? '700' : '600',
-                                }}
-                              >
-                                {opt.label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                        {
-                          CASH_ADJUSTMENT_TYPE_META.find((m) => m.value === formType)
-                            ?.helperText
-                        }
+                      <FilterChipGroup
+                        options={ADJUSTMENT_TYPE_OPTIONS}
+                        value={formType}
+                        onChange={setFormType}
+                        testID="cash-type-group"
+                      />
+                      <Text style={{ color: tokens.colors.textMuted, fontSize: tokens.typography.captionSm.fontSize }}>
+                        {selectedTypeHelper}
                       </Text>
                     </View>
 
@@ -461,12 +436,11 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                       />
                     ) : null}
 
-                    {/* Direction Indicator / Toggle */}
-                    <View style={{ gap: 6 }}>
+                    <View style={{ gap: tokens.spacing.xs }}>
                       <Text
                         style={{
                           color: tokens.colors.textSecondary,
-                          fontSize: 13,
+                          fontSize: tokens.typography.label.fontSize,
                           fontWeight: '600',
                         }}
                       >
@@ -478,8 +452,8 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                             styles.lockedDirBox,
                             {
                               borderColor: tokens.colors.border,
-                              backgroundColor: tokens.colors.surfaceElevated,
-                              borderRadius: tokens.radius.md,
+                              backgroundColor: tokens.colors.surfaceTint,
+                              borderRadius: tokens.radius.medium,
                             },
                           ]}
                         >
@@ -491,54 +465,34 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                             }
                             tone={lockedFormDirection === 'INFLOW' ? 'success' : 'danger'}
                           />
-                          <Text style={{ color: tokens.colors.textMuted, fontSize: 12, flex: 1 }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textSecondary,
+                              fontSize: tokens.typography.captionSm.fontSize,
+                              flex: 1,
+                            }}
+                          >
                             Direction is locked for {getCashAdjustmentTypeLabel(formType)}
                           </Text>
                         </View>
                       ) : (
-                        <View style={styles.rowGap}>
-                          {(['INFLOW', 'OUTFLOW'] as const).map((dir) => {
-                            const selected = formDirection === dir;
-                            return (
-                              <Pressable
-                                key={dir}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected }}
-                                testID={`cash-dir-${dir}`}
-                                onPress={() => setFormDirection(dir)}
-                                style={[
-                                  styles.dirChip,
-                                  {
-                                    minHeight: tokens.minTouchTargetDp,
-                                    borderRadius: tokens.radius.md,
-                                    borderColor: selected
-                                      ? dir === 'INFLOW'
-                                        ? tokens.colors.success
-                                        : tokens.colors.error
-                                      : tokens.colors.border,
-                                    backgroundColor: selected
-                                      ? tokens.colors.surfaceElevated
-                                      : tokens.colors.surface,
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={{
-                                    color: selected
-                                      ? dir === 'INFLOW'
-                                        ? tokens.colors.success
-                                        : tokens.colors.error
-                                      : tokens.colors.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: '700',
-                                  }}
-                                >
-                                  {dir === 'INFLOW' ? '+ Inflow (Count Up)' : '− Outflow (Shortage)'}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
+                        <SegmentedControl<CashDirection>
+                          testID="cash-dir-toggle"
+                          value={formDirection}
+                          onChange={setFormDirection}
+                          options={[
+                            {
+                              label: '+ Inflow (Count Up)',
+                              value: 'INFLOW',
+                              testID: 'cash-dir-INFLOW',
+                            },
+                            {
+                              label: '− Outflow (Shortage)',
+                              value: 'OUTFLOW',
+                              testID: 'cash-dir-OUTFLOW',
+                            },
+                          ]}
+                        />
                       )}
                     </View>
 
@@ -559,11 +513,19 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                       required
                       error={
                         selectedDateClosedMonth
-                          ? `Month ${formDate.slice(0, 7)} is CLOSED (OD-007). Reopen month in SCR-21 or select an open date.`
+                          ? `Month ${formDate.slice(0, 7)} is CLOSED (OD-007). Reopen month in Closed Periods or select an open date.`
                           : undefined
                       }
                       testID="cash-adjustment-date-input"
                     />
+
+                    {selectedDateClosedMonth ? (
+                      <StateBanner
+                        kind="readonly"
+                        title={`Month ${formDate.slice(0, 7)} Is Closed (OD-007)`}
+                        description="Direct cash adjustments in a closed month are blocked. Select an open date or reopen the month in Closed Periods."
+                      />
+                    ) : null}
 
                     <AppInput
                       label="Notes (Optional)"
@@ -590,80 +552,62 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                     />
                   </View>
                 </ListCard>
-              ) : null}
+              </View>
+            ) : null}
 
-              {/* Cash Drawer Ledger History */}
-              <ListCard padding="md">
-                <View style={{ gap: 10 }}>
-                  <View style={styles.rowBetween}>
-                    <Text
-                      style={{
-                        color: tokens.colors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: '700',
+            <View style={{ gap: tokens.spacing.sm }}>
+              <SectionHeader
+                title={`Cash Drawer Ledger (${items.length})`}
+                subtitle={showReversed ? 'Active and reversed movements' : 'Active movements only'}
+                rightSlot={
+                  <AppButton
+                    title={showReversed ? 'Hide Reversed' : 'Show Reversed'}
+                    variant="outline"
+                    size="md"
+                    fullWidth={false}
+                    onPress={() => setShowReversed((v) => !v)}
+                    testID="cash-toggle-reversed-btn"
+                  />
+                }
+              />
+
+              {items.length === 0 ? (
+                <EmptyState
+                  icon="wallet"
+                  title="No Cash Adjustments Yet"
+                  description="Set your Opening Cash Balance or record Owner Deposits, Withdrawals, or Drawer Corrections."
+                />
+              ) : (
+                <View style={{ gap: tokens.spacing.sm }}>
+                  {items.map((item) => (
+                    <TransactionRow
+                      key={item.id}
+                      title={item.notes || getCashAdjustmentTypeLabel(item.adjustmentType)}
+                      categoryName={getCashAdjustmentTypeLabel(item.adjustmentType)}
+                      dateIso={item.adjustmentDate}
+                      amountPaise={item.amountPaise}
+                      currencyCode={activeCurrency}
+                      direction={item.direction}
+                      paymentMethod="CASH"
+                      statusBadge={
+                        item.status === 'REVERSED'
+                          ? 'REVERSED'
+                          : item.isClosedMonth
+                            ? 'CLOSED_MONTH'
+                            : undefined
+                      }
+                      onPress={() => {
+                        handleSelectRow(item).catch(() => undefined);
                       }}
-                    >
-                      Cash Drawer Ledger ({items.length})
-                    </Text>
-
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setShowReversed((v) => !v)}
-                      style={[
-                        styles.filterBtn,
-                        {
-                          minHeight: tokens.minTouchTargetDp,
-                          borderColor: tokens.colors.border,
-                          borderRadius: tokens.radius.sm,
-                        },
-                      ]}
-                      testID="cash-toggle-reversed-btn"
-                    >
-                      <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '700' }}>
-                        {showReversed ? 'Hide Reversed' : 'Show Reversed'}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  {items.length === 0 ? (
-                    <EmptyState
-                      iconGlyph="₹"
-                      title="No Cash Adjustments Yet"
-                      description="Set your Opening Cash Balance or record Owner Deposits, Withdrawals, or Drawer Corrections."
+                      testID={`cash-row-${item.id}`}
                     />
-                  ) : (
-                    <View style={{ gap: 8 }}>
-                      {items.map((item) => (
-                        <TransactionRow
-                          key={item.id}
-                          title={item.notes || getCashAdjustmentTypeLabel(item.adjustmentType)}
-                          categoryName={getCashAdjustmentTypeLabel(item.adjustmentType)}
-                          dateIso={item.adjustmentDate}
-                          amountPaise={item.amountPaise}
-                          currencyCode={activeCurrency}
-                          direction={item.direction}
-                          paymentMethod="CASH"
-                          statusBadge={
-                            item.status === 'REVERSED'
-                              ? 'REVERSED'
-                              : item.isClosedMonth
-                                ? 'CLOSED_MONTH'
-                                : undefined
-                          }
-                          onPress={() => {
-                            handleSelectRow(item).catch(() => undefined);
-                          }}
-                          testID={`cash-row-${item.id}`}
-                        />
-                      ))}
-                    </View>
-                  )}
+                  ))}
                 </View>
-              </ListCard>
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+              )}
+            </View>
+          </>
+        )}
+      </PageSurface>
 
       {/* Detail & Controlled Reversal Bottom Sheet */}
       <BottomSheetModal
@@ -678,6 +622,7 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
             ? `CASH Only · ${formatDisplayIsoDate(selectedDetail.adjustmentDate)}`
             : undefined
         }
+        maxHeightRatio={0.9}
         onClose={() => {
           if (!reverseBusy) setSelectedDetail(null);
         }}
@@ -685,68 +630,121 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
         {detailLoading || !selectedDetail ? (
           <LoadingSkeleton variant="detail" count={1} />
         ) : (
-          <View style={{ gap: 12 }}>
-            <View style={styles.rowBetween}>
-              <Text
-                style={{
-                  color:
-                    selectedDetail.direction === 'INFLOW'
-                      ? tokens.colors.success
-                      : tokens.colors.error,
-                  fontSize: 22,
-                  fontWeight: '700',
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {formatSignedCurrency(
-                  selectedDetail.amountPaise,
-                  selectedDetail.direction,
-                  activeCurrency
-                )}
-              </Text>
-              <StatusPill
-                label={selectedDetail.status === 'REVERSED' ? 'Reversed' : 'Active'}
-                tone={selectedDetail.status === 'REVERSED' ? 'danger' : 'success'}
-              />
-            </View>
+          <View style={{ gap: tokens.spacing.mdCompact }}>
+            <ListCard padding="md" variant="tinted">
+              <View style={styles.rowBetween}>
+                <View style={styles.heroAmountCol}>
+                  <Text
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                      fontWeight: '600',
+                    }}
+                  >
+                    Drawer Impact (Non-P&L)
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={{
+                      color:
+                        selectedDetail.status === 'REVERSED'
+                          ? tokens.colors.textMuted
+                          : selectedDetail.direction === 'INFLOW'
+                            ? tokens.colors.success
+                            : tokens.colors.error,
+                      fontSize: tokens.typography.headingLg.fontSize,
+                      fontWeight: '700',
+                      fontVariant: ['tabular-nums'],
+                      textDecorationLine:
+                        selectedDetail.status === 'REVERSED' ? 'line-through' : 'none',
+                    }}
+                  >
+                    {formatSignedCurrency(
+                      selectedDetail.amountPaise,
+                      selectedDetail.direction,
+                      activeCurrency
+                    )}
+                  </Text>
+                </View>
+                <StatusPill
+                  label={selectedDetail.status === 'REVERSED' ? 'Reversed' : 'Active'}
+                  tone={selectedDetail.status === 'REVERSED' ? 'danger' : 'success'}
+                />
+              </View>
+            </ListCard>
 
-            <View style={{ gap: 4 }}>
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                Payment Method: CASH (Non-P&L Drawer Adjustment)
-              </Text>
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                Notes: {selectedDetail.notes ?? 'None'}
-              </Text>
+            <ListCard padding="sm">
+              <KeyValueRow label="Payment Method" value="CASH (Non-P&L Drawer)" />
+              <KeyValueRow
+                label="Adjustment Date"
+                value={formatDisplayIsoDate(selectedDetail.adjustmentDate)}
+              />
+              <KeyValueRow label="Notes" value={selectedDetail.notes ?? 'None'} showDivider={Boolean(selectedDetail.reversesId)} />
               {selectedDetail.reversesId ? (
-                <Text style={{ color: tokens.colors.info, fontSize: 12, fontWeight: '600' }}>
-                  Replaces prior adjustment ID: {selectedDetail.reversesId}
-                </Text>
+                <KeyValueRow
+                  label="Replaces Entry ID"
+                  value={selectedDetail.reversesId}
+                  valueTone="info"
+                  showDivider={false}
+                />
               ) : null}
-              {selectedDetail.status === 'REVERSED' ? (
-                <View
-                  style={[
-                    styles.auditBox,
-                    {
-                      borderColor: tokens.colors.border,
-                      backgroundColor: tokens.colors.surfaceElevated,
-                      borderRadius: tokens.radius.md,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: tokens.colors.error, fontSize: 12, fontWeight: '700' }}>
+            </ListCard>
+
+            {selectedDetail.status === 'REVERSED' ? (
+              <View
+                style={[
+                  styles.auditBox,
+                  {
+                    borderColor: tokens.colors.error,
+                    backgroundColor: tokens.colors.errorBg,
+                    borderRadius: tokens.radius.card,
+                  },
+                ]}
+              >
+                <View style={styles.auditHeader}>
+                  <AppIcon name="warning" size={16} color={tokens.colors.error} />
+                  <Text
+                    style={{
+                      color: tokens.colors.error,
+                      fontSize: tokens.typography.label.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
                     Reversed Audit Reason: {selectedDetail.reversalReason}
                   </Text>
-                  {selectedDetail.replacementRecord ? (
-                    <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                      Replaced by {getCashAdjustmentTypeLabel(selectedDetail.replacementRecord.adjustmentType)} ({formatSignedCurrency(selectedDetail.replacementRecord.amountPaise, selectedDetail.replacementRecord.direction, activeCurrency)} on {selectedDetail.replacementRecord.adjustmentDate})
-                    </Text>
-                  ) : null}
                 </View>
-              ) : null}
-            </View>
+                {selectedDetail.replacementRecord ? (
+                  <Text
+                    style={{
+                      color: tokens.colors.textSecondary,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    Replaced by{' '}
+                    {getCashAdjustmentTypeLabel(selectedDetail.replacementRecord.adjustmentType)} (
+                    {formatSignedCurrency(
+                      selectedDetail.replacementRecord.amountPaise,
+                      selectedDetail.replacementRecord.direction,
+                      activeCurrency
+                    )}{' '}
+                    on {selectedDetail.replacementRecord.adjustmentDate})
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
             {selectedDetail.status === 'ACTIVE' && !isArchivedBusiness ? (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: tokens.spacing.sm }}>
+                {selectedDetail.isClosedMonth ? (
+                  <StateBanner
+                    kind="readonly"
+                    title="Closed Accounting Month (OD-007)"
+                    description="Direct edits are blocked. Use an auditable reversal (or Reverse & Replace) with a mandatory written reason."
+                  />
+                ) : null}
+
                 <AppInput
                   label="Reversal Audit Reason *"
                   value={reverseReason}
@@ -756,159 +754,84 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
                   testID="cash-reversal-reason-input"
                 />
 
-                <View style={styles.rowGap}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setReplaceMode(false)}
-                    style={[
-                      styles.dirChip,
-                      {
-                        minHeight: tokens.minTouchTargetDp,
-                        borderRadius: tokens.radius.md,
-                        borderColor: !replaceMode ? tokens.colors.primary : tokens.colors.border,
-                        backgroundColor: !replaceMode
-                          ? tokens.colors.surfaceElevated
-                          : tokens.colors.surface,
-                      },
-                    ]}
-                    testID="cash-mode-reverse-only"
-                  >
-                    <Text
-                      style={{
-                        color: !replaceMode ? tokens.colors.primary : tokens.colors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: '700',
-                      }}
-                    >
-                      Reverse Only
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setReplaceMode(true)}
-                    style={[
-                      styles.dirChip,
-                      {
-                        minHeight: tokens.minTouchTargetDp,
-                        borderRadius: tokens.radius.md,
-                        borderColor: replaceMode ? tokens.colors.primary : tokens.colors.border,
-                        backgroundColor: replaceMode
-                          ? tokens.colors.surfaceElevated
-                          : tokens.colors.surface,
-                      },
-                    ]}
-                    testID="cash-mode-reverse-replace"
-                  >
-                    <Text
-                      style={{
-                        color: replaceMode ? tokens.colors.primary : tokens.colors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: '700',
-                      }}
-                    >
-                      Reverse & Replace
-                    </Text>
-                  </Pressable>
-                </View>
+                <SegmentedControl<ReversalMode>
+                  testID="cash-reversal-mode-toggle"
+                  value={replaceMode ? 'replace' : 'reverse'}
+                  onChange={(nextMode) => setReplaceMode(nextMode === 'replace')}
+                  options={[
+                    {
+                      label: 'Reverse Only',
+                      value: 'reverse',
+                      testID: 'cash-mode-reverse-only',
+                    },
+                    {
+                      label: 'Reverse & Replace',
+                      value: 'replace',
+                      testID: 'cash-mode-reverse-replace',
+                    },
+                  ]}
+                />
 
                 {replaceMode ? (
-                  <View style={{ gap: 8 }}>
-                    <View style={styles.chipWrap}>
-                      {CASH_ADJUSTMENT_TYPE_META.map((opt) => {
-                        const selected = repType === opt.value;
-                        return (
-                          <Pressable
-                            key={opt.value}
-                            accessibilityRole="button"
-                            onPress={() => setRepType(opt.value)}
-                            style={[
-                              styles.chip,
-                              {
-                                minHeight: tokens.minTouchTargetDp,
-                                borderRadius: tokens.radius.pill,
-                                borderColor: selected
-                                  ? tokens.colors.primary
-                                  : tokens.colors.border,
-                                backgroundColor: selected
-                                  ? tokens.colors.surfaceElevated
-                                  : tokens.colors.surface,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={{
-                                color: selected
-                                  ? tokens.colors.primary
-                                  : tokens.colors.textPrimary,
-                                fontSize: 12,
-                                fontWeight: '600',
-                              }}
-                            >
-                              {opt.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                  <ListCard padding="sm" variant="tinted">
+                    <View style={{ gap: tokens.spacing.sm }}>
+                      <Text
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: tokens.typography.label.fontSize,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Replacement CASH Entry
+                      </Text>
+
+                      <FilterChipGroup
+                        options={REPLACEMENT_TYPE_OPTIONS}
+                        value={repType}
+                        onChange={setRepType}
+                      />
+
+                      {lockedRepDirection === null ? (
+                        <SegmentedControl<CashDirection>
+                          value={repDirection}
+                          onChange={setRepDirection}
+                          options={[
+                            { label: '+ Inflow', value: 'INFLOW' },
+                            { label: '− Outflow', value: 'OUTFLOW' },
+                          ]}
+                        />
+                      ) : null}
+
+                      <CurrencyInput
+                        label="Replacement Amount"
+                        amountPaise={repAmountPaise}
+                        onChangePaise={setRepAmountPaise}
+                        currencyCode={activeCurrency}
+                        allowZero={false}
+                        required
+                        testID="cash-replacement-amount-input"
+                      />
+
+                      <DatePickerField
+                        label="Replacement Date (Must be open month)"
+                        valueIsoDate={repDate}
+                        onChangeIsoDate={setRepDate}
+                        required
+                        testID="cash-replacement-date-input"
+                      />
+
+                      <AppInput
+                        label="Replacement Notes"
+                        value={repNotes}
+                        onChangeText={setRepNotes}
+                        maxLength={240}
+                      />
                     </View>
-
-                    {lockedRepDirection === null ? (
-                      <View style={styles.rowGap}>
-                        {(['INFLOW', 'OUTFLOW'] as const).map((dir) => (
-                          <Pressable
-                            key={dir}
-                            accessibilityRole="button"
-                            onPress={() => setRepDirection(dir)}
-                            style={[
-                              styles.dirChip,
-                              {
-                                minHeight: tokens.minTouchTargetDp,
-                                borderRadius: tokens.radius.md,
-                                borderColor:
-                                  repDirection === dir
-                                    ? tokens.colors.primary
-                                    : tokens.colors.border,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: tokens.colors.textPrimary, fontSize: 12, fontWeight: '700' }}>
-                              {dir}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    ) : null}
-
-                    <CurrencyInput
-                      label="Replacement Amount"
-                      amountPaise={repAmountPaise}
-                      onChangePaise={setRepAmountPaise}
-                      currencyCode={activeCurrency}
-                      allowZero={false}
-                      required
-                      testID="cash-replacement-amount-input"
-                    />
-
-                    <DatePickerField
-                      label="Replacement Date (Must be open month)"
-                      valueIsoDate={repDate}
-                      onChangeIsoDate={setRepDate}
-                      required
-                      testID="cash-replacement-date-input"
-                    />
-
-                    <AppInput
-                      label="Replacement Notes"
-                      value={repNotes}
-                      onChangeText={setRepNotes}
-                      maxLength={240}
-                    />
-                  </View>
+                  </ListCard>
                 ) : null}
 
                 <AppButton
-                  title={
-                    replaceMode ? 'Reverse & Save Replacement' : 'Create Auditable Reversal'
-                  }
+                  title={replaceMode ? 'Reverse & Save Replacement' : 'Create Auditable Reversal'}
                   variant="destructive"
                   onPress={() => setConfirmReverseOpen(true)}
                   testID="cash-trigger-reverse-btn"
@@ -936,69 +859,37 @@ export function CashAdjustmentScreen({ navigation, route }: Props) {
         }}
         testID="cash-confirm-reverse-modal"
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  headerBar: {
-    borderBottomWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 10,
-  },
-  backBtn: {
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
+  root: { flex: 1 },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  rowGap: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    justifyContent: 'center',
-  },
-  dirChip: {
+  heroAmountCol: {
     flex: 1,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 2,
   },
   lockedDirBox: {
     borderWidth: 1,
-    padding: 10,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  filterBtn: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
+    gap: 10,
   },
   auditBox: {
     borderWidth: 1,
-    padding: 10,
-    gap: 4,
-    marginTop: 4,
+    padding: 12,
+    gap: 6,
+  },
+  auditHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 });
