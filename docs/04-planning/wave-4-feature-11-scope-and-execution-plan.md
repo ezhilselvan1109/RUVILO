@@ -316,3 +316,11 @@ The former unresolved-decision list in §15 is retained as historical context; t
 The Project Owner approved the scope and decisions, but did not issue an explicit instruction to start implementation. W4-F11 is therefore SCOPE_APPROVED / NOT_STARTED / SCR-22 DRILLDOWN APPROVED (Option B) / START_AUTHORIZATION_REQUIRED. Before F11-T01 begins, preserve the approved Option B navigation behavior, then complete live Expo SDK/package compatibility verification, offline Android PDF generation, Share Sheet and Downloads delivery, temporary-file lifecycle, and privacy behavior. Any required schema/index or route-contract change must return for separate approval.
 
 W4-F12 remains NOT_IMPLEMENTED and excluded.
+
+---
+
+## 18. F11-T01 Preflight Preparation (Documentation Only)
+
+The execution checklist is prepared in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md). It records the current SDK/package baseline, the ignored Android workspace safety condition, and the future dependency, prebuild, PDF/offline, Share Sheet, SAF, privacy, and regression verification sequence.
+
+This preparation performed no package installation, expo prebuild, Gradle build, device verification, application source/test change, schema change, or navigation change. Live technical preflight remains NOT_RUN / PENDING; W4-F11 remains NOT_STARTED / START_AUTHORIZATION_REQUIRED.
