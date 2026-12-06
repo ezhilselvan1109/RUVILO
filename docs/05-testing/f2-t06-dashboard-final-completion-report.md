@@ -229,7 +229,7 @@ Note on filename reconciliation: prior planning placeholders used `f2_*.png`; ac
 | **`PHYSICAL_DEVICE_VERIFIED`** | **`YES`** (`OPPO A16 CPH2269`) | `1328 ms`/`1255 ms` cold boots, `190 ms` PBKDF2, `FLAG_SECURE` `0`-B proof, `8` `f2_t05_*.png` screenshots |
 | **`CODE_REVIEWED`** | **`YES`** | `F2-T04` commit reviews (`5ae72cba`, `8c7da7fd`, `321c531f`) + `F2-T05` reviews (`618b4c63`, `661b5cd4`, `1ce35773`, `af09c1a9`) + `F2-T06` final reviews |
 | **`DOCUMENTED`** | **`YES`** | This report + `6` synchronized doc files (`TASKS.md`, `CHANGELOG.md`, breakdown, audit, `F2-T04` docs) |
-| **`OWNER_APPROVED`** | **`NO — OWNER_APPROVAL_PENDING`** | **Strictly withheld** pending explicit Project Owner sign-off |
+| **`OWNER_APPROVED`** | **`YES — OWNER_APPROVED (2026-12-06)`** | Explicit Project Owner approval recorded in [wave-4-owner-decision-record.md](../04-planning/wave-4-owner-decision-record.md); all documented QA limitations and deferrals remain in force |
 
 ---
 
@@ -237,6 +237,13 @@ Note on filename reconciliation: prior planning placeholders used `f2_*.png`; ac
 
 Project Owner decision requested on **`W4-F2` (`F2-T01`–`F2-T06`)**:
 
-- [ ] Approve **`W4-F2` (`F2-T01`–`F2-T06`) -> `OWNER_APPROVED`** *(keeping `Recent Activity All > = DEFERRED` and preserved Wave 1–4 deferrals)*
+- [x] Approve **`W4-F2` (`F2-T01`–`F2-T06`) -> `OWNER_APPROVED`** on 2026-12-06 *(keeping `Recent Activity All > = DEFERRED` and preserved Wave 1–4 deferrals)*
 - [ ] Authorize git `commit` + `push` of the `8` `f2_t05_*.png` captures, `f2-t06-dashboard-final-completion-report.md`, and synchronized docs to `origin/dev`
 - [ ] Explicitly authorize commencement of the next sequential Wave 4 feature: **`W4-F11` (Business & Consolidated Reports)** *(remains `NOT_STARTED / NOT_AUTHORIZED` until explicit Project Owner directive)*
+
+
+### Owner Approval Resolution — 2026-12-06
+
+The Project Owner explicitly approved W4-F2 (F2-T01–F2-T06). The approval is recorded in [wave-4-owner-decision-record.md](../04-planning/wave-4-owner-decision-record.md). W4-F2 is COMPLETED / OWNER_APPROVED. The deferred Recent Activity -> All > item and every QA limitation in §14 remain unchanged.
+
+This approval does not itself authorize W4-F11 implementation, nor does it assert that the previously requested artifact commit/push authorization checkbox above was separately granted.
