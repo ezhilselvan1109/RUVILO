@@ -1,3 +1,12 @@
+## 2026-12-06 — RED-013 Owner Approval
+
+- Owner explicitly approved RED-013 (Cash, Settings and Wave 4 Placeholders) and accepted Option A: no dedicated SCR-20 CashAdjustmentScreen reference image is available; the screen's use of the approved Violet Light / Dark Ledger system and shared primitives is accepted.
+- Recorded approval in REDESIGN-APPROVAL-RECORD.md §24 and synchronized TASKS.md.
+- Accepted submitted evidence: TypeScript and ESLint clean; Jest 42/42 suites and 205/205 tests; Android arm64 Release APK 47,297,382 bytes (SHA-256 D593E65575F3168E59576350BC43EBF08FDFB4DC93947959E18385129C80CEEB); nine committed OPPO A16 captures.
+- Retained QA limitations: Beta database remained read-only; mutating/populated states and selected Dark Ledger runtime states were covered by automated tests only.
+- Preserved D5 boundary: W4-F11 reports/exports and W4-F12 Google Drive backup/restore remain NOT IMPLEMENTED.
+- RED-013 is COMPLETED / OWNER_APPROVED; RED-014 is AUTHORIZED / UNBLOCKED / NOT_STARTED. RED-015 remains gated by RED-014 owner approval.
+
 # CHANGELOG.md
 
 All notable changes to the **RUVILO** project will be documented in this file.
