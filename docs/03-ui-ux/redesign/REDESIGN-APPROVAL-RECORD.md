@@ -614,3 +614,34 @@ All existing D1–D5 constraints, schema v3, offline-first architecture, busines
 
 - **`RED-013`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Owner review pending; NOT approved.)*
 - **`RED-014` (`Regression and Visual QA`) & `RED-015` (`Documentation and Release Gate`):** Remain **`BLOCKED` / `NOT_STARTED`** until explicit Project Owner approval of `RED-013`.
+
+
+## 24. RED-013 Owner Approval — Cash, Settings and Wave 4 Placeholders
+
+**Owner decision:** The project owner explicitly approves RED-013 on **2026-12-06**, including the documented exception that no dedicated reference image exists for SCR-20 — CashAdjustmentScreen. The owner accepts the implementation's use of the approved RED-002 Violet Light / Dark Ledger design system and RED-003 shared primitives for this screen.
+
+- **Implementation commit:** 95bb031a4c974969c63c47976244ffe966d52918
+- **Governance/evidence correction commit:** 3a25ccbab2eca575f5df24990dd66229365f17cc
+- **Branch:** ui-redesign
+- **Implementation report:** [RED-013-IMPLEMENTATION-REPORT.md](RED-013-IMPLEMENTATION-REPORT.md)
+- **Owner status:** COMPLETED / OWNER_APPROVED
+- **Approval date:** 2026-12-06
+- **Reference exception:** SCR-20 — NO DEDICATED REFERENCE IMAGE AVAILABLE; accepted by the owner under Option A.
+
+### Accepted scope and evidence
+
+The owner accepts the submitted Cash Adjustment (SCR-20), Settings Hub (SCR-27), Reports tab Wave 4 pending placeholder, and Backup/Restore Wave 4 pending boundary redesign. The implementation report records TypeScript typecheck with zero errors, ESLint with zero errors/warnings, zero hardcoded-color matches in the three redesigned screen files, full Jest passing (42/42 suites, 205/205 tests), and an Android arm64-v8a Release APK (47,297,382 bytes, SHA-256 D593E65575F3168E59576350BC43EBF08FDFB4DC93947959E18385129C80CEEB). Nine original unedited OPPO A16 PNG captures are committed under docs/03-ui-ux/device-verification/red013_*.png. These are accepted as submitted implementation evidence; this approval does not claim independent reruns.
+
+### QA limitations and scope boundaries retained
+
+Live OPPO A16 inspection was read-only against the empty live Beta database. Mutating cash-adjustment flows, populated ledger rows, reversal/confirmation sheets, closed-month validation, PIN/category modal submissions, Verify Crypto execution, Reset All Local Data execution, and Dark Ledger rendering for Cash Adjustment/Reports were verified through automated UI and SQLite integration tests rather than live Beta mutations. These limitations remain explicit.
+
+W4-F11 (SCR-22, SCR-23, report engine/exports) and W4-F12 (SCR-24–SCR-26, SCR-28, Google Drive OAuth/sync/backup/restore) remain NOT_IMPLEMENTED; this approval does not authorize or claim those features.
+
+### Sequential execution gate
+
+- **RED-013:** COMPLETED / OWNER_APPROVED.
+- **RED-014 — Regression and Visual QA:** AUTHORIZED / UNBLOCKED / NOT_STARTED. The RED-013 predecessor gate is removed. RED-014 may now begin within its exact workflow scope.
+- **RED-015 — Documentation and Release Gate:** remains blocked until RED-014 is completed, reviewed, and explicitly owner-approved.
+
+All D1–D5 constraints, schema v3, offline-first architecture, financial/business rules, owner/business isolation, route contracts, canonical navigation, security, and backup/restore boundaries remain in force. This approval authorizes RED-014 only through the previously recorded sequential authorization; it does not authorize parallel execution or RED-015.
