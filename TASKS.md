@@ -74,11 +74,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | `RED-010` | Payroll | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner explicitly approved implementation commit `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`; accepted reported verification (39/39 Jest suites, 185/185 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only captures for Home/Payroll Periods/New Period sheet; populated detail, Salary Slip/FLAG_SECURE and Dark Ledger test-verified to protect live Beta DB. RED-011 unblocked |
 | `RED-011` | Money and Income | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner-approved on `2026-12-06` (`86658151eb5feef158a5aa9885f12016975997cb`; implementation `b369b63fe5ddab16125e11152635b7ac704bc258`); unblocked `RED-012` |
 | `RED-012` | Expenses and Month Closing | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `551153a80891bb251d920fdf93df1cbf12766db2` on `2026-12-06`; accepted submitted verification (41/41 Jest suites, 199/199 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only UI hierarchy QA; screenshot/empty Beta DB and automated-only coverage limitations retained |
-| `RED-013` | Cash, Settings and Wave 4 Placeholders | `COMPLETED` | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` | Implementation commit `95bb031a4c974969c63c47976244ffe966d52918` submitted ([RED-013-IMPLEMENTATION-REPORT.md](docs/03-ui-ux/redesign/RED-013-IMPLEMENTATION-REPORT.md); §23 in `REDESIGN-APPROVAL-RECORD.md`); `cashAndSettingsScreensUi.test.tsx` (`6/6`), full Jest `42/42` suites (`205/205` tests), `tsc=0`, `lint=0`, arm64 Release APK (`47,297,382` B), `9` committed `docs/03-ui-ux/device-verification/red013_*.png` captures; `SCR-20` missing-reference decision requested; `W4-F11`/`W4-F12` remain unimplemented (`D5`); stopped cleanly before `RED-014` awaiting owner approval |
+| `RED-013` | Cash, Settings and Wave 4 Placeholders | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner accepted Option A for missing dedicated SCR-20 reference image; implementation `95bb031a4c974969c63c47976244ffe966d52918`; 42/42 Jest suites, 205/205 tests, typecheck/lint clean, arm64 Release APK and nine committed OPPO A16 captures; W4-F11/W4-F12 remain unimplemented; RED-014 unblocked |
 
 **RED-007 owner acceptance:** Explicitly approved by the project owner on `2026-12-05` after review of the implementation report on branch `ui-redesign`, commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`. See `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md` for scope, verification results, and known QA evidence limitations.
 
-**Current gate:** `RED-012 — Expenses and Month Closing` is **`COMPLETED` / `OWNER_APPROVED`**. `RED-013 — Cash, Settings and Wave 4 Placeholders` implementation is complete and **`APPROVAL_PENDING` / `OWNER_APPROVAL_PENDING`**. `RED-014 — Regression and Visual QA` remains **`BLOCKED` / `NOT_STARTED`** until explicit owner approval of `RED-013`.
+**Current gate:** RED-013 — Cash, Settings and Wave 4 Placeholders is `COMPLETED / OWNER_APPROVED` (Option A accepted on 2026-12-06). RED-014 — Regression and Visual QA is `AUTHORIZED / UNBLOCKED / NOT_STARTED`. RED-015 remains blocked until RED-014 is explicitly owner-approved.
 
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.  
 **RED-004 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-004-IMPLEMENTATION-REPORT.md), implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`.  
@@ -109,11 +109,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 9 | `RED-010 — Payroll` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`) |
 | 10 | `RED-011 — Money and Income` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `b369b63fe5ddab16125e11152635b7ac704bc258`) |
 | 11 | `RED-012 — Expenses and Month Closing` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `551153a80891bb251d920fdf93df1cbf12766db2`) |
-| 12 | `RED-013 — Cash, Settings and Wave 4 Placeholders` | `COMPLETED` | `APPROVAL_PENDING / OWNER_APPROVAL_PENDING` (stopped cleanly before `RED-014`) |
+| 12 | `RED-013 — Cash, Settings and Wave 4 Placeholders` | `COMPLETED` | `OWNER_APPROVED` (Option A missing-reference exception accepted; 2026-12-06) |
 
-**Current workflow:** RED-003 through RED-012 completed and owner-approved → RED-013 `COMPLETED / APPROVAL_PENDING` → RED-014 and RED-015 remain sequentially gated.
+**Current workflow:** RED-003 through RED-013 completed and owner-approved → RED-014 `AUTHORIZED / UNBLOCKED / NOT_STARTED` → RED-015 remains gated.
 
-**Execution gate:** RED-013 implementation is submitted for Project Owner review. Stop cleanly at the RED-013 owner review gate; do not start RED-014 or RED-015 without explicit owner approval.
+**Execution gate:** RED-013 is owner-approved. RED-014 may begin under the previously recorded sequential authorization. Do not start RED-015 until RED-014 is completed, reviewed, and explicitly owner-approved.
 
 
 ## UI Redesign Sequential Authorization (2026-12-05)
@@ -128,8 +128,8 @@ The project owner has authorized the remaining redesign tasks `RED-007` through 
 | RED-010 | `AUTHORIZED` | Owner-approved implementation (`b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`) |
 | RED-011 | `AUTHORIZED` | Owner-approved (`b369b63fe5ddab16125e11152635b7ac704bc258`) |
 | RED-012 | `AUTHORIZED` | Owner-approved (`551153a80891bb251d920fdf93df1cbf12766db2`) |
-| RED-013 | `AUTHORIZED` | `COMPLETED / APPROVAL_PENDING` (`OWNER_APPROVAL_PENDING`; stopped before `RED-014`) |
-| RED-014 | `AUTHORIZED` | Blocked until RED-013 is owner-approved |
+| RED-013 | `AUTHORIZED` | `COMPLETED / OWNER_APPROVED` (Option A accepted on 2026-12-06) |
+| RED-014 | `AUTHORIZED` | `UNBLOCKED / NOT_STARTED`; RED-013 owner-approved on 2026-12-06 |
 | RED-015 | `AUTHORIZED` | Blocked until RED-014 is owner-approved |
 
 Authorization does not mean implementation is started or approved. Complete one task at a time, submit its report and evidence, obtain explicit owner approval, and only then proceed to the next task. Follow the exact scope and dependencies in `docs/03-ui-ux/redesign/REDESIGN-WORKFLOW.md`. No parallel task execution or skipped review gates.
