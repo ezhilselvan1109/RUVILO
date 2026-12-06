@@ -78,11 +78,11 @@ Project task tracker for **RUVILO** (`dev` branch).
 | `RED-012` | Expenses and Month Closing | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `551153a80891bb251d920fdf93df1cbf12766db2` on `2026-12-06`; accepted submitted verification (41/41 Jest suites, 199/199 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only UI hierarchy QA; screenshot/empty Beta DB and automated-only coverage limitations retained |
 | `RED-013` | Cash, Settings and Wave 4 Placeholders | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner accepted Option A for missing dedicated SCR-20 reference image; implementation `95bb031a4c974969c63c47976244ffe966d52918`; 42/42 Jest suites, 205/205 tests, typecheck/lint clean, arm64 Release APK and nine committed OPPO A16 captures; W4-F11/W4-F12 remain unimplemented; RED-014 unblocked |
 | `RED-014` | Regression and Visual QA | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner approved implementation commit `7d4eb04acc76c59a127e3bc083999e0c95ace960` (`43/43` suites, `208/208` tests, `tsc=0`, `lint=0`, APK `47,297,918` B, `11` OPPO A16 captures); retained `DEF-014-002`, `DEF-014-003`, `F7-REV-003`; unblocked `RED-015` |
-| `RED-015` | Documentation and Release Gate | `COMPLETED` | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` | Documentation synchronized (`design-system.md` v3.0.0, `component-library-specification.md` v3.0.0, `screen-inventory.md` v2.0.0, `TASKS.md`, `CHANGELOG.md`, `RED-015-IMPLEMENTATION-REPORT.md`); `W4-F11`/`W4-F12` remain `NOT_IMPLEMENTED`; awaiting explicit owner approval |
+| `RED-015` | Documentation and Release Gate | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner approved on `2026-12-06` via authenticated repository owner connection; implementation `484ca8b64a52c0ea266d382fc7bb8ee57b171f54`; approval record §28; documented QA limitations retained; W4-F11/W4-F12 remain `NOT_IMPLEMENTED` |
 
 **RED-007 owner acceptance:** Explicitly approved by the project owner on `2026-12-05` after review of the implementation report on branch `ui-redesign`, commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`. See `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md` for scope, verification results, and known QA evidence limitations.
 
-**Current gate:** RED-002 through RED-014 are `COMPLETED / OWNER_APPROVED`. RED-015 — Documentation and Release Gate is `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING` awaiting explicit Project Owner sign-off.
+**Current gate:** RED-002 through RED-015 are `COMPLETED / OWNER_APPROVED`. RED-015 closes the UI redesign documentation and release-gate sequence; Wave 4 features W4-F11 and W4-F12 remain `NOT_IMPLEMENTED`.
 
 **RED-003 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-003-IMPLEMENTATION-REPORT.md), implementation commit `d687e47c709bb9607f3607c26f50280c94213073`.  
 **RED-004 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-004-IMPLEMENTATION-REPORT.md), implementation commit `f2756496e34205cd5f1fcf5df37839b769237183`.  
@@ -100,7 +100,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 
 **RED-015 evidence reference:** [Completion report](docs/03-ui-ux/redesign/RED-015-IMPLEMENTATION-REPORT.md), submission §27 in [REDESIGN-APPROVAL-RECORD.md](docs/03-ui-ux/redesign/REDESIGN-APPROVAL-RECORD.md), synchronized [design-system.md](docs/03-ui-ux/design-system.md), [component-library-specification.md](docs/03-ui-ux/component-library-specification.md), and [screen-inventory.md](docs/03-ui-ux/screen-inventory.md).
 
-**Governance note:** RED-002 through RED-014 are owner-approved. RED-015 (Documentation and Release Gate) is `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING` awaiting explicit final Project Owner approval.
+**Governance note:** RED-002 through RED-015 are `COMPLETED / OWNER_APPROVED`. Wave 4 W4-F11 and W4-F12 remain `NOT_IMPLEMENTED`.
 
 ## Current UI Redesign Workflow
 
@@ -119,9 +119,9 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 11 | `RED-012 — Expenses and Month Closing` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `551153a80891bb251d920fdf93df1cbf12766db2`) |
 | 12 | `RED-013 — Cash, Settings and Wave 4 Placeholders` | `COMPLETED` | `OWNER_APPROVED` (Option A missing-reference exception accepted; 2026-12-06) |
 | 13 | `RED-014 — Regression and Visual QA` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `7d4eb04acc76c59a127e3bc083999e0c95ace960`) |
-| 14 | `RED-015 — Documentation and Release Gate` | `COMPLETED` | `APPROVAL_PENDING` (`OWNER_APPROVAL_PENDING`) |
+| 14 | `RED-015 — Documentation and Release Gate` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `484ca8b64a52c0ea266d382fc7bb8ee57b171f54`) |
 
-**Current workflow:** RED-002 through RED-014 completed and owner-approved → RED-015 `COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`.
+**Current workflow:** RED-002 through RED-015 completed and owner-approved. Wave 4 W4-F11/W4-F12 remain outside this redesign approval and `NOT_IMPLEMENTED`.
 
 **Execution gate:** RED-015 is submitted for final Project Owner review and release-gate sign-off. Do not self-approve `RED-015` or begin Wave 4 implementation (`W4-F11` / `W4-F12`).
 
