@@ -3,11 +3,11 @@
 - **Preparation date:** 2026-12-06
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch reviewed:** `dev`
-- **Reviewed HEAD:** `0f24ec840e35c635cb5d865514491c499057fa76` *(extends earlier snapshot `895111abfa1c88885a60fcb90da50b48d4922b22`)*
-- **Preparation status:** `COMPLETED` *(`DOCUMENTATION_ONLY / PREPARED`)*
-- **Live technical preflight:** `NOT_RUN`
-- **F11-T01 implementation:** `NOT_AUTHORIZED`
-- **W4-F11 implementation:** `NOT_STARTED`
+- **Reviewed HEAD:** `ad8df13fb9161b6073f80afb8dbb8d439016fdce` *(Owner-authorized F11-T01 starting HEAD)*
+- **Preparation status:** `COMPLETED`
+- **Live technical preflight (`F11-T01` Gates A–D + APK/device install + FlagSecure tests):** `PASSED` *(live PDF/Tamil/Share-Sheet/SAF/Reports-Salary device checks `NOT_RUN` until `F11-T02`–`F11-T06`)*
+- **F11-T01 implementation:** `COMPLETED` *(awaiting Project Owner review)*
+- **F11-T02+ / W4-F11 feature coding:** `NOT_STARTED`
 - **W4-F12:** `NOT_AUTHORIZED`
 
 ## 1. Purpose and strict boundary
@@ -132,12 +132,11 @@ The live preflight report must include:
 | W4-F11 scope and Q1–Q4 | `SCOPE_APPROVED` |
 | SCR-22 transaction-row behavior | `APPROVED — OPTION B` |
 | Preparation | `COMPLETED` *(static SDK 55, workspace safety, and Gate C/D/E test matrices prepared)* |
-| Live technical preflight | `NOT_RUN` |
-| Live dependency installation | `NOT_RUN` |
-| Android prebuild / manifest verification | `NOT_RUN` |
-| Android build / device runtime checks | `NOT_RUN` |
-| F11-T01 implementation | `NOT_AUTHORIZED` |
-| W4-F11 implementation | `NOT_STARTED` |
-| W4-F12 | `NOT_AUTHORIZED` *(NOT_IMPLEMENTED)* |
+| Live dependency installation (`F11-T01` Gate C) | `PASSED` (`expo-print@~55.0.19`, `expo-sharing@~55.0.25`; `app.json` `"expo-sharing"` plugin added; `npx expo install --check` `EXIT=0`) |
+| Android backup (`F11-T01` Gate B) | `PASSED` (`d:\learning\RUVILO_BACKUPS\android_pre_f11_t01_ad8df13fb9\android`; APK SHA-256 `BD9E4B62...` match `True`) |
+| Android prebuild & Release APK (`F11-T01` Gate D) | `PASSED` (`prebuild --clean EXIT=0`; `assembleRelease EXIT=0`; `47,314,806` B APK SHA-256 `2BF76E39...`; `SharingFileProvider`, `allowBackup=false`, SQLCipher, `withFlagSecure` verified) |
+| Live PDF/Tamil/Share-Sheet/SAF/Reports-Salary runtime checks | `NOT_RUN` *(pending `F11-T02`–`F11-T06` export/screen implementation; OPPO A16 APK boot, `SQLCipher 4.7.0`, `v3`, `SharingFileProvider` & `FlagSecureController` unit tests `PASSED`)* |
+| `F11-T01` implementation | `COMPLETED` *(awaiting Owner Review; `F11-T02`+ `NOT_STARTED`)* |
+| `W4-F12` | `NOT_AUTHORIZED` *(NOT_IMPLEMENTED)* |
 
 **Stop condition:** End this preparation here. Do not execute the commands in §4 until the Project Owner separately instructs: `Authorize W4-F11 / F11-T01 implementation start`.

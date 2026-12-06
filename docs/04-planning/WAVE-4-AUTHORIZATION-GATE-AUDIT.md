@@ -13,7 +13,7 @@
 | Repository | `https://github.com/ezhilselvan1109/RUVILO` |
 | Active Local Branch | `dev` |
 | Upstream / Remote Tracking | `origin/dev` |
-| Verified Baseline `HEAD` SHA | `0f24ec840e35c635cb5d865514491c499057fa76` *(updated from earlier `91148e0d8327520b464ed740c07d710856d34c64`)* |
+| Verified Baseline `HEAD` SHA | `ad8df13fb9161b6073f80afb8dbb8d439016fdce` *(Owner-authorized `F11-T01` starting HEAD)* |
 | Clean Pre-Audit Working Tree | Verified (`git status -s` empty before audit changes; `HEAD == origin/dev`) |
 
 ---
@@ -149,8 +149,8 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 | `W4-F2` | **`COMPLETED / OWNER_APPROVED`** | Approved `2026-12-06`; all documented historical QA limitations preserved. |
 | `W4-F11 scope` | **`SCOPE_APPROVED`** | `SCR-22`, `SCR-23`, and `Q1`–`Q4` (`Option A`, `Both`, `Reports tab`, `FLAG_SECURE YES`) approved. |
 | `W4-F11 SCR-22 drilldown` | **`APPROVED — OPTION B`** | Eligible rows navigate to existing `IncomeDetail` / `ExpenseDetail` / `SalarySlip` routes; no new routes; archived-business protections unchanged. |
-| `W4-F11 technical preflight` | **`PREPARATION_COMPLETE / LIVE_PREFLIGHT_NOT_RUN`** | Static SDK 55 compatibility check & preparation matrices completed in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md); live package installation (`expo-print`, `expo-sharing`), `expo prebuild`, and device export runtime checks remain **`NOT_RUN`** pending `F11-T01` start authorization. |
-| `W4-F11 implementation` | **`NOT_STARTED / START_AUTHORIZATION_REQUIRED`** | `src/features/reports/` does not exist; awaits live technical preflight and separate explicit start instruction. |
+| `W4-F11 technical preflight` | **`PASSED / COMPLETED (F11-T01)`** | Backup verified (`BD9E4B62...`), `expo-print@~55.0.19` + `expo-sharing@~55.0.25` installed, clean prebuild & `arm64-v8a` Release APK (`47,314,806` B, SHA-256 `2BF76E39...`), merged `SharingFileProvider`, OPPO A16 boot (`SQLCipher 4.7.0`, `v3`), & automated `FlagSecureController`/contract checks `PASSED`; live PDF/Tamil/Share-Sheet/SAF/Reports-Salary runtime checks **`NOT_RUN`** until `F11-T02`–`F11-T06`. |
+| `W4-F11 implementation` | **`IN_PROGRESS` (`F11-T01 COMPLETED`; `F11-T02`–`T08 NOT_STARTED`)** | `F11-T01` awaiting Owner Review before starting `F11-T02`; `src/features/reports/` does not exist yet. |
 | `W4-F12` | **`NOT_IMPLEMENTED / NOT_AUTHORIZED`** | Google Drive Backup & Restore remains strictly out of scope and untouched. |
 
 **Final Gate Result:** **`WAVE_4_DECISIONS_SYNCHRONIZED / START_AUTHORIZATION_REQUIRED`**

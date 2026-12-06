@@ -4,7 +4,9 @@
     "slug": "ruvilo",
     "version": "0.1.0",
     "orientation": "portrait",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "newArchEnabled": true,
     "android": {
       "package": "com.ruvilo.app",
@@ -21,7 +23,8 @@
       "expo-local-authentication",
       "react-native-quick-crypto",
       "./plugins/withSqlCipherOpenSsl",
-      "./plugins/withFlagSecure"
+      "./plugins/withFlagSecure",
+      "expo-sharing"
     ]
   }
 }
