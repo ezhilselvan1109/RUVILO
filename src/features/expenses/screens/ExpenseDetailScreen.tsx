@@ -455,6 +455,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   {detail.replacedOriginal ? (
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel={`Open original reversed expense entry from ${formatDisplayIsoDate(detail.replacedOriginal.transactionDate)} for ${formatMinorUnits(detail.replacedOriginal.amountPaise, activeCurrency)}`}
                       onPress={() =>
                         navigation.push('ExpenseDetail', { expenseId: detail.replacedOriginal!.id })
                       }
@@ -468,7 +469,13 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                         },
                       ]}
                     >
-                      <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
+                      <Text
+                        style={{
+                          color: tokens.colors.textSecondary,
+                          fontSize: 13,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
                         Replaces reversed entry (
                         {formatDisplayIsoDate(detail.replacedOriginal.transactionDate)}):{' '}
                         {formatMinorUnits(detail.replacedOriginal.amountPaise, activeCurrency)} →
@@ -478,6 +485,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   {detail.replacementRecord ? (
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel={`View replacement expense entry from ${formatDisplayIsoDate(detail.replacementRecord.transactionDate)} for ${formatMinorUnits(detail.replacementRecord.amountPaise, activeCurrency)}`}
                       onPress={() =>
                         navigation.push('ExpenseDetail', { expenseId: detail.replacementRecord!.id })
                       }
@@ -491,7 +499,14 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                         },
                       ]}
                     >
-                      <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '600' }}>
+                      <Text
+                        style={{
+                          color: tokens.colors.primary,
+                          fontSize: 13,
+                          fontWeight: '600',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
                         View replacement entry (
                         {formatDisplayIsoDate(detail.replacementRecord.transactionDate)}):{' '}
                         {formatMinorUnits(detail.replacementRecord.amountPaise, activeCurrency)} →

@@ -645,3 +645,38 @@ W4-F11 (SCR-22, SCR-23, report engine/exports) and W4-F12 (SCR-24–SCR-26, SCR-
 - **RED-015 — Documentation and Release Gate:** remains blocked until RED-014 is completed, reviewed, and explicitly owner-approved.
 
 All D1–D5 constraints, schema v3, offline-first architecture, financial/business rules, owner/business isolation, route contracts, canonical navigation, security, and backup/restore boundaries remain in force. This approval authorizes RED-014 only through the previously recorded sequential authorization; it does not authorize parallel execution or RED-015.
+
+
+## 25. RED-014 Implementation Submitted for Owner Review
+
+- **Task ID:** `RED-014 — Regression and Visual QA`
+- **Branch:** `ui-redesign`
+- **Starting HEAD:** `5965b4efe583e565ed5ef64b6ec9bf6e1380700c`
+- **Report:** [RED-014-IMPLEMENTATION-REPORT.md](RED-014-IMPLEMENTATION-REPORT.md)
+- **Status:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`**
+
+### Scope & defects addressed
+
+- Audited the entire redesigned UI surface across `RED-002` through `RED-013` (`28` screen files, navigation shell, feature helpers/sheets, and `36` shared primitives + `34` icons) under all `D1–D5` constraints, `FIN-REC-001` financial metric isolation, and canonical 5-tab navigation (`Home`, `Money`, `Team`, `Reports`, `More`).
+- Fixed **`DEF-014-001`** (`MINOR`) in [ExpenseDetailScreen.tsx](../../../src/features/expenses/screens/ExpenseDetailScreen.tsx) and [IncomeDetailScreen.tsx](../../../src/features/income/screens/IncomeDetailScreen.tsx) by applying `fontVariant: ['tabular-nums']` and descriptive `accessibilityLabel`s on Reversal Lineage navigation `<Pressable>` buttons.
+- Preserved **`D5` Wave 4 boundary:** `W4-F11` (`SCR-22`, `SCR-23`, `src/features/reports/`) and `W4-F12` (`SCR-24`–`SCR-26`, `SCR-28`) remain `NOT_IMPLEMENTED`.
+
+### Verification & build results (submitted QA evidence)
+
+- **Static audit:** `0` hardcoded color literals (`#[0-9a-fA-F]{3,8}` / `rgba?(`) outside `src/theme/tokens.ts` and `src/theme/gradients.ts`; `0` employee avatars or initials placeholders (`getInitials`, `avatar`, `profilePic`); `0` exposed raw enum strings.
+- **TypeScript (`npm run typecheck`):** `tsc --noEmit` — `0` errors.
+- **ESLint (`npm run lint`):** `eslint "src/**/*.{ts,tsx}" "tests/**/*.{ts,tsx}"` — `0` errors / `0` warnings.
+- **Jest full suite (`npx jest --runInBand`):** **`43/43` suites, `208/208` tests passing** (`0` failures, `0` skipped), including [red014FullRegressionQa.test.tsx](../../../tests/unit/redesign/red014FullRegressionQa.test.tsx) (`3/3` `PASS`).
+- **Android Release Build (`ANDROID_HOME=R:\` + `expo prebuild --platform android --no-install` + `assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a`):** `BUILD SUCCESSFUL` (**47,297,918 bytes**, SHA-256 `18EB3488A76FE676A7117DB138C97517CA1BB76937376F6B833A38924BD308AB`).
+
+### Device QA captures & retained limitations
+
+- **Committed OPPO A16 (`CPH2269`, `LRDYR8SKTW6HFE4D`) captures:** All `11` unedited PNG captures committed under `docs/03-ui-ux/device-verification/red014_*.png` (`red014_violet_home.png`, `red014_owner_switcher.png`, `red014_business_switcher.png`, `red014_violet_money.png`, `red014_dark_settings.png`, `red014_dark_home.png`, `red014_dark_money.png`, `red014_dark_team.png`, `red014_dark_reports.png`, `red014_keyboard_form_sheet.png`, `red014_violet_light_restored.png`), visually verified and linked via portable repository-relative paths in [RED-014-IMPLEMENTATION-REPORT.md](RED-014-IMPLEMENTATION-REPORT.md).
+- **Retained QA limitations:**
+  - `DEF-014-002`: `REAL_DEVICE_BIOMETRIC_AUTHENTICATION: NOT_VERIFIED` (App Lock stayed `Off` on live `Beta`).
+  - `DEF-014-003`: Live database-mutating flows, populated ledger/reversal/closing entries against `Beta`, fresh `OnboardingScreen` live wipe, and 2-device `STEP-7.7` backup/restore transfer were not executed against live `Beta` to protect active device state; covered through automated Jest unit and SQLite integration tests.
+
+### Sequential execution gate
+
+- **`RED-014`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Owner review pending; NOT self-approved.)*
+- **`RED-015` (`Documentation and Release Gate`):** Remains **`BLOCKED / NOT_STARTED`** until explicit Project Owner approval of `RED-014`.
