@@ -3,7 +3,7 @@
 - **Date:** 2026-12-06
 - **Repository:** https://github.com/ezhilselvan1109/RUVILO
 - **Branch:** `dev`
-- **Decision source:** Explicit Project Owner decisions supplied in the project conversation on 2026-12-06.
+- **Decision source:** Explicit Project Owner decisions supplied in the project conversation on 2026-12-06; SCR-22 transaction-row decision recorded subsequently.
 - **Implementation status:** No W4-F11 implementation is authorized by this record.
 
 ## 1. W4-F2 — Full Dashboard Metrics (F2-T01–F2-T06)
@@ -54,7 +54,7 @@ Approved scope:
 - Use the approved segmented mode control.
 - Do not add a new RootStack route or change RootStackParamList for SCR-23.
 - Preserve existing route contracts. Any newly discovered route requirement must return for separate owner approval.
-- **Still unresolved within the original combined Q3 question:** whether transaction rows in SCR-22 are read-only summaries or navigate to Income Detail / Expense Detail / Salary Slip. The owner selected the tab-placement option but did not specify this separate drilldown behavior. Do not infer it.
+- **SCR-22 transaction-row behavior — APPROVED: Option B (Navigate to Existing Detail Screens).** Tapping eligible SCR-22 transaction/detail rows navigates to the existing `IncomeDetail` (`{ incomeId }`), `ExpenseDetail` (`{ expenseId }`), and `SalarySlip` (`{ payrollItemId }`) routes. No new route or `RootStackParamList` change is authorized. Existing `ARCHIVED` business read-only protections on target detail screens remain unchanged.
 
 ### 2.4 W4-F11-Q4 — Salary/Payroll Privacy
 
@@ -83,10 +83,10 @@ Before any W4-F11 implementation:
 2. Revalidate the W4-F2 dependency contracts and approved W4-F11 scope against the current dev HEAD.
 3. Complete F11-T01 technical preflight: verify Expo SDK/package compatibility for expo-print and expo-sharing, Android offline PDF behavior, Save-to-Downloads API support, and CSV/PDF cleanup/security behavior. Record any incompatible or unresolved technical issue without silently changing approved decisions.
 4. Confirm no schema, index, navigation-route, or existing business-rule changes are required. Any such change requires a separate owner decision.
-5. Resolve the SCR-22 transaction-row drilldown behavior (read-only summaries vs navigation to existing detail screens).
+5. SCR-22 transaction-row drilldown behavior is resolved: Option B (navigate to existing `IncomeDetail`, `ExpenseDetail`, and `SalarySlip` routes). Preserve existing route contracts and archived-business read-only protections.
 6. Obtain a separate explicit Project Owner instruction to start W4-F11 / F11-T01.
 
-Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / OWNER_DECISION_REQUIRED (SCR-22 drilldown) / START_AUTHORIZATION_REQUIRED. Do not implement F11-T01–F11-T08, and do not begin W4-F12.
+Until the remaining technical preflight and separate start-authorization gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / START_AUTHORIZATION_REQUIRED. The SCR-22 drilldown decision is APPROVED (Option B). Do not implement F11-T01–F11-T08, and do not begin W4-F12.
 
 ## 5. Decision Summary
 
@@ -96,7 +96,7 @@ Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / O
 | W4-F11 scope | Approve | SCOPE_APPROVED |
 | Q1 PDF | Option A: expo-print + expo-sharing; pure-TS CSV | APPROVED |
 | Q2 delivery | Share Sheet + Save to Downloads | APPROVED |
-| Q3 navigation | Business / Consolidated modes inside Reports tab | APPROVED; SCR-22 drilldown subdecision OPEN |
+| Q3 navigation | Business / Consolidated modes inside Reports tab; SCR-22 Option B existing-detail navigation | APPROVED |
 | Q4 privacy | Honor FLAG_SECURE preference for salary/payroll reports | APPROVED |
 | W4-F11 implementation start | Not granted in this decision | START_AUTHORIZATION_REQUIRED |
 | W4-F12 | Excluded | NOT_IMPLEMENTED |
