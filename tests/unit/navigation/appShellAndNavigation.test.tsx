@@ -361,6 +361,7 @@ const mkScreenStub = (name: string) => () => {
 jest.mock('@features/dashboard/screens/DashboardScreen', () => mkScreenStub('DashboardScreen')());
 jest.mock('@features/income/screens/MoneyOverviewScreen', () => mkScreenStub('MoneyOverviewScreen')());
 jest.mock('@features/employees/screens/EmployeeDirectoryScreen', () => mkScreenStub('EmployeeDirectoryScreen')());
+jest.mock('@features/reports/screens/BusinessReportsScreen', () => mkScreenStub('BusinessReportsScreen')());
 jest.mock('@features/settings/screens/SettingsHubScreen', () => mkScreenStub('SettingsHubScreen')());
 jest.mock('@features/owner/screens/OnboardingScreen', () => mkScreenStub('OnboardingScreen')());
 jest.mock('@features/owner/screens/OwnerFormScreen', () => mkScreenStub('OwnerFormScreen')());
@@ -697,11 +698,10 @@ describe('RED-004 App Shell, Context Switchers, Canonical Tabs & AppLock Ownersh
     expect(tabTexts).not.toContain('⌂');
     expect(tabTexts).not.toContain('◎');
 
-    // Switch to Reports tab -> preserves Wave 4 boundary safely inside PageSurface
+    // Switch to Reports tab -> mounts BusinessReportsScreen inside existing Reports tab without new RootStack route
     (tabs[3].props.onPress as () => void)();
     const reportsTree = await app.flush();
-    expect(collectText(reportsTree)).toContain('Wave 4 Reports Module Pending');
-    expect(collectText(reportsTree)).toContain('Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4.');
+    expect(findByType(reportsTree, 'BusinessReportsScreen')).toHaveLength(1);
     app.unmount();
 
     // Verify Dark Ledger token propagation on shell

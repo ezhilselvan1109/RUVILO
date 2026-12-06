@@ -15,6 +15,7 @@ import {
 } from '../domain/reportPolicy';
 import type {
   AttendanceReportFilter,
+  AdvanceReportStatusFilter,
   CashFlowReportOptions,
   EmployeeReportFilter,
   ExpenseReportFilter,
@@ -22,7 +23,20 @@ import type {
   ReportQueryRepository,
   SalaryAdvanceReportFilter,
   SalaryPayrollReportFilter,
+  SalaryReportStatusFilter,
 } from '../repositories/ReportQueryRepository';
+
+export type {
+  AdvanceReportStatusFilter,
+  AttendanceReportFilter,
+  CashFlowReportOptions,
+  EmployeeReportFilter,
+  ExpenseReportFilter,
+  IncomeReportFilter,
+  SalaryAdvanceReportFilter,
+  SalaryPayrollReportFilter,
+  SalaryReportStatusFilter,
+};
 
 export type ReportDateRangeInput =
   | ReportDateRange

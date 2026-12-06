@@ -6,6 +6,7 @@ import { useSessionStore } from '@core/session/SessionStore';
 import { DashboardScreen } from '@features/dashboard/screens/DashboardScreen';
 import { EmployeeDirectoryScreen } from '@features/employees/screens/EmployeeDirectoryScreen';
 import { MoneyOverviewScreen } from '@features/income/screens/MoneyOverviewScreen';
+import { BusinessReportsScreen } from '@features/reports/screens/BusinessReportsScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
 import { SettingsHubScreen } from '@features/settings/screens/SettingsHubScreen';
 import type { MainTabKey, RootStackParamList } from '@navigation/types';
@@ -14,15 +15,8 @@ import {
   BusinessSwitcherModal,
   type BusinessSwitcherItem,
   ContextHeader,
-  EmptyState,
-  KeyValueRow,
-  ListCard,
   OwnerSwitcherModal,
   type OwnerSwitcherItem,
-  PageSurface,
-  SectionHeader,
-  StateBanner,
-  StatusPill,
   ToastBanner,
 } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
@@ -256,40 +250,13 @@ export function WorkspaceShellScreen({
               onManageBusinesses={handleOpenBusinessSwitcher}
             />
           ) : (
-            <PageSurface scrollable overlapHeader={false} surfaceTone="background">
-              <SectionHeader
-                title="Reports"
-                subtitle="Offline financial & consolidated reporting (W4-F11 Pending)"
-                rightSlot={<StatusPill label="Wave 4 Pending" tone="info" />}
-              />
-              <StateBanner
-                kind="info"
-                title="Wave 4 Reports Module Pending"
-                description="Business and Owner Consolidated Reports stay strictly offline and segregated per currency."
-                testID="reports-pending-banner"
-              />
-              <EmptyState
-                icon="chart"
-                title="Reports Module"
-                description="Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4."
-                actionLabel="Manage Workspace & Settings"
-                onAction={() => setActiveTab('More')}
-                secondaryActionLabel="Return to Home"
-                onSecondaryAction={() => setActiveTab('Home')}
-                testID="reports-pending-empty"
-              />
-              <ListCard padding="md" testID="reports-boundary-card">
-                <KeyValueRow label="Primary Store" value="Local SQLite / SQLCipher" />
-                <KeyValueRow label="Scope (W4-F11)" value="Business & Owner Consolidated" />
-                <KeyValueRow label="Currencies (OD-010)" value="Segregated per Currency" />
-                <KeyValueRow label="Metrics (FIN-REC-001)" value="Cash, Surplus, Profit Separate" />
-                <KeyValueRow
-                  label="Month Close (OD-007)"
-                  value="Viewing Never Closes Months"
-                  showDivider={false}
-                />
-              </ListCard>
-            </PageSurface>
+            <BusinessReportsScreen
+              refreshTrigger={focusTick}
+              onOpenIncomeDetail={(incomeId) => navigation.navigate('IncomeDetail', { incomeId })}
+              onOpenExpenseDetail={(expenseId) => navigation.navigate('ExpenseDetail', { expenseId })}
+              onOpenSalarySlip={(payrollItemId) => navigation.navigate('SalarySlip', { payrollItemId })}
+              onOpenBusinessSwitcher={handleOpenBusinessSwitcher}
+            />
           )}
         </View>
       </View>

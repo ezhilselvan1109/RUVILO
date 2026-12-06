@@ -307,6 +307,12 @@ const mockAppContainer = {
   getDashboardSnapshot: {
     execute: mockGetDashboardSnapshot,
   },
+  generateBusinessReport: {
+    execute: jest.fn(async () => null),
+  },
+  exportReport: {
+    execute: jest.fn(),
+  },
 };
 
 jest.mock('@app/container', () => ({
@@ -976,7 +982,7 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
     app.unmount();
   });
 
-  test('5. WorkspaceShellScreen Reports tab preserves Wave 4 boundary without fake queries or export controls', async () => {
+  test('5. WorkspaceShellScreen Reports tab mounts BusinessReportsScreen and preserves OD-007 read-only guarantee and 5 canonical tabs', async () => {
     const shellNavProps: NativeStackScreenProps<RootStackParamList, 'WorkspaceShell'> = {
       navigation: {
         navigate: jest.fn(),
@@ -1005,14 +1011,10 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
     const tree = app.getTree();
     const text = collectText(tree);
 
-    expect(text).toContain('Wave 4 Reports Module Pending');
-    expect(text).toContain('Business & Owner Consolidated Reports (`OD-010`) arrive in Wave 4.');
-    expect(text).toContain('Segregated per Currency');
-    expect(text).toContain('Cash, Surplus, Profit Separate');
-    expect(text).toContain('Viewing Never Closes Months');
-    expect(text).not.toContain('Export PDF');
-    expect(text).not.toContain('Export CSV');
-    expect(findByTestID(tree, 'reports-boundary-card')).not.toBeNull();
+    expect(text).toContain('Business Reports');
+    expect(text).toContain('Read-Only Accounting Guarantee (OD-007)');
+    expect(text).not.toContain('Wave 4 Reports Module Pending');
+    expect(findByTestID(tree, 'business-reports-screen')).not.toBeNull();
 
     // Canonical 5 tabs preserved
     const tabBar = findByTestID(tree, 'workspace-bottom-tab-bar');
