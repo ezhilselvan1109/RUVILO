@@ -52,7 +52,7 @@ Recorded in [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md):
 | Document | Synchronization Action & Verified State |
 |---|---|
 | [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md) | Authoritative `2026-12-06` owner decisions verified intact; companion audit cross-reference added cleanly without duplicating approval blocks. |
-| [wave-4-feature-11-scope-and-execution-plan.md](wave-4-feature-11-scope-and-execution-plan.md) | Stale pre-approval middle sections (`§4`, `§9`, `§13`, `§15`, `§16`) updated to reflect `Q1`–`Q4` decisions, `W4-F2` approval, `SCR-22` drilldown (`OWNER_DECISION_REQUIRED`), and `PENDING / AUDIT REQUIRED` preflight state alongside preserved `§17`. |
+| [wave-4-feature-11-scope-and-execution-plan.md](wave-4-feature-11-scope-and-execution-plan.md) | Stale pre-approval middle sections (`§4`, `§9`, `§13`, `§15`, `§16`) updated to reflect `Q1`–`Q4` decisions, `W4-F2` approval, `SCR-22` drilldown (APPROVED — Option B), and `PENDING / AUDIT REQUIRED` preflight state alongside preserved `§17`. |
 | [wave-4-feature-breakdown.md](wave-4-feature-breakdown.md) | `W4-F11` dependency rationale (`§2`) and planned task summary (`ExportReportUseCase`) synchronized with `wave-4-owner-decision-record.md` and this audit; `W4-F2` and `W4-F12` scopes preserved. |
 | [f2-t06-dashboard-final-completion-report.md](../05-testing/f2-t06-dashboard-final-completion-report.md) | **Verified unchanged:** already carries `COMPLETED / OWNER_APPROVED (2026-12-06)` and `§17` resolution while preserving all `§14` QA/technical limitations. |
 | [TASKS.md](../../TASKS.md) | `WAVE-4` and `W4-F11-SCOPE` rows verified and linked to this audit with explicit `OWNER_DECISION_REQUIRED` / `PENDING / AUDIT REQUIRED` / `START_AUTHORIZATION_REQUIRED` / `W4-F12 NOT_AUTHORIZED` separation. |
@@ -108,11 +108,7 @@ Revalidated directly against `dev` `HEAD` (`91148e0`) source files:
 
 While `W4-F11-Q1` through `W4-F11-Q4` are resolved, one subdecision under `Q3` remains **OPEN (`OWNER_DECISION_REQUIRED`)** and must be decided by the Project Owner before `F11-T01` starts:
 
-- **`SCR-22` Transaction-Row Drilldown Behavior:**
-  - **Option A — Read-Only Report Summary Rows:** `SCR-22` report breakdowns and summary/detail rows remain strictly read-only analytical presentations (consistent with `Recent Activity` read-only summary behavior retained under `W4-F2` / `DEF-014`), keeping report navigation confined inside the `Reports` tab.
-  - **Option B — Navigate to Existing Detail Screens:** Tapping eligible `SCR-22` detail rows navigates to existing `RootStack` detail screens ([types.ts](../../src/navigation/types.ts)): `IncomeDetail` (`{ incomeId }`), `ExpenseDetail` (`{ expenseId }`), and `SalarySlip` (`{ payrollItemId }`). *(Note: `ARCHIVED` business read-only protections on target detail screens remain unchanged.)*
-
-*(No recommendation is treated as locked here; explicit Project Owner selection is required.)*
+- **`SCR-22` Transaction-Row Drilldown Behavior — APPROVED: Option B (2026-12-06).** Tapping eligible `SCR-22` detail rows navigates to existing `RootStack` detail screens ([types.ts](../../src/navigation/types.ts)): `IncomeDetail` (`{ incomeId }`), `ExpenseDetail` (`{ expenseId }`), and `SalarySlip` (`{ payrollItemId }`). No new route or route-contract change is authorized. `ARCHIVED` business read-only protections on target detail screens remain unchanged.
 
 ---
 
@@ -140,7 +136,7 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 - [x] `W4-F11` scope (`SCR-22`, `SCR-23`, exclusions) & `Q1`–`Q4` owner selections recorded and synchronized across Wave 4 planning/governance docs.
 - [x] `W4-F11` dependency contracts (`FIN-REC-001`, `dashboardPolicy`, `cashPolicy`, `schema v3`, `RootStackParamList`) revalidated on `dev` (`91148e0`).
 - [x] Read-only static Expo SDK 55 / dependency / Android compatibility audit completed and recorded above.
-- [ ] **Project Owner Decision (`OWNER_DECISION_REQUIRED`):** Explicit Owner selection for **`SCR-22` transaction-row drilldown behavior** (Option A read-only summaries vs Option B detail screen navigation).
+- [x] **Project Owner Decision:** **`SCR-22` transaction-row drilldown = Option B (APPROVED, 2026-12-06)** — eligible rows navigate to existing `IncomeDetail`, `ExpenseDetail`, and `SalarySlip` routes; archived-business read-only protections remain unchanged.
 - [ ] **Explicit Project Owner Start Authorization:** Separate explicit Owner instruction authorizing **`W4-F11` / `F11-T01`** implementation to begin.
 - [ ] **Live Technical Preflight Completion (Executed First Inside `F11-T01` Once Authorized):** Install `expo-print@~55.0.19` and `expo-sharing@~55.0.25`, run clean `npx expo prebuild --platform android`, verify manifest merger (`FileProvider`), and confirm Android PDF / Share Sheet / SAF Save-to-Downloads / cleanup / `FLAG_SECURE` behavior before domain/UI coding proceeds.
 
@@ -152,7 +148,7 @@ Implementation task **`F11-T01`** must **NOT** begin until **all** items below a
 |---|---|---|
 | `W4-F2` | **`COMPLETED / OWNER_APPROVED`** | Approved `2026-12-06`; all documented historical QA limitations preserved. |
 | `W4-F11 scope` | **`SCOPE_APPROVED`** | `SCR-22`, `SCR-23`, and `Q1`–`Q4` (`Option A`, `Both`, `Reports tab`, `FLAG_SECURE YES`) approved. |
-| `W4-F11 SCR-22 drilldown` | **`OWNER_DECISION_REQUIRED`** | Pending Owner choice: Read-only summary rows vs `IncomeDetail` / `ExpenseDetail` / `SalarySlip` navigation. |
+| `W4-F11 SCR-22 drilldown` | **`APPROVED — OPTION B`** | Eligible rows navigate to existing `IncomeDetail` / `ExpenseDetail` / `SalarySlip` routes; no new routes; archived-business protections unchanged. |
 | `W4-F11 technical preflight` | **`PENDING / AUDIT REQUIRED`** | Static SDK 55 & Android audit completed here; live package installation (`expo-print`, `expo-sharing`), `expo prebuild`, and device export runtime checks pending `F11-T01` authorization. |
 | `W4-F11 implementation` | **`NOT_STARTED / START_AUTHORIZATION_REQUIRED`** | `src/features/reports/` does not exist; awaits `SCR-22` drilldown decision + explicit start instruction. |
 | `W4-F12` | **`NOT_IMPLEMENTED / NOT_AUTHORIZED`** | Google Drive Backup & Restore remains strictly out of scope and untouched. |
