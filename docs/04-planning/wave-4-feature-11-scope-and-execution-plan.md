@@ -1,6 +1,6 @@
 # RUVILO — `W4-F11` Reports & Exports: Scope Definition & Execution Plan
 
-- **Document Status:** **`W4_F11_SCOPE_BLOCKED / DEPENDENCY_APPROVAL_REQUIRED`** *(Planning draft ready for Project Owner review; implementation NOT authorized and NOT started)*
+- **Document Status:** **`W4_F11_SCOPE_APPROVED / IMPLEMENTATION_NOT_AUTHORIZED`** *(Planning draft ready for Project Owner review; implementation NOT authorized and NOT started)*
 - **Date:** `2026-12-06`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev` (`8f54b1b8770a9577889442b6563282caf28d6bd4`, post-merge `ui-redesign` -> `dev` at `4c6e95b242f3edf4b80248c04bebbc686082482f`)
@@ -294,3 +294,27 @@ Sequence respects bottom-up `ADR-006` dependencies: **(1) Architecture & decisio
   4. Offline PDF/CSV export & sharing decisions (`W4-F11-Q1` & `W4-F11-Q2`).
   5. Architecture (`src/features/reports/` 5-layer isolation), `SCR-23` route vs tab mode (`W4-F11-Q3`), and `FLAG_SECURE` salary-report handling (`W4-F11-Q4`).
   6. Sequential execution plan (`F11-T01` through `F11-T08`) and benchmark target (`NFR-PERF-002`).
+
+
+---
+
+## 17. Project Owner Decision Resolution — 2026-12-06
+
+The Project Owner explicitly approved W4-F2, approved the W4-F11 scope, and resolved W4-F11-Q1 through W4-F11-Q4 on 2026-12-06. The canonical decision record is [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).
+
+| Decision | Approved choice |
+|---|---|
+| W4-F2 dependency | Approved; W4-F2 is COMPLETED / OWNER_APPROVED |
+| W4-F11 scope | Approved: SCR-22 and SCR-23 within the exclusions in this document |
+| W4-F11-Q1 | Option A: expo-print + expo-sharing for PDF; pure-TypeScript CSV |
+| W4-F11-Q2 | Both Share Sheet and Save to Downloads |
+| W4-F11-Q3 | Business / Consolidated mode inside the existing Reports tab; no new SCR-23 stack route |
+| W4-F11-Q4 | Salary/Payroll reports honor security.flagSecureEnabled and apply FLAG_SECURE when enabled |
+
+The former unresolved-decision list in §15 is retained as historical context; the decisions above supersede it.
+
+### Implementation authorization remains separate
+
+The Project Owner approved the scope and decisions, but did not issue an explicit instruction to start implementation. W4-F11 is therefore SCOPE_APPROVED / NOT_STARTED / START_AUTHORIZATION_REQUIRED. Before F11-T01 begins, verify Expo SDK/package compatibility, offline Android PDF generation, Share Sheet and Downloads delivery, temporary-file lifecycle, and privacy behavior. Any required schema/index or route-contract change must return for separate approval.
+
+W4-F12 remains NOT_IMPLEMENTED and excluded.
