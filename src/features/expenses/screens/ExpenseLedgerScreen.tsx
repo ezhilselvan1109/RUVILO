@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate, type PeriodMonth } from '@core/domain/BusinessDate';
@@ -10,6 +9,7 @@ import {
   ExpenseFormModal,
   type ExpenseFormSubmitPayload,
 } from '@features/expenses/components/ExpenseFormModal';
+import { resolveExpenseTransactionBadge } from '@features/expenses/components/ExpenseUiHelpers';
 import {
   EXPENSE_PAYMENT_METHODS,
   isProtectedSalaryCategory,
@@ -22,16 +22,33 @@ import {
   AppButton,
   AppInput,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   SelectDropdown,
+  StatusPill,
   ToastBanner,
   TransactionRow,
+  type FilterChipOption,
 } from '@shared/components';
 import { formatDisplayPeriodMonth } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExpenseLedger'>;
+type MethodFilterValue = ExpensePaymentMethod | 'ALL';
+
+const METHOD_FILTER_OPTIONS: ReadonlyArray<FilterChipOption<MethodFilterValue>> = [
+  { value: 'ALL', label: 'All', testID: 'expense-filter-method-ALL' },
+  ...EXPENSE_PAYMENT_METHODS.map((m) => ({
+    value: m.value,
+    label: m.label,
+    testID: `expense-filter-method-${m.value}`,
+  })),
+];
 
 export function ExpenseLedgerScreen({ route, navigation }: Props) {
   const { tokens } = useAppTheme();
@@ -39,10 +56,16 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
   const currentMonth = useMemo(() => todayLocalBusinessDate().slice(0, 7) as PeriodMonth, []);
 
-  const [loading, setLoading] = useState(true);
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
+  const [loading, setLoading] = useState(
+    !isLocked && Boolean(activeOwnerId && activeBusinessId)
+  );
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [items, setItems] = useState<ExpenseListItem[]>([]);
   const [totalActivePaise, setTotalActivePaise] = useState(toMoneyPaise(0));
@@ -51,11 +74,12 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
   const [categories, setCategories] = useState<ExpenseCategoryItem[]>([]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [methodFilter, setMethodFilter] = useState<ExpensePaymentMethod | 'ALL'>('ALL');
+  const [methodFilter, setMethodFilter] = useState<MethodFilterValue>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>(route.params?.filterCategoryId ?? '');
   const [monthFilterOnly, setMonthFilterOnly] = useState(false);
   const [salaryLinkedOnly, setSalaryLinkedOnly] = useState(false);
 
+  const requestIdRef = useRef(0);
   const prevScopeRef = useRef({ activeOwnerId, activeBusinessId });
   const [formVisible, setFormVisible] = useState(Boolean(route.params?.initialOpenAdd));
   const [toast, setToast] = useState<{
@@ -79,7 +103,8 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
   }, [activeOwnerId, activeBusinessId]);
 
   const loadLedger = useCallback(async () => {
-    if (!activeOwnerId || !activeBusinessId) {
+    const reqId = ++requestIdRef.current;
+    if (isLocked || !activeOwnerId || !activeBusinessId) {
       setItems([]);
       setTotalActivePaise(toMoneyPaise(0));
       setTotalActiveCount(0);
@@ -101,6 +126,7 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
         }),
         uc.listExpenseCategories(false),
       ]);
+      if (reqId !== requestIdRef.current) return;
       setIsArchivedBusiness(res.isArchivedBusiness);
       setItems(res.items);
       setTotalActivePaise(res.totalActiveAmountPaise);
@@ -108,6 +134,7 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
       setClosedMonths(res.closedPeriodMonths);
       setCategories(cats);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setToast({
         visible: true,
         tone: 'error',
@@ -115,9 +142,12 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
         message: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [
+    isLocked,
     activeOwnerId,
     activeBusinessId,
     searchQuery,
@@ -130,9 +160,17 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     loadLedger().catch(() => undefined);
-    return navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadLedger().catch(() => undefined);
     });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadLedger, navigation]);
 
   const categoryFilterOptions = useMemo(
@@ -163,230 +201,194 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
       title: res.attachmentWarning ? 'Saved Without Receipt' : 'Expense Recorded',
       message:
         res.attachmentWarning ??
-        `${formatMinorUnits(res.detail.amountPaise, activeCurrency)} recorded under ${res.detail.categoryName}.`,
+        `${formatMinorUnits(res.detail.amountPaise, activeCurrency)} recorded under ${
+          res.detail.categoryName
+        }.`,
     });
   };
 
-  return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      methodFilter !== 'ALL' ||
+      categoryFilter ||
+      monthFilterOnly ||
+      salaryLinkedOnly
+  );
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Expense Ledger
-          </Text>
-          <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            {activeBusinessName ?? 'Business'}
-          </Text>
-        </View>
-
-        <AppButton
-          title="+ Expense"
-          size="md"
-          fullWidth={false}
-          disabled={isArchivedBusiness}
-          onPress={() => setFormVisible(true)}
-          testID="ledger-add-expense-btn"
+  const listHeader = (
+    <View style={{ gap: tokens.spacing.mdCompact, paddingBottom: tokens.spacing.xs }}>
+      {toast.visible ? (
+        <ToastBanner
+          visible
+          tone={toast.tone}
+          title={toast.title}
+          message={toast.message}
+          onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
+          testID="expense-ledger-toast"
         />
-      </View>
+      ) : null}
 
-      <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md, gap: 10 }}>
-        {toast.visible ? (
-          <ToastBanner
-            visible
-            tone={toast.tone}
-            title={toast.title}
-            message={toast.message}
-            onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
-          />
-        ) : null}
+      {isArchivedBusiness ? (
+        <ToastBanner
+          visible
+          tone="warning"
+          title="Archived Business (OD-001)"
+          message="Expense entries are read-only on archived businesses."
+          testID="expense-ledger-archived-banner"
+        />
+      ) : null}
 
-        {isArchivedBusiness ? (
-          <ToastBanner
-            visible
-            tone="warning"
-            title="Archived Business (OD-001)"
-            message="Expense entries are read-only on archived businesses."
-          />
-        ) : null}
-
-        <ListCard padding="md">
-          <View style={styles.rowBetween}>
-            <View>
-              <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+      {/* Summary & Filters Card */}
+      <ListCard padding="md" variant="tinted">
+        <View style={{ gap: tokens.spacing.sm }}>
+          <View style={styles.summaryHeader}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: tokens.colors.textSecondary,
+                  fontSize: tokens.typography.captionSm.fontSize,
+                  fontWeight: '600',
+                }}
+              >
                 Filtered Active Expenses ({totalActiveCount})
               </Text>
               <Text
                 style={{
                   color: tokens.colors.error,
-                  fontSize: 20,
+                  fontSize: tokens.typography.h2.fontSize,
                   fontWeight: '700',
                   fontVariant: ['tabular-nums'],
                 }}
+                testID="expense-ledger-total-amount"
               >
                 {formatMinorUnits(totalActivePaise, activeCurrency)}
               </Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Pressable
-                accessibilityRole="button"
+          </View>
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleItem}>
+              <AppButton
+                title={salaryLinkedOnly ? 'Salary Only' : 'All Types'}
+                variant={salaryLinkedOnly ? 'primary' : 'outline'}
+                size="md"
+                leftIcon="payroll"
                 onPress={() => setSalaryLinkedOnly((prev) => !prev)}
-                style={[
-                  styles.monthToggle,
-                  {
-                    minHeight: tokens.minTouchTargetDp,
-                    borderRadius: tokens.radius.md,
-                    borderColor: salaryLinkedOnly ? tokens.colors.borderFocus : tokens.colors.border,
-                    backgroundColor: salaryLinkedOnly
-                      ? tokens.colors.primarySoft
-                      : tokens.colors.surfaceElevated,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: salaryLinkedOnly ? tokens.colors.primary : tokens.colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: '700',
-                  }}
-                >
-                  {salaryLinkedOnly ? 'Salary Only' : 'All Types'}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+                testID="expense-type-filter-toggle"
+              />
+            </View>
+            <View style={styles.toggleItem}>
+              <AppButton
+                title={monthFilterOnly ? formatDisplayPeriodMonth(currentMonth) : 'All Months'}
+                variant={monthFilterOnly ? 'primary' : 'outline'}
+                size="md"
+                leftIcon="calendar"
                 onPress={() => setMonthFilterOnly((prev) => !prev)}
-                style={[
-                  styles.monthToggle,
-                  {
-                    minHeight: tokens.minTouchTargetDp,
-                    borderRadius: tokens.radius.md,
-                    borderColor: monthFilterOnly ? tokens.colors.borderFocus : tokens.colors.border,
-                    backgroundColor: monthFilterOnly
-                      ? tokens.colors.primarySoft
-                      : tokens.colors.surfaceElevated,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: monthFilterOnly ? tokens.colors.primary : tokens.colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: '700',
-                  }}
-                >
-                  {monthFilterOnly ? formatDisplayPeriodMonth(currentMonth) : 'All Months'}
-                </Text>
-              </Pressable>
+                testID="expense-month-filter-toggle"
+              />
             </View>
           </View>
-        </ListCard>
 
-        <AppInput
-          label="Search Expenses"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Category, vendor/payee, or notes"
-          testID="expense-search-input"
-        />
+          <SelectDropdown
+            label="Category Filter"
+            value={categoryFilter}
+            options={categoryFilterOptions}
+            onSelect={setCategoryFilter}
+            searchable={false}
+            testID="expense-filter-category-select"
+          />
 
-        <View style={styles.filterRow}>
-          {(['ALL', ...EXPENSE_PAYMENT_METHODS.map((m) => m.value)] as const).map((m) => {
-            const selected = methodFilter === m;
-            const label =
-              m === 'ALL' ? 'All' : EXPENSE_PAYMENT_METHODS.find((x) => x.value === m)!.label;
-            return (
-              <Pressable
-                key={m}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => setMethodFilter(m)}
-                style={[
-                  styles.methodFilterChip,
-                  {
-                    minHeight: tokens.minTouchTargetDp,
-                    borderRadius: tokens.radius.md,
-                    borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                    backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: selected ? '700' : '600',
-                  }}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          <FilterChipGroup
+            scrollable
+            options={METHOD_FILTER_OPTIONS}
+            value={methodFilter}
+            onChange={setMethodFilter}
+            testID="expense-filter-method-group"
+          />
 
-        <SelectDropdown
-          label="Category Filter"
-          value={categoryFilter}
-          options={categoryFilterOptions}
-          onSelect={setCategoryFilter}
-          searchable={false}
-          testID="expense-filter-category-select"
-        />
-      </View>
-
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md }}>
-          <LoadingSkeleton variant="listRow" count={4} />
-        </View>
-      ) : items.length === 0 ? (
-        <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
-          <EmptyState
-            iconGlyph="₹"
-            title="No Matching Expense Entries"
-            description={
-              searchQuery ||
-              methodFilter !== 'ALL' ||
-              categoryFilter ||
-              monthFilterOnly ||
-              salaryLinkedOnly
-                ? 'Try clearing your search or payment method filters.'
-                : 'Tap "+ Expense" to record your first operating bill, rent, or vendor expense.'
-            }
-            actionLabel={!isArchivedBusiness ? '+ Record Expense' : undefined}
-            onAction={!isArchivedBusiness ? () => setFormVisible(true) : undefined}
+          <AppInput
+            label="Search Expenses"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Category, vendor/payee, or notes"
+            testID="expense-search-input"
           />
         </View>
-      ) : (
+      </ListCard>
+
+      <SectionHeader
+        title="Expense Transactions"
+        subtitle={`${items.length} shown`}
+        rightSlot={
+          !isArchivedBusiness ? (
+            <AppButton
+              title="+ Add"
+              variant="primary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setFormVisible(true)}
+              testID="expense-inline-add-btn"
+            />
+          ) : undefined
+        }
+      />
+    </View>
+  );
+
+  return (
+    <View style={[styles.root, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+        />
+      ) : null}
+
+      <GradientHeader
+        includeTopSafeArea
+        title="Expense Ledger"
+        subtitle={`${activeBusinessName ?? 'Business'} · Operating & payroll outflows`}
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          <IconButton
+            icon="plus"
+            variant="headerTranslucent"
+            accessibilityLabel="Record expense"
+            disabled={isArchivedBusiness}
+            onPress={() => setFormVisible(true)}
+            testID="ledger-add-expense-btn"
+          />
+        }
+      />
+
+      <PageSurface scrollable={false} safeBottom>
         <FlatList
-          data={items}
+          data={loading ? [] : items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: 10, paddingBottom: 32 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={listHeader}
+          contentContainerStyle={{
+            gap: tokens.spacing.xs,
+            paddingBottom: tokens.spacing.xl,
+          }}
+          ListEmptyComponent={
+            loading ? (
+              <LoadingSkeleton variant="listRow" count={4} />
+            ) : (
+              <EmptyState
+                icon="wallet"
+                title="No Matching Expense Entries"
+                description={
+                  hasActiveFilters
+                    ? 'Try clearing your search, type, category, month, or payment method filters.'
+                    : 'Tap "+ Add" or "+" to record your first operating bill, rent, or vendor expense.'
+                }
+                actionLabel={!isArchivedBusiness ? '+ Record Expense' : undefined}
+                onAction={!isArchivedBusiness ? () => setFormVisible(true) : undefined}
+              />
+            )
+          }
           renderItem={({ item }) => (
             <TransactionRow
               title={item.vendorName || item.description || item.categoryName}
@@ -396,22 +398,25 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
               currencyCode={activeCurrency}
               direction="OUTFLOW"
               paymentMethod={item.paymentMethod}
-              statusBadge={
-                item.status === 'REVERSED'
-                  ? 'REVERSED'
-                  : item.isSalaryLinked
-                    ? 'SALARY_LINKED'
-                    : item.isClosedMonth
-                      ? 'CLOSED_MONTH'
-                      : item.attachment
-                        ? 'HAS_RECEIPT'
-                        : undefined
-              }
+              statusBadge={resolveExpenseTransactionBadge(item)}
               onPress={() => navigation.navigate('ExpenseDetail', { expenseId: item.id })}
+              testID={`expense-ledger-row-${item.id}`}
             />
           )}
+          ListFooterComponent={
+            !loading && closedMonths.length > 0 ? (
+              <View style={{ paddingTop: tokens.spacing.md, alignItems: 'center' }}>
+                <StatusPill
+                  label={`${closedMonths.length} closed month${
+                    closedMonths.length === 1 ? '' : 's'
+                  } locked (OD-007)`}
+                  tone="neutral"
+                />
+              </View>
+            ) : null
+          }
         />
-      )}
+      </PageSurface>
 
       <ExpenseFormModal
         visible={formVisible}
@@ -421,51 +426,34 @@ export function ExpenseLedgerScreen({ route, navigation }: Props) {
         closedMonths={closedMonths}
         onAddQuickCategory={(name) => getAppContainer().expenseUseCases.createExpenseCategory(name)}
         onCategoryCreated={(created) =>
-          setCategories((prev) => (prev.some((c) => c.id === created.id) ? prev : [...prev, created]))
+          setCategories((prev) =>
+            prev.some((c) => c.id === created.id) ? prev : [...prev, created]
+          )
         }
         onClose={() => setFormVisible(false)}
         onSubmit={handleCreateExpense}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 68,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  monthToggle: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  methodFilterChip: {
+  root: {
     flex: 1,
-    borderWidth: 1,
+  },
+  summaryHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  toggleItem: {
+    flexGrow: 1,
+    flexBasis: 140,
   },
 });

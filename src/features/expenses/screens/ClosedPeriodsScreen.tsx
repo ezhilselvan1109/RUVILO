@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import {
@@ -9,28 +8,41 @@ import {
   type PeriodMonth,
 } from '@core/domain/BusinessDate';
 import { useSessionStore } from '@core/session/SessionStore';
-import type { ClosedPeriodWithLogs } from '@features/expenses/domain/expensePolicy';
+import {
+  validatePeriodCloseNotes,
+  validatePeriodUnlockReason,
+  type ClosedPeriodWithLogs,
+} from '@features/expenses/domain/expensePolicy';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   BottomSheetModal,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
+  type FilterChipOption,
 } from '@shared/components';
 import { formatDisplayPeriodMonth } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClosedPeriods'>;
 
-function getRecentMonths(count = 4): PeriodMonth[] {
-  const now = new Date();
+function getRecentMonths(referenceIsoDate: string, count = 4): PeriodMonth[] {
+  const yyyyBase = Number(referenceIsoDate.slice(0, 4)) || new Date().getFullYear();
+  const mmBase = Number(referenceIsoDate.slice(5, 7)) || new Date().getMonth() + 1;
   const months: PeriodMonth[] = [];
-  for (let i = 0; i < count; i++) {
-    const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  for (let i = 0; i < count; i += 1) {
+    const dt = new Date(yyyyBase, mmBase - 1 - i, 1);
     const yyyy = String(dt.getFullYear());
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     months.push(`${yyyy}-${mm}` as PeriodMonth);
@@ -43,21 +55,39 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
-  const defaultMonth = useMemo(() => todayLocalBusinessDate().slice(0, 7) as PeriodMonth, []);
-  const quickMonthChoices = useMemo(() => getRecentMonths(4), []);
+  const todayIso = useMemo(() => todayLocalBusinessDate(), []);
+  const defaultMonth = useMemo(() => todayIso.slice(0, 7) as PeriodMonth, [todayIso]);
+  const quickMonthChoices = useMemo(() => getRecentMonths(todayIso, 4), [todayIso]);
+  const quickMonthOptions = useMemo<ReadonlyArray<FilterChipOption<string>>>(
+    () =>
+      quickMonthChoices.map((m) => ({
+        value: m,
+        label: formatDisplayPeriodMonth(m),
+        testID: `quick-month-${m}`,
+      })),
+    [quickMonthChoices]
+  );
 
-  const [loading, setLoading] = useState(true);
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
+  const [loading, setLoading] = useState(
+    !isLocked && Boolean(activeOwnerId && activeBusinessId)
+  );
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [periods, setPeriods] = useState<ClosedPeriodWithLogs[]>([]);
 
   const [selectedMonthText, setSelectedMonthText] = useState<string>(defaultMonth);
   const [closeModalMonth, setCloseModalMonth] = useState<PeriodMonth | null>(null);
   const [closeNotes, setCloseNotes] = useState('');
+  const [closeModalError, setCloseModalError] = useState<string | null>(null);
   const [closeBusy, setCloseBusy] = useState(false);
 
   const [unlockModalMonth, setUnlockModalMonth] = useState<PeriodMonth | null>(null);
   const [unlockReason, setUnlockReason] = useState('');
+  const [unlockModalError, setUnlockModalError] = useState<string | null>(null);
   const [unlockBusy, setUnlockBusy] = useState(false);
 
   const [toast, setToast] = useState<{
@@ -67,8 +97,23 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
     message?: string;
   }>({ visible: false, tone: 'info', title: '' });
 
+  const requestIdRef = useRef(0);
+  const prevScopeRef = useRef({ activeOwnerId, activeBusinessId });
+
+  useEffect(() => {
+    const prev = prevScopeRef.current;
+    if (prev.activeOwnerId === activeOwnerId && prev.activeBusinessId === activeBusinessId) {
+      return;
+    }
+    prevScopeRef.current = { activeOwnerId, activeBusinessId };
+    setSelectedMonthText(defaultMonth);
+    setCloseModalMonth(null);
+    setUnlockModalMonth(null);
+  }, [activeOwnerId, activeBusinessId, defaultMonth]);
+
   const loadPeriods = useCallback(async () => {
-    if (!activeOwnerId || !activeBusinessId) {
+    const reqId = ++requestIdRef.current;
+    if (isLocked || !activeOwnerId || !activeBusinessId) {
       setPeriods([]);
       setLoading(false);
       return;
@@ -77,9 +122,11 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
     setLoading(true);
     try {
       const res = await getAppContainer().periodClosingUseCases.listPeriodsWithAuditLogs();
+      if (reqId !== requestIdRef.current) return;
       setIsArchivedBusiness(res.isArchivedBusiness);
       setPeriods(res.periods);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setToast({
         visible: true,
         tone: 'error',
@@ -87,21 +134,32 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
         message: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeOwnerId, activeBusinessId]);
+  }, [isLocked, activeOwnerId, activeBusinessId]);
 
   useEffect(() => {
     loadPeriods().catch(() => undefined);
-    return navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadPeriods().catch(() => undefined);
     });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadPeriods, navigation]);
 
   const openCloseConfirm = () => {
     try {
       const validMonth = parsePeriodMonth(selectedMonthText.trim());
       setCloseNotes('');
+      setCloseModalError(null);
       setCloseModalMonth(validMonth);
     } catch (err) {
       setToast({
@@ -115,9 +173,11 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
 
   const handleConfirmCloseMonth = async () => {
     if (!closeModalMonth || closeBusy) return;
-    setCloseBusy(true);
+    setCloseModalError(null);
     try {
-      await getAppContainer().periodClosingUseCases.closeMonth(closeModalMonth, closeNotes);
+      const validNotes = validatePeriodCloseNotes(closeNotes);
+      setCloseBusy(true);
+      await getAppContainer().periodClosingUseCases.closeMonth(closeModalMonth, validNotes);
       const closedLabel = formatDisplayPeriodMonth(closeModalMonth);
       setCloseModalMonth(null);
       setCloseNotes('');
@@ -129,12 +189,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
         message: `${closedLabel} is now closed for direct Income and Expense edits/deletes.`,
       });
     } catch (err) {
-      setToast({
-        visible: true,
-        tone: 'error',
-        title: 'Close Month Failed',
-        message: err instanceof Error ? err.message : String(err),
-      });
+      setCloseModalError(err instanceof Error ? err.message : String(err));
     } finally {
       setCloseBusy(false);
     }
@@ -142,9 +197,11 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
 
   const handleConfirmUnlockMonth = async () => {
     if (!unlockModalMonth || unlockBusy) return;
-    setUnlockBusy(true);
+    setUnlockModalError(null);
     try {
-      await getAppContainer().periodClosingUseCases.reopenMonth(unlockModalMonth, unlockReason);
+      const validReason = validatePeriodUnlockReason(unlockReason);
+      setUnlockBusy(true);
+      await getAppContainer().periodClosingUseCases.reopenMonth(unlockModalMonth, validReason);
       const reopenedLabel = formatDisplayPeriodMonth(unlockModalMonth);
       setUnlockModalMonth(null);
       setUnlockReason('');
@@ -156,61 +213,53 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
         message: `${reopenedLabel} is temporarily reopened and recorded in period unlock history.`,
       });
     } catch (err) {
-      setToast({
-        visible: true,
-        tone: 'error',
-        title: 'Controlled Unlock Failed',
-        message: err instanceof Error ? err.message : String(err),
-      });
+      setUnlockModalError(err instanceof Error ? err.message : String(err));
     } finally {
       setUnlockBusy(false);
     }
   };
 
+  const closedCount = useMemo(
+    () => periods.filter((p) => p.status === 'CLOSED').length,
+    [periods]
+  );
+  const reopenedCount = useMemo(
+    () => periods.filter((p) => p.status === 'REOPENED').length,
+    [periods]
+  );
+  const totalAuditEvents = useMemo(
+    () => periods.reduce((acc, p) => acc + p.logs.length, 0),
+    [periods]
+  );
+
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.root, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+        />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Month Close Control
-          </Text>
-          <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            {activeBusinessName ?? 'Business'} · OD-007 Option B
-          </Text>
-        </View>
+      <GradientHeader
+        includeTopSafeArea
+        title="Closed Periods"
+        subtitle={`${activeBusinessName ?? 'Business'} · Month close control (OD-007)`}
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          !isArchivedBusiness ? (
+            <IconButton
+              icon="lock"
+              variant="headerTranslucent"
+              accessibilityLabel="Close selected accounting month"
+              onPress={openCloseConfirm}
+              testID="header-close-month-btn"
+            />
+          ) : undefined
+        }
+      />
 
-        <View style={{ minWidth: 68 }} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 32 }}
-      >
+      <PageSurface scrollable keyboardAware safeBottom>
         {toast.visible ? (
           <ToastBanner
             visible
@@ -218,6 +267,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
             title={toast.title}
             message={toast.message}
             onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
+            testID="closed-periods-toast"
           />
         ) : null}
 
@@ -227,6 +277,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
             tone="warning"
             title="Archived Business (OD-001)"
             message="Archived business periods are strictly read-only."
+            testID="closed-periods-archived-banner"
           />
         ) : null}
 
@@ -234,48 +285,105 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
           visible
           tone="info"
           title="Explicit Closing Policy (OD-007 Option B)"
-          message="Months default to Open. Viewing or exporting reports never closes a month automatically. Closing locks direct Income and Expense mutations; reopening requires a written audit reason."
+          message="Months remain Open until explicitly closed by the owner. Viewing or exporting reports never closes a month automatically. Closing locks direct Income and Expense mutations; reopening requires a mandatory written reason."
         />
 
+        {/* Real Summary Strip matching 3-column period KPI strip */}
+        <View style={styles.kpiRow}>
+          <View
+            style={[
+              styles.kpiTile,
+              {
+                borderColor: tokens.colors.border,
+                backgroundColor: tokens.colors.surfaceTint,
+                borderRadius: tokens.radius.medium,
+              },
+            ]}
+          >
+            <AppIcon name="lock" size={16} color={tokens.colors.primary} />
+            <Text
+              style={{
+                color: tokens.colors.textPrimary,
+                fontSize: tokens.typography.h2.fontSize,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {closedCount}
+            </Text>
+            <Text style={{ color: tokens.colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
+              Closed
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.kpiTile,
+              {
+                borderColor: tokens.colors.border,
+                backgroundColor: tokens.colors.warningBg,
+                borderRadius: tokens.radius.medium,
+              },
+            ]}
+          >
+            <AppIcon name="refresh" size={16} color={tokens.colors.warning} />
+            <Text
+              style={{
+                color: tokens.colors.textPrimary,
+                fontSize: tokens.typography.h2.fontSize,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {reopenedCount}
+            </Text>
+            <Text style={{ color: tokens.colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
+              Reopened
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.kpiTile,
+              {
+                borderColor: tokens.colors.border,
+                backgroundColor: tokens.colors.infoBg,
+                borderRadius: tokens.radius.medium,
+              },
+            ]}
+          >
+            <AppIcon name="shield" size={16} color={tokens.colors.info} />
+            <Text
+              style={{
+                color: tokens.colors.textPrimary,
+                fontSize: tokens.typography.h2.fontSize,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {totalAuditEvents}
+            </Text>
+            <Text style={{ color: tokens.colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
+              Audit Logs
+            </Text>
+          </View>
+        </View>
+
         {!isArchivedBusiness ? (
-          <ListCard padding="md">
-            <View style={{ gap: 10 }}>
-              <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                Close Accounting Month
-              </Text>
-              <View style={styles.chipRow}>
-                {quickMonthChoices.map((m) => {
-                  const selected = selectedMonthText === m;
-                  return (
-                    <Pressable
-                      key={m}
-                      accessibilityRole="button"
-                      onPress={() => setSelectedMonthText(m)}
-                      style={[
-                        styles.monthChip,
-                        {
-                          minHeight: tokens.minTouchTargetDp,
-                          borderRadius: tokens.radius.md,
-                          borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                          backgroundColor: selected
-                            ? tokens.colors.primarySoft
-                            : tokens.colors.surfaceElevated,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                          fontSize: 12,
-                          fontWeight: selected ? '700' : '600',
-                        }}
-                      >
-                        {formatDisplayPeriodMonth(m)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+          <ListCard padding="md" variant="tinted">
+            <View style={{ gap: tokens.spacing.sm }}>
+              <SectionHeader
+                title="Close Accounting Month"
+                subtitle="Months default to Open until closed explicitly"
+              />
+
+              <FilterChipGroup
+                scrollable
+                options={quickMonthOptions}
+                value={quickMonthChoices.includes(selectedMonthText as PeriodMonth) ? selectedMonthText : ''}
+                onChange={setSelectedMonthText}
+                testID="close-period-quick-chips"
+              />
 
               <AppInput
                 label="Month to Close (YYYY-MM)"
@@ -288,6 +396,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
               <AppButton
                 title="Close Selected Month"
                 variant="primary"
+                leftIcon="lock"
                 onPress={openCloseConfirm}
                 testID="open-close-month-modal-btn"
               />
@@ -295,28 +404,45 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
           </ListCard>
         ) : null}
 
+        <SectionHeader
+          title="Closing & Audit History"
+          subtitle={`${periods.length} recorded period${periods.length === 1 ? '' : 's'}`}
+        />
+
         {loading ? (
-          <LoadingSkeleton variant="detail" count={2} />
+          <View testID="closed-periods-loading">
+            <LoadingSkeleton variant="detail" count={2} />
+          </View>
         ) : periods.length === 0 ? (
           <EmptyState
-            iconGlyph="▤"
+            icon="lock"
             title="All Months Currently Open"
             description="No months have been closed for this business yet. Closing a month protects both Income and Expense entries from direct edits or deletes."
           />
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: tokens.spacing.mdCompact }}>
             {periods.map((period) => {
               const isClosed = period.status === 'CLOSED';
               return (
-                <ListCard key={period.id} padding="md">
-                  <View style={{ gap: 10 }}>
+                <ListCard
+                  key={period.id}
+                  padding="md"
+                  testID={`closed-period-card-${period.periodMonth}`}
+                >
+                  <View style={{ gap: tokens.spacing.sm }}>
                     <View style={styles.rowBetween}>
-                      <View>
-                        <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text
+                          style={{
+                            color: tokens.colors.textPrimary,
+                            fontSize: tokens.typography.h2.fontSize,
+                            fontWeight: '700',
+                          }}
+                        >
                           {formatDisplayPeriodMonth(period.periodMonth)}
                         </Text>
                         <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                          {period.periodMonth} · Closed {period.closedAtUtc.slice(0, 10)}
+                          Period {period.periodMonth}
                         </Text>
                       </View>
                       <StatusPill
@@ -325,11 +451,23 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
                       />
                     </View>
 
-                    {period.notes ? (
-                      <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                        Notes: {period.notes}
-                      </Text>
-                    ) : null}
+                    <View>
+                      <KeyValueRow
+                        label="Closed On"
+                        value={period.closedAtUtc.slice(0, 10)}
+                      />
+                      {period.reopenedAtUtc ? (
+                        <KeyValueRow
+                          label="Last Unlocked"
+                          value={period.reopenedAtUtc.slice(0, 10)}
+                        />
+                      ) : null}
+                      <KeyValueRow
+                        label="Close Notes"
+                        value={period.notes ?? 'None'}
+                        showDivider={false}
+                      />
+                    </View>
 
                     {!isArchivedBusiness ? (
                       isClosed ? (
@@ -339,6 +477,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
                           size="md"
                           onPress={() => {
                             setUnlockReason('');
+                            setUnlockModalError(null);
                             setUnlockModalMonth(period.periodMonth);
                           }}
                           testID={`unlock-period-${period.periodMonth}-btn`}
@@ -348,8 +487,10 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
                           title="Re-Close Month"
                           variant="secondary"
                           size="md"
+                          leftIcon="lock"
                           onPress={() => {
                             setCloseNotes('');
+                            setCloseModalError(null);
                             setCloseModalMonth(period.periodMonth);
                           }}
                           testID={`reclose-period-${period.periodMonth}-btn`}
@@ -363,20 +504,43 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
                           styles.auditBox,
                           {
                             borderColor: tokens.colors.border,
-                            backgroundColor: tokens.colors.surfaceElevated,
-                            borderRadius: tokens.radius.md,
+                            backgroundColor: tokens.colors.surfaceAlt,
+                            borderRadius: tokens.radius.medium,
                           },
                         ]}
                       >
-                        <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                        <Text
+                          style={{
+                            color: tokens.colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: '700',
+                          }}
+                        >
                           Unlock & Re-Close Audit Trail ({period.logs.length})
                         </Text>
                         {period.logs.map((log) => (
-                          <View key={log.id} style={{ gap: 2 }}>
-                            <Text style={{ color: tokens.colors.textPrimary, fontSize: 12, fontWeight: '600' }}>
-                              {log.action === 'REOPENED' ? 'Unlocked (Reopened)' : 'Re-Closed'} ·{' '}
-                              {log.actedAtUtc.slice(0, 16).replace('T', ' ')} UTC
-                            </Text>
+                          <View
+                            key={log.id}
+                            style={[
+                              styles.auditItem,
+                              { borderTopColor: tokens.colors.divider },
+                            ]}
+                          >
+                            <View style={styles.rowBetween}>
+                              <StatusPill
+                                label={log.action === 'REOPENED' ? 'Unlocked' : 'Re-Closed'}
+                                tone={log.action === 'REOPENED' ? 'warning' : 'neutral'}
+                              />
+                              <Text
+                                style={{
+                                  color: tokens.colors.textMuted,
+                                  fontSize: 11,
+                                  fontVariant: ['tabular-nums'],
+                                }}
+                              >
+                                {log.actedAtUtc.slice(0, 16).replace('T', ' ')} UTC
+                              </Text>
+                            </View>
                             <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
                               Reason: {log.reason}
                             </Text>
@@ -394,7 +558,7 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
             })}
           </View>
         )}
-      </ScrollView>
+      </PageSurface>
 
       <BottomSheetModal
         visible={closeModalMonth !== null}
@@ -406,22 +570,48 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
         subtitle="Locks direct Income and Expense creates, edits, and deletes for this month (OD-007)"
         onClose={() => setCloseModalMonth(null)}
       >
-        <AppInput
-          label="Close Notes (Optional)"
-          value={closeNotes}
-          onChangeText={setCloseNotes}
-          placeholder="e.g. Monthly books reconciled"
-          testID="close-period-notes-input"
-        />
-        <AppButton
-          title="Confirm Month Close"
-          variant="primary"
-          loading={closeBusy}
-          onPress={() => {
-            handleConfirmCloseMonth().catch(() => undefined);
-          }}
-          testID="confirm-close-month-btn"
-        />
+        <View style={{ gap: tokens.spacing.sm }}>
+          {closeModalError ? (
+            <ToastBanner
+              visible
+              tone="error"
+              title="Close Month Failed"
+              message={closeModalError}
+              onDismiss={() => setCloseModalError(null)}
+              testID="close-period-error-banner"
+            />
+          ) : null}
+          <AppInput
+            label="Close Notes (Optional)"
+            value={closeNotes}
+            onChangeText={setCloseNotes}
+            placeholder="e.g. Monthly books reconciled"
+            testID="close-period-notes-input"
+          />
+          <View style={styles.btnPair}>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Cancel"
+                variant="secondary"
+                size="lg"
+                disabled={closeBusy}
+                onPress={() => setCloseModalMonth(null)}
+              />
+            </View>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Confirm Month Close"
+                variant="primary"
+                size="lg"
+                loading={closeBusy}
+                onPress={() => {
+                  handleConfirmCloseMonth().catch(() => undefined);
+                }}
+                testID="confirm-close-month-btn"
+              />
+            </View>
+          </View>
+        </View>
       </BottomSheetModal>
 
       <BottomSheetModal
@@ -434,49 +624,75 @@ export function ClosedPeriodsScreen({ navigation }: Props) {
         subtitle="Temporarily reopens this period and writes a permanent audit log entry"
         onClose={() => setUnlockModalMonth(null)}
       >
-        <ToastBanner
-          visible
-          tone="warning"
-          title="Audit Requirement (OD-007)"
-          message="Reopening allows direct edits to past Income & Expense records in this month until you re-close it. A written reason is mandatory."
-        />
-        <AppInput
-          label="Written Unlock Reason"
-          value={unlockReason}
-          onChangeText={setUnlockReason}
-          placeholder="e.g. Missed supplier freight invoice correction"
-          required
-          testID="unlock-period-reason-input"
-        />
-        <AppButton
-          title="Unlock Period with Audit Log"
-          variant="destructive"
-          loading={unlockBusy}
-          onPress={() => {
-            handleConfirmUnlockMonth().catch(() => undefined);
-          }}
-          testID="confirm-unlock-month-btn"
-        />
+        <View style={{ gap: tokens.spacing.sm }}>
+          {unlockModalError ? (
+            <ToastBanner
+              visible
+              tone="error"
+              title="Controlled Unlock Failed"
+              message={unlockModalError}
+              onDismiss={() => setUnlockModalError(null)}
+              testID="unlock-period-error-banner"
+            />
+          ) : null}
+          <ToastBanner
+            visible
+            tone="warning"
+            title="Audit Requirement (OD-007)"
+            message="Reopening allows direct edits to past Income & Expense records in this month until you re-close it. A written reason is mandatory."
+          />
+          <AppInput
+            label="Written Unlock Reason"
+            value={unlockReason}
+            onChangeText={setUnlockReason}
+            placeholder="e.g. Missed supplier freight invoice correction"
+            required
+            testID="unlock-period-reason-input"
+          />
+          <View style={styles.btnPair}>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Cancel"
+                variant="secondary"
+                size="lg"
+                disabled={unlockBusy}
+                onPress={() => setUnlockModalMonth(null)}
+              />
+            </View>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Unlock Period with Audit Log"
+                variant="destructive"
+                size="lg"
+                loading={unlockBusy}
+                onPress={() => {
+                  handleConfirmUnlockMonth().catch(() => undefined);
+                }}
+                testID="confirm-unlock-month-btn"
+              />
+            </View>
+          </View>
+        </View>
       </BottomSheetModal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
+  root: {
+    flex: 1,
+  },
+  kpiRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
     gap: 8,
   },
-  backBtn: {
-    minWidth: 68,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
+  kpiTile: {
+    flex: 1,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 4,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -484,20 +700,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  monthChip: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   auditBox: {
     borderWidth: 1,
     padding: 10,
     gap: 8,
+  },
+  auditItem: {
+    borderTopWidth: 1,
+    paddingTop: 6,
+    gap: 4,
+  },
+  btnPair: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  flexHalf: {
+    flexGrow: 1,
+    flexBasis: 140,
   },
 });
