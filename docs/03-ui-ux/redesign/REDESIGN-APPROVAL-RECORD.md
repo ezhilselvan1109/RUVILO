@@ -394,3 +394,32 @@ The report also records that live Dark Ledger screenshots for the secondary stac
 **RED-008 — Salary Configuration and Templates:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`, under the previously recorded sequential authorization for RED-008 through RED-015. This approval removes the RED-007 predecessor gate only. It does not start RED-008; the project owner must provide its explicit start instruction. All later tasks remain sequentially gated by their immediate predecessor's owner acceptance.
 
 This decision does not waive the previously documented RED-005 onboarding and physical biometric QA exceptions, nor does it authorize changes outside the exact task scopes and existing D1–D5 governance constraints.
+
+
+## 17. RED-008 Implementation Submitted for Owner Review — Salary Configuration and Templates
+
+**Submission:** The project owner supplied the RED-008 completion report and pushed implementation on **2026-12-06**. This entry records submission for review only; it is not owner approval.
+
+- **Implementation commit:** `43596a5b8dc8b7b8a19687f5182cf2eca53a2804`
+- **Branch:** `ui-redesign`
+- **Initial HEAD:** `ab42b0babeba1a7b0f1070937aef0e7ca8832515`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-008-IMPLEMENTATION-REPORT.md`
+- **Submitted status:** `APPROVAL_PENDING / OWNER_APPROVAL_PENDING`
+
+### Submitted scope and evidence
+
+The report records redesign of Salary Management, Salary Structure, Salary Template List, Salary Template Form, Salary Template Details, and Assign Salary Template. It reports zero hardcoded color matches, reuse of the approved shared components, text-only employee rows, and no changes to schema v3, repositories, use cases, domain salary policies, integer paise/bps calculations, effective-date rules, finalized payroll protections, template version isolation, archived-business guards, or navigation routes.
+
+The report records TypeScript typecheck and ESLint with zero errors/warnings; salary/policy/integration coverage of 6 suites and 26 tests; and the full Jest result of 37 suites and 171 tests passing. It also records a successful Android arm64 Release APK build (47,261,646 bytes; SHA-256 `3DFB308EC0135A4A01E285DB997BE45B98A0C29199EC3098D0C8CA84D22E8711`). These are accepted as submitted evidence and have not been independently rerun in this review.
+
+### Physical-device QA limitations
+
+The report records OPPO A16 (CPH2269, `LRDYR8SKTW6HFE4D`) live QA with five screenshots: Team hub, Salary Management, Salary Structure, Salary Template List, and Salary Template Form. To avoid writing test salary data into the live `Beta` database, Salary Template Details and Assign Salary Template were verified through automated UI tests rather than live-device screenshots. Dark Ledger parity was also test-verified, not separately captured on device. These limits remain explicit and are not represented as live-device verification.
+
+### Sequential execution gate
+
+**RED-008:** `APPROVAL_PENDING / OWNER_APPROVAL_PENDING`. Implementation has been submitted; owner acceptance remains pending.
+
+**RED-009 — Salary Advances:** remains `AUTHORIZED / BLOCKED_PENDING_RED008_OWNER_APPROVAL`. Do not start RED-009 until the project owner explicitly accepts RED-008 after review. The existing sequential authorization for later tasks remains subject to each immediate predecessor's owner-approval gate.
+
+No approval of the RED-008 implementation or its business behavior is implied by this submission record. Existing D1–D5 constraints and all documented QA limitations remain in force.
