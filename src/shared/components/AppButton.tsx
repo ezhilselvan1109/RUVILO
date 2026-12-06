@@ -1,7 +1,14 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type RuviloDesignTokens } from '@theme/theme';
+import { AppIcon, type AppIconName } from './AppIcon';
 
-export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'destructive' | 'ghost';
+export type AppButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'tertiary'
+  | 'outline'
+  | 'destructive'
+  | 'ghost';
 export type AppButtonSize = 'md' | 'lg';
 
 export interface AppButtonProps {
@@ -12,6 +19,8 @@ export interface AppButtonProps {
   loading?: boolean;
   disabled?: boolean;
   leftGlyph?: string;
+  leftIcon?: AppIconName;
+  rightIcon?: AppIconName;
   fullWidth?: boolean;
   testID?: string;
   accessibilityHint?: string;
@@ -22,42 +31,52 @@ function resolveButtonPalette(tokens: RuviloDesignTokens, variant: AppButtonVari
     case 'primary':
       return {
         bg: tokens.colors.primary,
-        bgPressed: tokens.colors.borderFocus,
+        bgPressed: tokens.colors.primaryPressed,
         border: tokens.colors.primary,
         text: tokens.colors.primaryText,
+        borderWidth: 1,
       };
     case 'secondary':
       return {
-        bg: tokens.colors.surfaceElevated,
+        bg: tokens.colors.secondary,
         bgPressed: tokens.colors.surfacePressed,
         border: tokens.colors.border,
-        text: tokens.colors.textPrimary,
+        text: tokens.colors.secondaryText,
+        borderWidth: 1,
       };
     case 'outline':
       return {
-        bg: 'transparent',
-        bgPressed: tokens.colors.primarySoft,
-        border: tokens.colors.border,
-        text: tokens.colors.textPrimary,
+        bg: tokens.colors.surface,
+        bgPressed: tokens.colors.surfaceTint,
+        border: tokens.colors.primary,
+        text: tokens.colors.primary,
+        borderWidth: 1,
       };
     case 'destructive':
       return {
         bg: tokens.colors.error,
-        bgPressed: '#DC2626',
+        bgPressed: tokens.colors.error,
         border: tokens.colors.error,
-        text: '#FFFFFF',
+        text: tokens.colors.primaryText,
+        borderWidth: 1,
       };
+    case 'tertiary':
     case 'ghost':
     default:
       return {
         bg: 'transparent',
-        bgPressed: tokens.colors.surfaceElevated,
+        bgPressed: tokens.colors.surfaceTint,
         border: 'transparent',
         text: tokens.colors.primary,
+        borderWidth: 0,
       };
   }
 }
 
+/**
+ * Accessible RUVILO button primitive aligned with the Violet Light & Dark Ledger
+ * token system (`RED-003.4`). Guarantees >= 48 dp touch targets.
+ */
 export function AppButton({
   title,
   onPress,
@@ -66,6 +85,8 @@ export function AppButton({
   loading = false,
   disabled = false,
   leftGlyph,
+  leftIcon,
+  rightIcon,
   fullWidth = true,
   testID,
   accessibilityHint,
@@ -89,9 +110,9 @@ export function AppButton({
         {
           minHeight,
           minWidth: tokens.minTouchTargetDp,
-          borderRadius: tokens.radius.md,
+          borderRadius: tokens.radius.button,
           borderColor: palette.border,
-          borderWidth: variant === 'ghost' ? 0 : 1,
+          borderWidth: palette.borderWidth,
           backgroundColor: pressed && !isDisabled ? palette.bgPressed : palette.bg,
           paddingHorizontal: tokens.spacing.md,
           opacity: isDisabled ? 0.5 : 1,
@@ -103,22 +124,30 @@ export function AppButton({
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator size="small" color={palette.text} />
+        ) : leftIcon ? (
+          <AppIcon name={leftIcon} size={18} color={palette.text} />
         ) : leftGlyph ? (
           <Text style={[styles.glyph, { color: palette.text }]}>{leftGlyph}</Text>
         ) : null}
+
         <Text
           numberOfLines={1}
           style={[
             styles.label,
             {
               color: palette.text,
-              fontSize: size === 'lg' ? tokens.typography.bodyLg.fontSize : tokens.typography.bodyMd.fontSize,
-              fontWeight: '600',
+              fontSize:
+                size === 'lg' ? tokens.typography.body.fontSize : tokens.typography.button.fontSize,
+              fontWeight: tokens.typography.button.fontWeight,
             },
           ]}
         >
           {title}
         </Text>
+
+        {!loading && rightIcon ? (
+          <AppIcon name={rightIcon} size={18} color={palette.text} />
+        ) : null}
       </View>
     </Pressable>
   );

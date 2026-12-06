@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import type { PeriodMonth } from '@core/domain/BusinessDate';
-import { formatMinorUnits } from '@core/domain/MoneyPaise';
+import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
   ExpenseFormModal,
@@ -12,33 +11,38 @@ import {
   type ExpenseFormSubmitPayload,
 } from '@features/expenses/components/ExpenseFormModal';
 import {
+  formatExpenseAttachmentBytes,
+  resolveExpenseDetailStatusPill,
+} from '@features/expenses/components/ExpenseUiHelpers';
+import {
   getExpensePaymentMethodLabel,
+  validateExpenseReversalReason,
   type ExpenseCategoryItem,
   type ExpenseDetailRecord,
 } from '@features/expenses/domain/expensePolicy';
-import type { AttachmentIntegrityResult } from '@shared/services/AttachmentStoragePort';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   BottomSheetModal,
   ConfirmationModal,
   EmptyState,
+  GradientHeader,
+  IconButton,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import { formatDisplayIsoDate, getTransactionBadgeMeta } from '@shared/utils/uiFormatters';
+import type { AttachmentIntegrityResult } from '@shared/services/AttachmentStoragePort';
+import { formatDisplayIsoDate } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExpenseDetail'>;
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export function ExpenseDetailScreen({ route, navigation }: Props) {
   const { expenseId } = route.params;
@@ -46,14 +50,19 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
-  const [loading, setLoading] = useState(true);
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
+  const [loading, setLoading] = useState(
+    !isLocked && Boolean(activeOwnerId && activeBusinessId)
+  );
   const [detail, setDetail] = useState<ExpenseDetailRecord | null>(null);
   const [categories, setCategories] = useState<ExpenseCategoryItem[]>([]);
   const [closedMonths, setClosedMonths] = useState<PeriodMonth[]>([]);
-  const [attachmentIntegrity, setAttachmentIntegrity] = useState<AttachmentIntegrityResult | null>(
-    null
-  );
+  const [attachmentIntegrity, setAttachmentIntegrity] =
+    useState<AttachmentIntegrityResult | null>(null);
 
   const [formMode, setFormMode] = useState<ExpenseFormMode | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -61,13 +70,17 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 
   const [reverseOnlyOpen, setReverseOnlyOpen] = useState(false);
   const [reverseOnlyReason, setReverseOnlyReason] = useState('');
+  const [reverseOnlyError, setReverseOnlyError] = useState<string | null>(null);
   const [reversingOnly, setReversingOnly] = useState(false);
 
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const requestIdRef = useRef(0);
+
   const loadDetail = useCallback(async () => {
-    if (!activeOwnerId || !activeBusinessId) {
+    const reqId = ++requestIdRef.current;
+    if (isLocked || !activeOwnerId || !activeBusinessId) {
       setDetail(null);
       setLoading(false);
       return;
@@ -82,6 +95,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
         container.expenseUseCases.listExpenseCategories(true),
         container.periodClosingUseCases.listClosedMonths(),
       ]);
+      if (reqId !== requestIdRef.current) return;
       setDetail(rec);
       setCategories(cats);
       setClosedMonths(closed);
@@ -92,26 +106,39 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
             expenseId: rec.id,
             attachmentId: rec.attachment.id,
           });
+          if (reqId !== requestIdRef.current) return;
           setAttachmentIntegrity(check);
         } catch {
+          if (reqId !== requestIdRef.current) return;
           setAttachmentIntegrity({ status: 'MISSING' });
         }
       } else {
         setAttachmentIntegrity(null);
       }
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setDetail(null);
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load expense detail.');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeOwnerId, activeBusinessId, expenseId]);
+  }, [isLocked, activeOwnerId, activeBusinessId, expenseId]);
 
   useEffect(() => {
     loadDetail().catch(() => undefined);
-    return navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadDetail().catch(() => undefined);
     });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadDetail, navigation]);
 
   const handleSubmitForm = async (payload: ExpenseFormSubmitPayload) => {
@@ -170,16 +197,20 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 
   const handleReverseOnly = async () => {
     if (!detail || reversingOnly) return;
-    setReversingOnly(true);
+    setReverseOnlyError(null);
     setErrorMsg(null);
     try {
-      await getAppContainer().expenseUseCases.reverseExpense(detail.id, reverseOnlyReason);
+      const validReason = validateExpenseReversalReason(reverseOnlyReason);
+      setReversingOnly(true);
+      await getAppContainer().expenseUseCases.reverseExpense(detail.id, validReason);
       setReverseOnlyOpen(false);
       setReverseOnlyReason('');
       await loadDetail();
       setNoticeMsg('Expense entry reversed cleanly. Cash and channel balances recalculated.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to reverse expense record.');
+      setReverseOnlyError(
+        err instanceof Error ? err.message : 'Unable to reverse expense record.'
+      );
     } finally {
       setReversingOnly(false);
     }
@@ -199,338 +230,440 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     detail?.attachment && activeBusinessId === detail.businessId
       ? getAppContainer().expenseUseCases.resolveAttachmentUri(detail.attachment.relativePath)
       : null;
+  const statusMeta = detail ? resolveExpenseDetailStatusPill(detail) : null;
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.root, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+        />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Expense Detail
-          </Text>
-          {detail ? (
-            <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-              {detail.categoryName} · {getExpensePaymentMethodLabel(detail.paymentMethod)}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={{ minWidth: 84, alignItems: 'flex-end' }}>
-          {detail ? (
-            <StatusPill
-              label={
-                detail.status === 'REVERSED'
-                  ? getTransactionBadgeMeta('REVERSED').label
-                  : detail.isSalaryLinked
-                    ? getTransactionBadgeMeta('SALARY_LINKED').label
-                    : detail.isClosedMonth
-                      ? getTransactionBadgeMeta('CLOSED_MONTH').label
-                      : 'Active'
-              }
-              tone={
-                detail.status === 'REVERSED'
-                  ? 'danger'
-                  : detail.isSalaryLinked
-                    ? 'info'
-                    : detail.isClosedMonth
-                      ? 'neutral'
-                      : 'success'
-              }
+      <GradientHeader
+        includeTopSafeArea
+        title="Expense Detail"
+        subtitle={
+          detail
+            ? `${detail.categoryName} · ${getExpensePaymentMethodLabel(detail.paymentMethod)}`
+            : 'View expense transaction'
+        }
+        onBack={() => navigation.goBack()}
+        rightSlot={
+          canModifyOpen ? (
+            <IconButton
+              icon="edit"
+              variant="headerTranslucent"
+              accessibilityLabel="Edit expense entry"
+              onPress={() => setFormMode('edit')}
+              testID="header-edit-expense-btn"
             />
-          ) : null}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
 
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md }}>
-          <LoadingSkeleton variant="detail" count={2} />
-        </View>
-      ) : !detail ? (
-        <View style={{ padding: tokens.spacing.md }}>
+      <PageSurface scrollable safeBottom>
+        {loading ? (
+          <View testID="expense-detail-loading">
+            <LoadingSkeleton variant="detail" count={2} />
+          </View>
+        ) : !detail ? (
           <EmptyState
-            iconGlyph="₹"
+            icon="wallet"
             title="Expense Entry Not Found"
             description={errorMsg ?? 'This expense transaction is unavailable in the active workspace.'}
             actionLabel="Go Back"
             onAction={() => navigation.goBack()}
           />
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 32 }}
-        >
-          {errorMsg ? (
-            <ToastBanner
-              visible
-              tone="error"
-              title="Transaction Action Error"
-              message={errorMsg}
-              onDismiss={() => setErrorMsg(null)}
-            />
-          ) : null}
+        ) : (
+          <View style={{ gap: tokens.spacing.mdCompact }}>
+            {errorMsg ? (
+              <ToastBanner
+                visible
+                tone="error"
+                title="Transaction Action Error"
+                message={errorMsg}
+                onDismiss={() => setErrorMsg(null)}
+              />
+            ) : null}
 
-          {noticeMsg ? (
-            <ToastBanner
-              visible
-              tone="success"
-              title="Expense Updated"
-              message={noticeMsg}
-              onDismiss={() => setNoticeMsg(null)}
-            />
-          ) : null}
+            {noticeMsg ? (
+              <ToastBanner
+                visible
+                tone="success"
+                title="Expense Updated"
+                message={noticeMsg}
+                onDismiss={() => setNoticeMsg(null)}
+              />
+            ) : null}
 
-          {detail.isArchivedBusiness ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Archived Business (OD-001)"
-              message="Archived businesses are strictly read-only."
-            />
-          ) : detail.isSalaryLinked ? (
-            <ToastBanner
-              visible
-              tone="info"
-              title="Payroll-Linked Expense Protected (AC-EXPENSE-002)"
-              message="This expense was generated by a salary payout. Edit, delete, and reversal actions are disabled here and must be managed from Payroll."
-            />
-          ) : detail.status === 'REVERSED' ? (
-            <ToastBanner
-              visible
-              tone="info"
-              title="Reversed Entry"
-              message={`Reversed on ${detail.reversedAtUtc?.slice(0, 10) ?? '—'} · Reason: ${detail.reversalReason ?? 'None'}`}
-            />
-          ) : detail.isClosedMonth ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Closed Month Locked (OD-007)"
-              message="Direct Edit & Delete are disabled for this closed period. Use Reversal / Replacement below or open Month Close Control."
-            />
-          ) : null}
+            {detail.isArchivedBusiness ? (
+              <ToastBanner
+                visible
+                tone="warning"
+                title="Archived Business (OD-001)"
+                message="Archived businesses are strictly read-only."
+              />
+            ) : detail.isSalaryLinked ? (
+              <ToastBanner
+                visible
+                tone="info"
+                title="Payroll-Linked Expense Protected (AC-EXPENSE-002)"
+                message="This expense was generated by a salary payout. Direct edit, delete, and reversal are disabled here and must be managed from Payroll."
+                testID="salary-linked-protected-banner"
+              />
+            ) : detail.status === 'REVERSED' ? (
+              <ToastBanner
+                visible
+                tone="info"
+                title="Reversed Entry"
+                message={`Reversed on ${detail.reversedAtUtc?.slice(0, 10) ?? '—'} · Reason: ${
+                  detail.reversalReason ?? 'None'
+                }`}
+              />
+            ) : detail.isClosedMonth ? (
+              <ToastBanner
+                visible
+                tone="warning"
+                title="Closed Month Locked (OD-007)"
+                message="Direct Edit & Delete are disabled for this closed period. Use Reversal / Replacement below or open Month Close Control."
+              />
+            ) : null}
 
-          <ListCard padding="md">
-            <View style={{ gap: 10 }}>
-              <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                Outflow Amount ({getExpensePaymentMethodLabel(detail.paymentMethod)})
-              </Text>
-              <Text
-                style={{
-                  color:
-                    detail.status === 'REVERSED' ? tokens.colors.textMuted : tokens.colors.error,
-                  fontSize: 28,
-                  fontWeight: '700',
-                  fontVariant: ['tabular-nums'],
-                  textDecorationLine: detail.status === 'REVERSED' ? 'line-through' : 'none',
-                }}
-              >
-                -{formatMinorUnits(detail.amountPaise, activeCurrency)}
-              </Text>
+            {/* Hero Summary Card */}
+            <ListCard padding="md" testID="expense-detail-hero-card">
+              <View style={{ gap: tokens.spacing.sm }}>
+                <View style={styles.heroRow}>
+                  <View
+                    style={[
+                      styles.heroIconBox,
+                      {
+                        backgroundColor:
+                          detail.status === 'REVERSED'
+                            ? tokens.colors.surfaceAlt
+                            : tokens.colors.surfaceTint,
+                        borderRadius: tokens.radius.medium,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={detail.isSalaryLinked ? 'payroll' : 'wallet'}
+                      size={22}
+                      color={
+                        detail.status === 'REVERSED'
+                          ? tokens.colors.textMuted
+                          : tokens.colors.primary
+                      }
+                    />
+                  </View>
 
-              <View style={styles.metaGrid}>
-                <MetaCell label="Category" value={detail.categoryName} />
-                <MetaCell label="Transaction Date" value={formatDisplayIsoDate(detail.transactionDate)} />
-                <MetaCell label="Payment Method" value={getExpensePaymentMethodLabel(detail.paymentMethod)} />
-                <MetaCell label="Vendor / Payee" value={detail.vendorName ?? 'None'} />
-                {detail.salaryPaymentId ? (
-                  <MetaCell label="Payroll Payment ID" value={detail.salaryPaymentId} />
-                ) : null}
-              </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: tokens.typography.h2.fontSize,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {detail.categoryName}
+                    </Text>
+                    <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
+                      {getExpensePaymentMethodLabel(detail.paymentMethod)} ·{' '}
+                      {formatDisplayIsoDate(detail.transactionDate)}
+                    </Text>
+                  </View>
 
-              {detail.description ? (
-                <View style={{ gap: 2 }}>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Notes</Text>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 14 }}>
-                    {detail.description}
-                  </Text>
+                  {statusMeta ? <StatusPill label={statusMeta.label} tone={statusMeta.tone} /> : null}
                 </View>
-              ) : null}
-            </View>
-          </ListCard>
 
-          {detail.replacedOriginal || detail.replacementRecord ? (
-            <ListCard padding="md">
-              <View style={{ gap: 8 }}>
-                <Text style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                  Reversal Lineage (OD-007)
+                <Text
+                  style={{
+                    color:
+                      detail.status === 'REVERSED'
+                        ? tokens.colors.textMuted
+                        : tokens.colors.error,
+                    fontSize: tokens.typography.displayHero.fontSize,
+                    fontWeight: '700',
+                    fontVariant: ['tabular-nums'],
+                    textDecorationLine: detail.status === 'REVERSED' ? 'line-through' : 'none',
+                  }}
+                >
+                  -{formatMinorUnits(detail.amountPaise, activeCurrency)}
                 </Text>
-                {detail.replacedOriginal ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      navigation.push('ExpenseDetail', { expenseId: detail.replacedOriginal!.id })
-                    }
-                    style={[
-                      styles.linkBox,
-                      {
-                        borderColor: tokens.colors.border,
-                        backgroundColor: tokens.colors.surfaceElevated,
-                        borderRadius: tokens.radius.md,
-                      },
-                    ]}
-                  >
-                    <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                      Replaces reversed entry ({formatDisplayIsoDate(detail.replacedOriginal.transactionDate)}):{' '}
-                      {formatMinorUnits(detail.replacedOriginal.amountPaise, activeCurrency)} →
-                    </Text>
-                  </Pressable>
-                ) : null}
-                {detail.replacementRecord ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      navigation.push('ExpenseDetail', { expenseId: detail.replacementRecord!.id })
-                    }
-                    style={[
-                      styles.linkBox,
-                      {
-                        borderColor: tokens.colors.border,
-                        backgroundColor: tokens.colors.surfaceElevated,
-                        borderRadius: tokens.radius.md,
-                      },
-                    ]}
-                  >
-                    <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '600' }}>
-                      View replacement entry ({formatDisplayIsoDate(detail.replacementRecord.transactionDate)}):{' '}
-                      {formatMinorUnits(detail.replacementRecord.amountPaise, activeCurrency)} →
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
             </ListCard>
-          ) : null}
 
-          <ListCard padding="md">
-            <View style={{ gap: 8 }}>
-              <View style={styles.btnPair}>
-                <Text style={{ flex: 1, color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                  App-Private Receipt Attachment
-                </Text>
-                {detail.attachment && attachmentIntegrity ? (
-                  <StatusPill
-                    label={
-                      attachmentIntegrity.status === 'VERIFIED'
-                        ? 'SHA-256 Verified'
-                        : attachmentIntegrity.status === 'MISSING'
-                          ? 'File Missing'
-                          : 'Checksum Mismatch'
-                    }
-                    tone={attachmentIntegrity.status === 'VERIFIED' ? 'success' : 'warning'}
-                  />
+            {/* Structured Details Card */}
+            <ListCard padding="md" testID="expense-detail-attributes-card">
+              <View style={{ gap: tokens.spacing.xs }}>
+                <SectionHeader title="Details" />
+                <KeyValueRow
+                  label="Expense Date"
+                  value={formatDisplayIsoDate(detail.transactionDate)}
+                />
+                <KeyValueRow label="Category" value={detail.categoryName} />
+                <KeyValueRow
+                  label="Payment Method"
+                  value={getExpensePaymentMethodLabel(detail.paymentMethod)}
+                />
+                <KeyValueRow label="Vendor / Payee" value={detail.vendorName ?? 'None'} />
+                <KeyValueRow label="Notes" value={detail.description ?? 'None'} />
+                {detail.salaryPaymentId ? (
+                  <KeyValueRow label="Payroll Payment ID" value={detail.salaryPaymentId} />
                 ) : null}
+                <KeyValueRow
+                  label="Recorded On"
+                  value={formatDisplayIsoDate(detail.createdAtUtc.slice(0, 10))}
+                />
+                <KeyValueRow
+                  label="Status"
+                  showDivider={false}
+                  rightSlot={
+                    statusMeta ? (
+                      <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
+                    ) : undefined
+                  }
+                />
               </View>
-              {detail.attachment && attachmentUri ? (
-                <>
-                  {attachmentIntegrity && attachmentIntegrity.status !== 'VERIFIED' ? (
-                    <ToastBanner
-                      visible
-                      tone="warning"
-                      title={
-                        attachmentIntegrity.status === 'MISSING'
-                          ? 'Receipt File Unavailable'
-                          : 'Receipt Checksum Warning'
+            </ListCard>
+
+            {/* Channel Outflow Impact Card */}
+            <ListCard padding="md" variant="tinted">
+              <View style={{ gap: tokens.spacing.xs }}>
+                <SectionHeader title="Summary" />
+                <KeyValueRow
+                  label={`${getExpensePaymentMethodLabel(detail.paymentMethod)} Channel Outflow`}
+                  value={
+                    detail.status === 'REVERSED'
+                      ? formatMinorUnits(toMoneyPaise(0), activeCurrency)
+                      : `-${formatMinorUnits(detail.amountPaise, activeCurrency)}`
+                  }
+                  valueTone={detail.status === 'REVERSED' ? 'neutral' : 'danger'}
+                  boldValue
+                  showDivider={false}
+                />
+              </View>
+            </ListCard>
+
+            {/* Reversal Lineage (OD-007) */}
+            {detail.replacedOriginal || detail.replacementRecord ? (
+              <ListCard padding="md">
+                <View style={{ gap: tokens.spacing.xs }}>
+                  <SectionHeader title="Reversal Lineage (OD-007)" />
+                  {detail.replacedOriginal ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open original reversed expense entry from ${formatDisplayIsoDate(detail.replacedOriginal.transactionDate)} for ${formatMinorUnits(detail.replacedOriginal.amountPaise, activeCurrency)}`}
+                      onPress={() =>
+                        navigation.push('ExpenseDetail', { expenseId: detail.replacedOriginal!.id })
                       }
-                      message="The local receipt file is missing or corrupted on disk. The expense record and ledger balances remain intact."
-                    />
-                  ) : detail.attachment.mimeType.startsWith('image/') ? (
-                    <Image
-                      source={{ uri: attachmentUri }}
-                      resizeMode="contain"
                       style={[
-                        styles.previewImg,
+                        styles.linkBox,
                         {
-                          backgroundColor: tokens.colors.surfaceElevated,
                           borderColor: tokens.colors.border,
-                          borderRadius: tokens.radius.md,
+                          backgroundColor: tokens.colors.surfaceAlt,
+                          borderRadius: tokens.radius.medium,
+                          minHeight: tokens.minTouchTargetDp,
                         },
                       ]}
+                    >
+                      <Text
+                        style={{
+                          color: tokens.colors.textSecondary,
+                          fontSize: 13,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        Replaces reversed entry (
+                        {formatDisplayIsoDate(detail.replacedOriginal.transactionDate)}):{' '}
+                        {formatMinorUnits(detail.replacedOriginal.amountPaise, activeCurrency)} →
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {detail.replacementRecord ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`View replacement expense entry from ${formatDisplayIsoDate(detail.replacementRecord.transactionDate)} for ${formatMinorUnits(detail.replacementRecord.amountPaise, activeCurrency)}`}
+                      onPress={() =>
+                        navigation.push('ExpenseDetail', { expenseId: detail.replacementRecord!.id })
+                      }
+                      style={[
+                        styles.linkBox,
+                        {
+                          borderColor: tokens.colors.border,
+                          backgroundColor: tokens.colors.surfaceAlt,
+                          borderRadius: tokens.radius.medium,
+                          minHeight: tokens.minTouchTargetDp,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: tokens.colors.primary,
+                          fontSize: 13,
+                          fontWeight: '600',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        View replacement entry (
+                        {formatDisplayIsoDate(detail.replacementRecord.transactionDate)}):{' '}
+                        {formatMinorUnits(detail.replacementRecord.amountPaise, activeCurrency)} →
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </ListCard>
+            ) : null}
+
+            {/* App-Private Receipt Attachment Preview */}
+            <ListCard padding="md" testID="expense-detail-attachment-card">
+              <View style={{ gap: tokens.spacing.xs }}>
+                <SectionHeader
+                  title="App-Private Receipt Attachment"
+                  rightSlot={
+                    detail.attachment && attachmentIntegrity ? (
+                      <StatusPill
+                        label={
+                          attachmentIntegrity.status === 'VERIFIED'
+                            ? 'SHA-256 Verified'
+                            : attachmentIntegrity.status === 'MISSING'
+                              ? 'File Missing'
+                              : 'Checksum Mismatch'
+                        }
+                        tone={attachmentIntegrity.status === 'VERIFIED' ? 'success' : 'warning'}
+                      />
+                    ) : undefined
+                  }
+                />
+                {detail.attachment && attachmentUri ? (
+                  <>
+                    {attachmentIntegrity && attachmentIntegrity.status !== 'VERIFIED' ? (
+                      <ToastBanner
+                        visible
+                        tone="warning"
+                        title={
+                          attachmentIntegrity.status === 'MISSING'
+                            ? 'Receipt File Unavailable'
+                            : 'Receipt Checksum Warning'
+                        }
+                        message="The local receipt file is missing or corrupted on disk. The expense record and ledger balances remain intact."
+                      />
+                    ) : detail.attachment.mimeType.startsWith('image/') ? (
+                      <Image
+                        source={{ uri: attachmentUri }}
+                        resizeMode="contain"
+                        style={[
+                          styles.previewImg,
+                          {
+                            backgroundColor: tokens.colors.surfaceAlt,
+                            borderColor: tokens.colors.border,
+                            borderRadius: tokens.radius.medium,
+                          },
+                        ]}
+                      />
+                    ) : null}
+                    <KeyValueRow label="MIME Type" value={detail.attachment.mimeType} />
+                    <KeyValueRow
+                      label="File Size"
+                      value={formatExpenseAttachmentBytes(detail.attachment.fileSizeBytes)}
+                    />
+                    <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
+                      SHA-256: {detail.attachment.sha256Hex}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
+                    No receipt file attached to this expense entry.
+                  </Text>
+                )}
+              </View>
+            </ListCard>
+
+            {/* Transaction Actions */}
+            {(detail.isSalaryLinked && !detail.isArchivedBusiness) ||
+            canModifyOpen ||
+            (canReverse && detail.isClosedMonth) ? (
+              <ListCard padding="md">
+                <View style={{ gap: tokens.spacing.sm }}>
+                  <SectionHeader
+                    title="Transaction Actions"
+                    subtitle={
+                      detail.isSalaryLinked
+                        ? 'Salary-linked expenses are governed cleanly in Payroll'
+                        : detail.isClosedMonth
+                          ? 'Closed period entries use controlled reversals (OD-007)'
+                          : 'Open period edits update Cash/channel outflows atomically'
+                    }
+                  />
+
+                  {detail.isSalaryLinked ? (
+                    <AppButton
+                      title="Open Payroll Periods"
+                      variant="secondary"
+                      leftIcon="payroll"
+                      onPress={() => navigation.navigate('PayrollPeriods', {})}
+                      testID="open-payroll-from-expense-btn"
                     />
                   ) : null}
-                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                    Type: {detail.attachment.mimeType} · Size: {formatBytes(detail.attachment.fileSizeBytes)}
-                  </Text>
-                  <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                    SHA-256: {detail.attachment.sha256Hex}
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
-                  No receipt file attached to this expense entry.
-                </Text>
-              )}
-            </View>
-          </ListCard>
 
-          {canModifyOpen ? (
-            <View style={styles.btnPair}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Edit Entry"
-                  variant="secondary"
-                  onPress={() => setFormMode('edit')}
-                  testID="edit-expense-btn"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Delete Entry"
-                  variant="destructive"
-                  onPress={() => setDeleteConfirmOpen(true)}
-                  testID="delete-expense-btn"
-                />
-              </View>
-            </View>
-          ) : null}
+                  {canModifyOpen ? (
+                    <View style={styles.btnPair}>
+                      <View style={styles.flexHalf}>
+                        <AppButton
+                          title="Edit Entry"
+                          variant="secondary"
+                          leftIcon="edit"
+                          onPress={() => setFormMode('edit')}
+                          testID="edit-expense-btn"
+                        />
+                      </View>
+                      <View style={styles.flexHalf}>
+                        <AppButton
+                          title="Delete Entry"
+                          variant="destructive"
+                          leftIcon="trash"
+                          onPress={() => setDeleteConfirmOpen(true)}
+                          testID="delete-expense-btn"
+                        />
+                      </View>
+                    </View>
+                  ) : null}
 
-          {canReverse && detail.isClosedMonth ? (
-            <View style={{ gap: 10 }}>
-              <AppButton
-                title="Reverse & Record Replacement (OD-007)"
-                variant="primary"
-                onPress={() => setFormMode('reverse_replace')}
-                testID="reverse-replace-expense-btn"
-              />
-              <AppButton
-                title="Reverse Entry Only"
-                variant="outline"
-                onPress={() => setReverseOnlyOpen(true)}
-                testID="reverse-only-expense-btn"
-              />
-              <AppButton
-                title="Open Month Close Control (SCR-21)"
-                variant="ghost"
-                onPress={() => navigation.navigate('ClosedPeriods')}
-                testID="open-closed-periods-from-detail-btn"
-              />
-            </View>
-          ) : null}
-        </ScrollView>
-      )}
+                  {canReverse && detail.isClosedMonth ? (
+                    <View style={{ gap: tokens.spacing.sm }}>
+                      <AppButton
+                        title="Reverse & Record Replacement (OD-007)"
+                        variant="primary"
+                        onPress={() => setFormMode('reverse_replace')}
+                        testID="reverse-replace-expense-btn"
+                      />
+                      <AppButton
+                        title="Reverse Entry Only"
+                        variant="outline"
+                        onPress={() => {
+                          setReverseOnlyReason('');
+                          setReverseOnlyError(null);
+                          setReverseOnlyOpen(true);
+                        }}
+                        testID="reverse-only-expense-btn"
+                      />
+                      <AppButton
+                        title="Open Month Close Control (SCR-21)"
+                        variant="ghost"
+                        leftIcon="lock"
+                        onPress={() => navigation.navigate('ClosedPeriods')}
+                        testID="open-closed-periods-from-detail-btn"
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </ListCard>
+            ) : null}
+          </View>
+        )}
+      </PageSurface>
 
       {detail ? (
         <ExpenseFormModal
@@ -578,69 +711,73 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
         subtitle="Original record remains visible with REVERSED status and compensating ledger update"
         onClose={() => setReverseOnlyOpen(false)}
       >
-        <AppInput
-          label="Reversal Reason"
-          value={reverseOnlyReason}
-          onChangeText={setReverseOnlyReason}
-          placeholder="e.g. Cancelled vendor invoice"
-          required
-          testID="reverse-only-expense-reason-input"
-        />
-        <AppButton
-          title="Confirm Reversal"
-          variant="destructive"
-          loading={reversingOnly}
-          onPress={() => {
-            handleReverseOnly().catch(() => undefined);
-          }}
-          testID="confirm-reverse-only-expense-btn"
-        />
+        <View style={{ gap: tokens.spacing.sm }}>
+          {reverseOnlyError ? (
+            <ToastBanner
+              visible
+              tone="error"
+              title="Reversal Error"
+              message={reverseOnlyError}
+              onDismiss={() => setReverseOnlyError(null)}
+              testID="reverse-only-expense-error-banner"
+            />
+          ) : null}
+          <AppInput
+            label="Reversal Reason"
+            value={reverseOnlyReason}
+            onChangeText={setReverseOnlyReason}
+            placeholder="e.g. Cancelled vendor invoice"
+            required
+            testID="reverse-only-expense-reason-input"
+          />
+          <View style={styles.btnPair}>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Cancel"
+                variant="secondary"
+                size="lg"
+                disabled={reversingOnly}
+                onPress={() => setReverseOnlyOpen(false)}
+              />
+            </View>
+            <View style={styles.flexHalf}>
+              <AppButton
+                title="Confirm Reversal"
+                variant="destructive"
+                size="lg"
+                loading={reversingOnly}
+                onPress={() => {
+                  handleReverseOnly().catch(() => undefined);
+                }}
+                testID="confirm-reverse-only-expense-btn"
+              />
+            </View>
+          </View>
+        </View>
       </BottomSheetModal>
-    </SafeAreaView>
-  );
-}
-
-function MetaCell({ label, value }: { label: string; value: string }) {
-  const { tokens } = useAppTheme();
-  return (
-    <View style={styles.metaCell}>
-      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>{label}</Text>
-      <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '600' }}>
-        {value}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
+  root: {
+    flex: 1,
+  },
+  heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 68,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  metaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 12,
-    paddingTop: 4,
   },
-  metaCell: {
-    minWidth: '45%',
-    gap: 2,
+  heroIconBox: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   linkBox: {
     borderWidth: 1,
     padding: 10,
+    justifyContent: 'center',
   },
   previewImg: {
     width: '100%',
@@ -649,7 +786,11 @@ const styles = StyleSheet.create({
   },
   btnPair: {
     flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  flexHalf: {
+    flexGrow: 1,
+    flexBasis: 140,
   },
 });

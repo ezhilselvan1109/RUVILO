@@ -7,7 +7,7 @@ import { DatabaseProvider } from './providers/DatabaseProvider';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider initialMode="dark">
+      <ThemeProvider initialMode="light">
         <ErrorBoundary>
           <DatabaseProvider>
             <RootNavigator />

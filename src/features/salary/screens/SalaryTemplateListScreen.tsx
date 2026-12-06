@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { formatMinorUnits } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
+import { formatOvertimeSummary } from '@features/salary/components/CompensationFieldsSection';
 import { getSalaryTypeLabel } from '@features/salary/domain/salaryPolicy';
 import type {
   SalaryTemplateListItem,
@@ -12,15 +12,19 @@ import type {
 } from '@features/salary/domain/salaryTemplatePolicy';
 import type { RootStackParamList } from '@navigation/types';
 import {
-  AppButton,
+  AppIcon,
   AppInput,
+  CodeBadge,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import { formatOvertimeSummary } from '@features/salary/components/CompensationFieldsSection';
 import { getHumanStatusMeta } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
@@ -40,7 +44,11 @@ export function SalaryTemplateListScreen({ navigation }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrencyCode = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true,
+  );
   const [filter, setFilter] = useState<TemplateFilter>('ACTIVE');
   const [searchQuery, setSearchQuery] = useState('');
   const [items, setItems] = useState<SalaryTemplateListItem[]>([]);
@@ -82,252 +90,355 @@ export function SalaryTemplateListScreen({ navigation }: Props) {
 
   useEffect(() => {
     loadTemplates().catch(() => undefined);
-    return navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadTemplates().catch(() => undefined);
     });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadTemplates, navigation]);
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+          translucent={false}
+        />
+      ) : null}
+
+      <GradientHeader
+        title="Salary Templates"
+        subtitle={activeBusinessName ?? 'Business'}
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Go back"
+        rightSlot={
+          <IconButton
+            icon="plus"
+            variant="headerTranslucent"
+            size="md"
+            accessibilityLabel="Create salary template"
+            disabled={isArchivedBusiness}
+            onPress={() => navigation.navigate('SalaryTemplateForm', { mode: 'create' })}
+            testID="new-template-btn"
+          />
+        }
+      />
+
+      <PageSurface scrollable={false} safeBottom>
+        <View
+          style={{
+            paddingHorizontal: tokens.spacing.md,
+            paddingTop: tokens.spacing.md,
+            paddingBottom: tokens.spacing.sm,
+            gap: tokens.spacing.sm,
+          }}
         >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+          {isArchivedBusiness ? (
+            <ToastBanner
+              visible
+              tone="warning"
+              title="Archived Business (OD-001)"
+              message="Templates in archived businesses are read-only."
+            />
+          ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Salary Templates
-          </Text>
-          <Text numberOfLines={1} style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            {activeBusinessName ?? 'Business'}
-          </Text>
+          {errorMsg ? (
+            <ToastBanner
+              visible
+              tone="error"
+              title="Template List Error"
+              message={errorMsg}
+              onDismiss={() => setErrorMsg(null)}
+            />
+          ) : null}
+
+          <AppInput
+            label="Search Templates"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="e.g. Manager, Cashier, Helper"
+            leftAdornment={<AppIcon name="search" size={18} color={tokens.colors.textMuted} />}
+            testID="template-search-input"
+          />
+
+          <FilterChipGroup
+            testID="template-filter-group"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((item) => ({
+              value: item.key,
+              label: item.label,
+              testID: `template-filter-${item.key}`,
+            }))}
+          />
         </View>
 
-        <AppButton
-          title="+ New"
-          size="md"
-          fullWidth={false}
-          disabled={isArchivedBusiness}
-          onPress={() => navigation.navigate('SalaryTemplateForm', { mode: 'create' })}
-          testID="new-template-btn"
-        />
-      </View>
-
-      <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md, gap: 10 }}>
-        {isArchivedBusiness ? (
-          <ToastBanner
-            visible
-            tone="warning"
-            title="Archived Business (OD-001)"
-            message="Templates in archived businesses are read-only."
-          />
-        ) : null}
-
-        {errorMsg ? (
-          <ToastBanner
-            visible
-            tone="error"
-            title="Template List Error"
-            message={errorMsg}
-            onDismiss={() => setErrorMsg(null)}
-          />
-        ) : null}
-
-        <AppInput
-          label="Search Templates"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="e.g. Manager, Cashier, Helper"
-          testID="template-search-input"
-        />
-
-        <View style={styles.filterRow}>
-          {FILTERS.map((item) => {
-            const selected = filter === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Filter ${item.label}`}
-                onPress={() => setFilter(item.key)}
-                style={[
-                  styles.filterChip,
-                  {
+        {loading ? (
+          <View style={{ paddingHorizontal: tokens.spacing.md, gap: tokens.spacing.sm }}>
+            <LoadingSkeleton variant="listRow" count={4} />
+          </View>
+        ) : items.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="payroll"
+              title={searchQuery.trim() ? 'No Matching Templates' : 'No Salary Templates Yet'}
+              description={
+                searchQuery.trim()
+                  ? 'Try adjusting your search query or status filter.'
+                  : 'Create reusable salary packages (such as Manager, Cashier, or Helper) to configure employees faster.'
+              }
+              actionLabel={
+                !searchQuery.trim() && !isArchivedBusiness ? 'Create Salary Template' : undefined
+              }
+              onAction={
+                !searchQuery.trim() && !isArchivedBusiness
+                  ? () => navigation.navigate('SalaryTemplateForm', { mode: 'create' })
+                  : undefined
+              }
+            />
+          </View>
+        ) : (
+          <FlatList
+            data={items}
+            keyExtractor={(item) => item.template.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: tokens.spacing.md,
+              paddingTop: tokens.spacing.xs,
+              paddingBottom: tokens.spacing.xl,
+              gap: tokens.spacing.sm,
+            }}
+            renderItem={({ item }) => {
+              const tpl = item.template;
+              const statusMeta = getHumanStatusMeta(tpl.status);
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open template ${tpl.templateName}`}
+                  testID={`template-card-${tpl.id}`}
+                  onPress={() =>
+                    navigation.navigate('SalaryTemplateDetails', { templateId: tpl.id })
+                  }
+                  style={({ pressed }) => ({
                     minHeight: tokens.minTouchTargetDp,
-                    borderRadius: tokens.radius.md,
-                    borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                    backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                    fontSize: 13,
-                    fontWeight: selected ? '700' : '600',
-                  }}
+                    opacity: pressed ? 0.92 : 1,
+                  })}
                 >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+                  <ListCard padding="md">
+                    <View style={{ gap: tokens.spacing.sm }}>
+                      <View style={styles.rowBetween}>
+                        <View style={styles.titleBlock}>
+                          <View style={styles.titleRow}>
+                            <CodeBadge code={`v${tpl.currentVersion}`} />
+                            <Text
+                              numberOfLines={2}
+                              style={[
+                                styles.templateName,
+                                {
+                                  color: tokens.colors.textPrimary,
+                                  fontSize: tokens.typography.h3.fontSize,
+                                },
+                              ]}
+                            >
+                              {tpl.templateName}
+                            </Text>
+                          </View>
+                          <Text
+                            numberOfLines={2}
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.captionSm.fontSize,
+                            }}
+                          >
+                            {getSalaryTypeLabel(tpl.salaryType)}
+                            {tpl.description ? ` · ${tpl.description}` : ''}
+                          </Text>
+                        </View>
+                        <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
+                      </View>
 
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-          <LoadingSkeleton variant="listRow" count={4} />
-        </View>
-      ) : items.length === 0 ? (
-        <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
-          <EmptyState
-            iconGlyph="₹"
-            title={searchQuery.trim() ? 'No Matching Templates' : 'No Salary Templates Yet'}
-            description={
-              searchQuery.trim()
-                ? 'Try adjusting your search query or status filter.'
-                : 'Create reusable salary packages (such as Manager, Cashier, or Helper) to configure employees faster.'
-            }
-            actionLabel={!searchQuery.trim() && !isArchivedBusiness ? 'Create Salary Template' : undefined}
-            onAction={
-              !searchQuery.trim() && !isArchivedBusiness
-                ? () => navigation.navigate('SalaryTemplateForm', { mode: 'create' })
-                : undefined
-            }
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.template.id}
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.sm, paddingBottom: 32 }}
-          renderItem={({ item }) => {
-            const tpl = item.template;
-            const statusMeta = getHumanStatusMeta(tpl.status);
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Open template ${tpl.templateName}`}
-                onPress={() =>
-                  navigation.navigate('SalaryTemplateDetails', { templateId: tpl.id })
-                }
-              >
-                <ListCard padding="md">
-                  <View style={{ gap: 8 }}>
-                    <View style={styles.rowBetween}>
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View
+                        style={[
+                          styles.metricsBand,
+                          {
+                            backgroundColor: tokens.colors.surfaceAlt,
+                            borderColor: tokens.colors.border,
+                            borderRadius: tokens.radius.sm,
+                          },
+                        ]}
+                      >
+                        <View style={styles.metricCell}>
+                          <Text
+                            style={[
+                              styles.metricLabel,
+                              {
+                                color: tokens.colors.textMuted,
+                                fontSize: tokens.typography.overlineXs.fontSize,
+                              },
+                            ]}
+                          >
+                            Base Pay
+                          </Text>
+                          <Text
+                            style={[
+                              styles.metricValue,
+                              {
+                                color: tokens.colors.textPrimary,
+                                fontSize: tokens.typography.bodySmall.fontSize,
+                              },
+                            ]}
+                          >
+                            {formatMinorUnits(tpl.baseSalaryPaise, activeCurrencyCode)}
+                          </Text>
+                        </View>
+                        <View style={styles.metricCell}>
+                          <Text
+                            style={[
+                              styles.metricLabel,
+                              {
+                                color: tokens.colors.textMuted,
+                                fontSize: tokens.typography.overlineXs.fontSize,
+                              },
+                            ]}
+                          >
+                            Allowances
+                          </Text>
+                          <Text
+                            style={[
+                              styles.metricValue,
+                              {
+                                color: tokens.colors.success,
+                                fontSize: tokens.typography.bodySmall.fontSize,
+                              },
+                            ]}
+                          >
+                            +{formatMinorUnits(tpl.allowancesPaise, activeCurrencyCode)}
+                          </Text>
+                        </View>
+                        <View style={styles.metricCell}>
+                          <Text
+                            style={[
+                              styles.metricLabel,
+                              {
+                                color: tokens.colors.textMuted,
+                                fontSize: tokens.typography.overlineXs.fontSize,
+                              },
+                            ]}
+                          >
+                            Deductions
+                          </Text>
+                          <Text
+                            style={[
+                              styles.metricValue,
+                              {
+                                color: tokens.colors.error,
+                                fontSize: tokens.typography.bodySmall.fontSize,
+                              },
+                            ]}
+                          >
+                            -{formatMinorUnits(tpl.standardDeductionsPaise, activeCurrencyCode)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.rowBetween}>
                         <Text
+                          numberOfLines={1}
                           style={{
-                            color: tokens.colors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: '700',
+                            color: tokens.colors.textSecondary,
+                            fontSize: tokens.typography.captionSm.fontSize,
+                            flex: 1,
                           }}
                         >
-                          {tpl.templateName}
+                          OT:{' '}
+                          {formatOvertimeSummary(
+                            tpl.overtimeRateType,
+                            tpl.overtimeRateValue,
+                            activeCurrencyCode,
+                          )}
                         </Text>
-                        <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                          {getSalaryTypeLabel(tpl.salaryType)} · v{tpl.currentVersion}
-                          {tpl.description ? ` · ${tpl.description}` : ''}
-                        </Text>
-                      </View>
-                      <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
-                    </View>
-
-                    <Text
-                      style={{
-                        color: tokens.colors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: '700',
-                        fontVariant: ['tabular-nums'],
-                      }}
-                    >
-                      Base {formatMinorUnits(tpl.baseSalaryPaise, activeCurrencyCode)} · Allow{' '}
-                      {formatMinorUnits(tpl.allowancesPaise, activeCurrencyCode)} · Ded{' '}
-                      {formatMinorUnits(tpl.standardDeductionsPaise, activeCurrencyCode)}
-                    </Text>
-
-                    <View style={styles.rowBetween}>
-                      <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                        OT: {formatOvertimeSummary(tpl.overtimeRateType, tpl.overtimeRateValue, activeCurrencyCode)}
-                      </Text>
-                      <View style={styles.badgeRow}>
-                        <StatusPill
-                          label={`${item.assignedEmployeeCount} current`}
-                          tone={item.assignedEmployeeCount > 0 ? 'info' : 'neutral'}
-                        />
-                        {item.outdatedAssignmentCount > 0 ? (
+                        <View style={styles.badgeRow}>
                           <StatusPill
-                            label={`${item.outdatedAssignmentCount} older version`}
-                            tone="warning"
+                            label={`${item.assignedEmployeeCount} current`}
+                            tone={item.assignedEmployeeCount > 0 ? 'info' : 'neutral'}
                           />
-                        ) : null}
-                        {item.historicalCustomizedCount > 0 ? (
-                          <StatusPill
-                            label={`${item.historicalCustomizedCount} historical`}
-                            tone="neutral"
+                          {item.outdatedAssignmentCount > 0 ? (
+                            <StatusPill
+                              label={`${item.outdatedAssignmentCount} older version`}
+                              tone="warning"
+                            />
+                          ) : null}
+                          {item.historicalCustomizedCount > 0 ? (
+                            <StatusPill
+                              label={`${item.historicalCustomizedCount} historical`}
+                              tone="neutral"
+                            />
+                          ) : null}
+                          <AppIcon
+                            name="chevronRight"
+                            size={18}
+                            color={tokens.colors.textMuted}
                           />
-                        ) : null}
+                        </View>
                       </View>
                     </View>
-                  </View>
-                </ListCard>
-              </Pressable>
-            );
-          }}
-        />
-      )}
-    </SafeAreaView>
+                  </ListCard>
+                </Pressable>
+              );
+            }}
+          />
+        )}
+      </PageSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    paddingHorizontal: 10,
+  emptyWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
     justifyContent: 'center',
   },
-  filterRow: {
+  titleBlock: {
+    flex: 1,
+    gap: 4,
+    paddingRight: 6,
+  },
+  titleRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  filterChip: {
+  templateName: {
     flex: 1,
+    fontWeight: '700',
+  },
+  metricsBand: {
+    flexDirection: 'row',
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  metricCell: {
+    flex: 1,
+    gap: 2,
+  },
+  metricLabel: {
+    fontWeight: '600',
+  },
+  metricValue: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   rowBetween: {
     flexDirection: 'row',
@@ -338,6 +449,8 @@ const styles = StyleSheet.create({
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: 6,
   },
 });

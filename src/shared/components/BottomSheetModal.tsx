@@ -20,6 +20,7 @@ import {
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useKeyboardOverlap } from '@shared/hooks/useKeyboardOverlap';
 import { useAppTheme } from '@theme/theme';
+import { AppIcon } from './AppIcon';
 
 interface PortalEntry {
   id: string;
@@ -169,18 +170,21 @@ export function BottomSheetModal({
     onContainerLayout: handleBackdropLayout,
   } = useKeyboardOverlap(visible && !isDisabledInPortal);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!visible || isDisabledInPortal) {
       return;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
+      onCloseRef.current();
       return true;
     });
     return () => {
       sub.remove();
     };
-  }, [visible, isDisabledInPortal, onClose]);
+  }, [visible, isDisabledInPortal]);
 
   const effectiveHeight = Math.max(240, backdropHeight - keyboardOverlapPadding);
   const effectiveRatio = keyboardOpen ? Math.max(maxHeightRatio, 0.94) : maxHeightRatio;
@@ -214,8 +218,9 @@ export function BottomSheetModal({
             paddingBottom: bottomInset,
             backgroundColor: tokens.colors.surface,
             borderColor: tokens.colors.border,
-            borderTopLeftRadius: tokens.radius.xl,
-            borderTopRightRadius: tokens.radius.xl,
+            borderTopLeftRadius: tokens.radius.modal,
+            borderTopRightRadius: tokens.radius.modal,
+            ...tokens.elevation.sheet,
           },
         ]}
       >
@@ -227,7 +232,7 @@ export function BottomSheetModal({
           style={[
             styles.header,
             {
-              borderBottomColor: tokens.colors.border,
+              borderBottomColor: tokens.colors.divider,
               paddingHorizontal: tokens.spacing.md,
               paddingBottom: tokens.spacing.mdCompact,
             },
@@ -269,9 +274,7 @@ export function BottomSheetModal({
               },
             ]}
           >
-            <Text style={{ color: tokens.colors.textSecondary, fontSize: 18, fontWeight: '600' }}>
-              ✕
-            </Text>
+            <AppIcon name="close" size={20} color={tokens.colors.textSecondary} />
           </Pressable>
         </View>
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@theme/theme';
 import { AppButton } from './AppButton';
+import { AppIcon } from './AppIcon';
 import { resolveToneColors } from './StatusPill';
 
 export interface ConfirmationModalProps {
@@ -70,9 +71,10 @@ export function ConfirmationModal({
             {
               backgroundColor: tokens.colors.surface,
               borderColor: tokens.colors.border,
-              borderRadius: tokens.radius.xl,
+              borderRadius: tokens.radius.modal,
               padding: tokens.spacing.lg,
               gap: tokens.spacing.mdCompact,
+              ...tokens.elevation.sheet,
             },
           ]}
         >
@@ -165,7 +167,7 @@ export function ConfirmationModal({
                   },
                 ]}
               >
-                {checked ? <Text style={styles.checkMark}>✓</Text> : null}
+                {checked ? <AppIcon name="check" size={14} color={tokens.colors.primaryText} /> : null}
               </View>
               <Text
                 style={{
@@ -240,7 +242,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkMark: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',

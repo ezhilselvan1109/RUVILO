@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@theme/theme';
+import { AppIcon } from './AppIcon';
 import { AppInput } from './AppInput';
 import { BottomSheetModal } from './BottomSheetModal';
 import { EmptyState } from './EmptyState';
@@ -83,14 +84,14 @@ export function SelectDropdown<T extends string = string>({
           styles.trigger,
           {
             minHeight: 52,
-            borderRadius: tokens.radius.md,
-            borderWidth: error ? 2 : 1,
+            borderRadius: tokens.radius.input,
+            borderWidth: error ? 1.75 : 1,
             borderColor: error ? tokens.colors.error : tokens.colors.border,
             backgroundColor: disabled
               ? tokens.colors.surfaceAlt
               : pressed
                 ? tokens.colors.surfacePressed
-                : tokens.colors.surfaceElevated,
+                : tokens.colors.inputBackground,
             paddingHorizontal: tokens.spacing.mdCompact,
             opacity: disabled ? 0.55 : 1,
           },
@@ -100,13 +101,21 @@ export function SelectDropdown<T extends string = string>({
           numberOfLines={1}
           style={{
             flex: 1,
-            color: selectedOption ? tokens.colors.textPrimary : tokens.colors.textMuted,
-            fontSize: tokens.typography.bodyLg.fontSize,
+            color: disabled
+              ? tokens.colors.textDisabled
+              : selectedOption
+                ? tokens.colors.textPrimary
+                : tokens.colors.textMuted,
+            fontSize: tokens.typography.body.fontSize,
           }}
         >
           {selectedOption ? selectedOption.label : placeholder}
         </Text>
-        <Text style={{ color: tokens.colors.textSecondary, fontSize: 15 }}>▾</Text>
+        <AppIcon
+          name="chevronDown"
+          size={18}
+          color={disabled ? tokens.colors.textDisabled : tokens.colors.textSecondary}
+        />
       </Pressable>
 
       {error ? (
@@ -187,11 +196,7 @@ export function SelectDropdown<T extends string = string>({
                   </View>
 
                   {opt.badge ? <StatusPill label={opt.badge} tone="info" /> : null}
-                  {isSelected ? (
-                    <Text style={{ color: tokens.colors.primary, fontSize: 16, fontWeight: '700' }}>
-                      ✓
-                    </Text>
-                  ) : null}
+                  {isSelected ? <AppIcon name="check" size={18} color={tokens.colors.primary} /> : null}
                 </Pressable>
               );
             })}

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { UiStatusTone } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
+import { AppIcon, type AppIconName } from './AppIcon';
 import { resolveToneColors } from './StatusPill';
 
 export type ToastTone = 'success' | 'warning' | 'error' | 'info' | 'offline';
@@ -24,6 +25,25 @@ function mapToastTone(tone: ToastTone): UiStatusTone {
   return tone;
 }
 
+function resolveToastIcon(tone: ToastTone): AppIconName {
+  switch (tone) {
+    case 'success':
+      return 'check';
+    case 'warning':
+    case 'error':
+      return 'warning';
+    case 'offline':
+      return 'shield';
+    case 'info':
+    default:
+      return 'info';
+  }
+}
+
+/**
+ * Non-blocking status toast/banner with live-region announcements and >= 48 dp
+ * dismiss/action targets (`RED-003.8`).
+ */
 export function ToastBanner({
   visible,
   tone,
@@ -46,6 +66,7 @@ export function ToastBanner({
   if (!visible) return null;
 
   const palette = resolveToneColors(tokens, mapToastTone(tone));
+  const iconColor = tone === 'offline' ? tokens.colors.textPrimary : palette.text;
 
   return (
     <View
@@ -57,16 +78,20 @@ export function ToastBanner({
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          borderRadius: tokens.radius.lg,
+          borderRadius: tokens.radius.medium,
           padding: tokens.spacing.mdCompact,
         },
       ]}
     >
+      <View style={styles.leadingIcon}>
+        <AppIcon name={resolveToastIcon(tone)} size={18} color={iconColor} />
+      </View>
+
       <View style={styles.textCol}>
         <Text
           style={{
-            color: tone === 'offline' ? tokens.colors.textPrimary : palette.text,
-            fontSize: tokens.typography.labelMd.fontSize,
+            color: iconColor,
+            fontSize: tokens.typography.label.fontSize,
             fontWeight: '700',
           }}
         >
@@ -76,7 +101,7 @@ export function ToastBanner({
           <Text
             style={{
               color: tokens.colors.textSecondary,
-              fontSize: tokens.typography.captionSm.fontSize,
+              fontSize: tokens.typography.caption.fontSize,
               lineHeight: 17,
               marginTop: 2,
             }}
@@ -110,9 +135,7 @@ export function ToastBanner({
               { minWidth: tokens.minTouchTargetDp, minHeight: tokens.minTouchTargetDp },
             ]}
           >
-            <Text style={{ color: tokens.colors.textSecondary, fontSize: 15, fontWeight: '700' }}>
-              ✕
-            </Text>
+            <AppIcon name="close" size={16} color={tokens.colors.textSecondary} />
           </Pressable>
         ) : null}
       </View>
@@ -127,6 +150,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  leadingIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textCol: {
     flex: 1,

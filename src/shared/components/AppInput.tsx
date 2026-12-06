@@ -8,6 +8,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native';
 import { useAppTheme } from '@theme/theme';
+import { AppIcon } from './AppIcon';
 
 export interface AppInputProps {
   label: string;
@@ -28,6 +29,9 @@ export interface AppInputProps {
   testID?: string;
 }
 
+/**
+ * Validated text input aligned with RUVILO Violet Light & Dark Ledger tokens (`RED-003.5`).
+ */
 export function AppInput({
   label,
   value,
@@ -64,8 +68,8 @@ export function AppInput({
           styles.label,
           {
             color: hasError ? tokens.colors.error : tokens.colors.textSecondary,
-            fontSize: tokens.typography.labelMd.fontSize,
-            fontWeight: tokens.typography.labelMd.fontWeight,
+            fontSize: tokens.typography.label.fontSize,
+            fontWeight: tokens.typography.label.fontWeight,
             marginBottom: tokens.spacing.xs,
           },
         ]}
@@ -79,10 +83,10 @@ export function AppInput({
           styles.inputBox,
           {
             minHeight: multiline ? 92 : 52,
-            borderRadius: tokens.radius.md,
-            borderWidth: focused || hasError ? 2 : 1,
+            borderRadius: tokens.radius.input,
+            borderWidth: focused || hasError ? 1.75 : 1,
             borderColor,
-            backgroundColor: editable ? tokens.colors.surfaceElevated : tokens.colors.surfaceAlt,
+            backgroundColor: editable ? tokens.colors.inputBackground : tokens.colors.surfaceAlt,
             opacity: editable ? 1 : 0.72,
             paddingHorizontal: tokens.spacing.mdCompact,
           },
@@ -113,8 +117,8 @@ export function AppInput({
           style={[
             styles.input,
             {
-              color: tokens.colors.textPrimary,
-              fontSize: tokens.typography.bodyLg.fontSize,
+              color: editable ? tokens.colors.textPrimary : tokens.colors.textDisabled,
+              fontSize: tokens.typography.body.fontSize,
               textAlignVertical: multiline ? 'top' : 'center',
               paddingVertical: multiline ? tokens.spacing.sm : 10,
             },
@@ -128,9 +132,11 @@ export function AppInput({
             onPress={() => setRevealed((v) => !v)}
             style={styles.toggleBtn}
           >
-            <Text style={[styles.toggleText, { color: tokens.colors.primary }]}>
-              {revealed ? 'Hide' : 'Show'}
-            </Text>
+            <AppIcon
+              name={revealed ? 'eyeOff' : 'eye'}
+              size={18}
+              color={tokens.colors.primary}
+            />
           </Pressable>
         ) : rightAdornment ? (
           <View style={styles.adornment}>{rightAdornment}</View>
@@ -142,7 +148,7 @@ export function AppInput({
           accessibilityLiveRegion="polite"
           style={[
             styles.feedback,
-            { color: tokens.colors.error, fontSize: tokens.typography.captionSm.fontSize },
+            { color: tokens.colors.error, fontSize: tokens.typography.caption.fontSize },
           ]}
         >
           {error}
@@ -151,7 +157,7 @@ export function AppInput({
         <Text
           style={[
             styles.feedback,
-            { color: tokens.colors.textMuted, fontSize: tokens.typography.captionSm.fontSize },
+            { color: tokens.colors.textMuted, fontSize: tokens.typography.caption.fontSize },
           ]}
         >
           {helperText}
@@ -182,10 +188,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  toggleText: {
-    fontSize: 13,
-    fontWeight: '600',
   },
   feedback: {
     marginTop: 5,

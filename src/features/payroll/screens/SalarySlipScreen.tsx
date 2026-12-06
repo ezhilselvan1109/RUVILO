@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Share, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { formatMinorUnits } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
-import type {
-  PayrollStatus,
-  SalarySlipDetailResult,
-} from '@features/payroll/domain/payrollPolicy';
-import { formatStandardWorkMinutesLabel, getSalaryTypeLabel } from '@features/salary/domain/salaryPolicy';
+import { resolvePayrollBadge } from '@features/payroll/components/PayrollUiHelpers';
+import type { SalarySlipDetailResult } from '@features/payroll/domain/payrollPolicy';
+import {
+  formatStandardWorkMinutesLabel,
+  getSalaryTypeLabel,
+} from '@features/salary/domain/salaryPolicy';
 import {
   syncFlagSecurePreference,
   useFlagSecureScreen,
@@ -17,36 +17,36 @@ import {
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
+  CodeBadge,
   EmptyState,
+  GradientHeader,
+  IconButton,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import {
-  formatDisplayIsoDate,
-  getHumanStatusMeta,
-  type UiStatusTone,
-} from '@shared/utils/uiFormatters';
+import { formatDisplayIsoDate } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SalarySlip'>;
-
-function resolveSlipBadge(status: PayrollStatus): { label: string; tone: UiStatusTone } {
-  if (status === 'CANCELLED') return { label: 'Cancelled', tone: 'neutral' };
-  if (status === 'REVERSED') return { label: 'Reversed', tone: 'danger' };
-  return getHumanStatusMeta(status);
-}
 
 export function SalarySlipScreen({ route, navigation }: Props) {
   const { payrollItemId } = route.params;
   const { tokens } = useAppTheme();
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
   // Enforce native Android FLAG_SECURE on SCR-16 per W3-F7-Q4 Option A
   useFlagSecureScreen('salary-slip', true);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
   const [slip, setSlip] = useState<SalarySlipDetailResult | null>(null);
   const [flagSecurePref, setFlagSecurePref] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -78,7 +78,13 @@ export function SalarySlipScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     loadSlip().catch(() => undefined);
-  }, [loadSlip]);
+    const unsubFocus = navigation.addListener('focus', () => setIsScreenFocused(true));
+    const unsubBlur = navigation.addListener('blur', () => setIsScreenFocused(false));
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
+  }, [loadSlip, navigation]);
 
   const handleShareTextSummary = async () => {
     if (!slip) return;
@@ -90,7 +96,7 @@ export function SalarySlipScreen({ route, navigation }: Props) {
         slip.period.periodStartDate
       )} – ${formatDisplayIsoDate(slip.period.periodEndDate)})`,
       `Employee: ${item.employeeNameSnapshot} (${item.employeeCodeSnapshot})`,
-      `Status: ${resolveSlipBadge(item.status).label}`,
+      `Status: ${resolvePayrollBadge(item.status).label}`,
       `---`,
       `Basic Earned: ${formatMinorUnits(item.basicEarnedPaise, ccy)}`,
       `Allowances: ${formatMinorUnits(slip.entry.proratedAllowancesPaise, ccy)}`,
@@ -120,175 +126,298 @@ export function SalarySlipScreen({ route, navigation }: Props) {
     }
   };
 
+  const slipBadge = slip ? resolvePayrollBadge(slip.entry.item.status) : null;
+
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+          translucent={false}
+        />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            Salary Slip
-          </Text>
-          <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-            {flagSecurePref ? 'FLAG_SECURE Protected View' : 'Screen Capture Allowed in Settings'}
-          </Text>
-        </View>
-
-        <View style={{ minWidth: 64, alignItems: 'flex-end' }}>
-          {slip ? (
-            <StatusPill
-              label={resolveSlipBadge(slip.entry.item.status).label}
-              tone={resolveSlipBadge(slip.entry.item.status).tone}
+      <GradientHeader
+        title="Salary Slip"
+        subtitle={
+          slip
+            ? slip.period.periodLabel
+            : flagSecurePref
+              ? 'FLAG_SECURE Protected View'
+              : 'Screen Capture Allowed in Settings'
+        }
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Go back"
+        rightSlot={
+          slip ? (
+            <IconButton
+              icon="share"
+              variant="headerTranslucent"
+              size="md"
+              accessibilityLabel="Share text payslip summary"
+              onPress={() => {
+                handleShareTextSummary().catch(() => undefined);
+              }}
+              testID="header-share-payslip-btn"
             />
-          ) : null}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
 
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-          <LoadingSkeleton variant="metric" count={2} />
-          <LoadingSkeleton variant="listRow" count={3} />
-        </View>
-      ) : !slip ? (
-        <View style={{ flex: 1, justifyContent: 'center', padding: tokens.spacing.md }}>
-          <EmptyState
-            title="Payslip Unavailable"
-            description={errorMsg ?? 'Payslip record could not be loaded.'}
-            actionLabel="Go Back"
-            onAction={() => navigation.goBack()}
-          />
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{
-            padding: tokens.spacing.md,
-            gap: tokens.spacing.md,
-            paddingBottom: tokens.spacing.xl,
-          }}
-        >
-          {errorMsg ? (
-            <ToastBanner
-              visible
-              tone="error"
-              title="Share Notice"
-              message={errorMsg}
-              onDismiss={() => setErrorMsg(null)}
+      <PageSurface scrollable={!loading && Boolean(slip)} safeBottom>
+        {loading ? (
+          <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
+            <LoadingSkeleton variant="metric" count={2} />
+            <LoadingSkeleton variant="listRow" count={3} />
+          </View>
+        ) : !slip ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="payroll"
+              title="Payslip Unavailable"
+              description={errorMsg ?? 'Payslip record could not be loaded.'}
+              actionLabel="Go Back"
+              onAction={() => navigation.goBack()}
             />
-          ) : null}
+          </View>
+        ) : (
+          <View style={{ gap: tokens.spacing.mdCompact }}>
+            {errorMsg ? (
+              <ToastBanner
+                visible
+                tone="error"
+                title="Share Notice"
+                message={errorMsg}
+                onDismiss={() => setErrorMsg(null)}
+              />
+            ) : null}
 
-          {/* Watermark / Header Card */}
-          <ListCard padding="md">
-            <View style={{ gap: 8 }}>
-              <View style={styles.rowBetween}>
+            {/* Immutable Snapshot Identity Header Card */}
+            <ListCard padding="md" testID="slip-identity-card">
+              <View style={{ gap: tokens.spacing.sm }}>
+                <View style={styles.rowBetween}>
+                  <Text
+                    style={{
+                      color: tokens.colors.primary,
+                      fontSize: tokens.typography.overlineXs.fontSize,
+                      fontWeight: '700',
+                      letterSpacing: 0.7,
+                      flex: 1,
+                    }}
+                  >
+                    {slip.entry.item.status === 'REVERSED'
+                      ? 'REVERSED SNAPSHOT AUDIT'
+                      : slip.entry.item.finalizedAtUtc
+                        ? 'FINALIZED SNAPSHOT — IMMUTABLE'
+                        : 'DRAFT PREVIEW'}
+                  </Text>
+                  {slipBadge ? <StatusPill label={slipBadge.label} tone={slipBadge.tone} /> : null}
+                </View>
+
+                <View style={styles.rowBetween}>
+                  <View style={styles.titleRow}>
+                    <CodeBadge
+                      code={slip.entry.item.employeeCodeSnapshot}
+                      inactive={slip.entry.item.status === 'REVERSED'}
+                    />
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: tokens.typography.h2.fontSize,
+                        fontWeight: '700',
+                        flexShrink: 1,
+                      }}
+                    >
+                      {slip.entry.item.employeeNameSnapshot}
+                    </Text>
+                  </View>
+                  <StatusPill
+                    label={flagSecurePref ? 'Screenshot Shield ON' : 'Shield OFF'}
+                    tone={flagSecurePref ? 'info' : 'neutral'}
+                  />
+                </View>
+
+                <View>
+                  <KeyValueRow label="Business" value={slip.businessName} />
+                  <KeyValueRow
+                    label="Employee Code"
+                    value={slip.entry.item.employeeCodeSnapshot}
+                  />
+                  <KeyValueRow
+                    label="Pay Period"
+                    value={`${slip.period.periodLabel} (${formatDisplayIsoDate(
+                      slip.period.periodStartDate
+                    )} – ${formatDisplayIsoDate(slip.period.periodEndDate)})`}
+                  />
+                  {slip.entry.item.finalizedAtUtc ? (
+                    <KeyValueRow
+                      label="Locked On"
+                      value={formatDisplayIsoDate(slip.entry.item.finalizedAtUtc.slice(0, 10))}
+                    />
+                  ) : null}
+                  <KeyValueRow
+                    label="Rule Snapshot"
+                    value={`${getSalaryTypeLabel(slip.entry.item.salaryTypeSnapshot)} · ${formatMinorUnits(
+                      slip.entry.item.baseAmountSnapshotPaise,
+                      slip.currencyCode
+                    )} · ${formatStandardWorkMinutesLabel(
+                      slip.entry.item.standardWorkMinutesSnapshot
+                    )}`}
+                    showDivider={false}
+                  />
+                </View>
+
+                {/* Attendance Snapshot Strip */}
+                <View
+                  style={[
+                    styles.attBand,
+                    {
+                      backgroundColor: tokens.colors.surfaceAlt,
+                      borderColor: tokens.colors.border,
+                      borderRadius: tokens.radius.sm,
+                    },
+                  ]}
+                  testID="slip-attendance-snapshot"
+                >
+                  <Text
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.overlineXs.fontSize,
+                      fontWeight: '700',
+                      marginBottom: 2,
+                    }}
+                  >
+                    ATTENDANCE SNAPSHOT
+                  </Text>
+                  <Text
+                    style={{
+                      color: tokens.colors.textSecondary,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    Present {slip.entry.item.presentDays} · Absent {slip.entry.item.absentDays} ·
+                    Half {slip.entry.item.halfDays} · Paid Leave {slip.entry.item.paidLeaveDays} ·
+                    Unpaid Leave {slip.entry.item.unpaidLeaveDays} · Hol{' '}
+                    {slip.entry.item.holidayDays} · OT {slip.entry.item.overtimeMinutes}m
+                  </Text>
+                </View>
+              </View>
+            </ListCard>
+
+            {/* Earnings Card */}
+            <ListCard padding="md" testID="slip-earnings-card">
+              <View
+                style={[
+                  styles.sectionBand,
+                  {
+                    backgroundColor: tokens.colors.successBg,
+                    borderRadius: tokens.radius.sm,
+                  },
+                ]}
+              >
+                <AppIcon name="wallet" size={16} color={tokens.colors.success} />
                 <Text
                   style={{
-                    color: tokens.colors.primary,
-                    fontSize: 11,
-                    fontWeight: '800',
-                    letterSpacing: 0.8,
+                    color: tokens.colors.success,
+                    fontSize: tokens.typography.label.fontSize,
+                    fontWeight: '700',
+                    flex: 1,
                   }}
                 >
-                  {slip.entry.item.status === 'REVERSED'
-                    ? 'REVERSED SNAPSHOT AUDIT'
-                    : slip.entry.item.finalizedAtUtc
-                      ? 'FINALIZED SNAPSHOT — IMMUTABLE'
-                      : 'DRAFT PREVIEW'}
+                  Earnings
                 </Text>
-                <StatusPill
-                  label={flagSecurePref ? 'Screenshot Shield ON' : 'Shield OFF'}
-                  tone={flagSecurePref ? 'info' : 'neutral'}
-                />
+                <Text
+                  style={{
+                    color: tokens.colors.success,
+                    fontSize: tokens.typography.captionSm.fontSize,
+                    fontWeight: '700',
+                  }}
+                >
+                  Amount
+                </Text>
               </View>
 
-              <Text style={{ color: tokens.colors.textPrimary, fontSize: 19, fontWeight: '800' }}>
-                {slip.entry.item.employeeNameSnapshot}
-              </Text>
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13 }}>
-                Code {slip.entry.item.employeeCodeSnapshot} · {slip.businessName}
-              </Text>
-              <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                {slip.period.periodLabel} ({formatDisplayIsoDate(slip.period.periodStartDate)} –{' '}
-                {formatDisplayIsoDate(slip.period.periodEndDate)})
-                {slip.entry.item.finalizedAtUtc
-                  ? ` · Locked ${formatDisplayIsoDate(slip.entry.item.finalizedAtUtc.slice(0, 10))}`
-                  : ''}
-              </Text>
-              <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                Rule Snapshot: {getSalaryTypeLabel(slip.entry.item.salaryTypeSnapshot)} ·{' '}
-                {formatMinorUnits(slip.entry.item.baseAmountSnapshotPaise, slip.currencyCode)} ·{' '}
-                {formatStandardWorkMinutesLabel(slip.entry.item.standardWorkMinutesSnapshot)}
-              </Text>
-            </View>
-          </ListCard>
-
-          {/* Earnings & Deductions Breakdown */}
-          <ListCard padding="md">
-            <View style={{ gap: 8 }}>
-              <Text style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                Earnings & Deductions
-              </Text>
-              <SlipLine
+              <KeyValueRow
                 label="Basic Earned"
                 value={formatMinorUnits(slip.entry.item.basicEarnedPaise, slip.currencyCode)}
               />
+              <KeyValueRow
+                label="Allowances"
+                value={formatMinorUnits(slip.entry.proratedAllowancesPaise, slip.currencyCode)}
+                valueTone="success"
+              />
+              <KeyValueRow
+                label={`Overtime (${slip.entry.item.overtimeMinutes} min)`}
+                value={formatMinorUnits(slip.entry.item.overtimePayPaise, slip.currencyCode)}
+                valueTone="success"
+              />
+              <KeyValueRow
+                label="Gross Earnings"
+                value={formatMinorUnits(slip.entry.item.grossPayPaise, slip.currencyCode)}
+                valueTone="success"
+                boldValue
+                showDivider={false}
+              />
+            </ListCard>
+
+            {/* Deductions & Advance Recovery Card */}
+            <ListCard padding="md" testID="slip-deductions-card">
+              <View
+                style={[
+                  styles.sectionBand,
+                  {
+                    backgroundColor: tokens.colors.errorBg,
+                    borderRadius: tokens.radius.sm,
+                  },
+                ]}
+              >
+                <AppIcon name="payroll" size={16} color={tokens.colors.error} />
+                <Text
+                  style={{
+                    color: tokens.colors.error,
+                    fontSize: tokens.typography.label.fontSize,
+                    fontWeight: '700',
+                    flex: 1,
+                  }}
+                >
+                  Deductions & Recoveries
+                </Text>
+                <Text
+                  style={{
+                    color: tokens.colors.error,
+                    fontSize: tokens.typography.captionSm.fontSize,
+                    fontWeight: '700',
+                  }}
+                >
+                  Amount
+                </Text>
+              </View>
+
               {slip.entry.item.unpaidDeductionPaise > 0 ? (
-                <SlipLine
-                  label="Unpaid Absence Deduction (informational)"
+                <KeyValueRow
+                  label="Unpaid Absence (Informational)"
                   value={`-${formatMinorUnits(
                     slip.entry.item.unpaidDeductionPaise,
                     slip.currencyCode
                   )}`}
-                  muted
+                  valueTone="warning"
                 />
               ) : null}
-              <SlipLine
-                label="Allowances"
-                value={formatMinorUnits(slip.entry.proratedAllowancesPaise, slip.currencyCode)}
-              />
-              <SlipLine
-                label={`Overtime (${slip.entry.item.overtimeMinutes} min)`}
-                value={formatMinorUnits(slip.entry.item.overtimePayPaise, slip.currencyCode)}
-              />
-              <View style={[styles.divider, { backgroundColor: tokens.colors.border }]} />
-              <SlipLine
-                label="Gross Pay"
-                value={formatMinorUnits(slip.entry.item.grossPayPaise, slip.currencyCode)}
-                bold
-              />
-              <SlipLine
+              <KeyValueRow
                 label="Standard Deductions"
                 value={`-${formatMinorUnits(
                   slip.entry.item.standardDeductionPaise,
                   slip.currencyCode
                 )}`}
+                valueTone="danger"
               />
               {slip.entry.item.controlledAdjustmentPaise !== 0 ? (
-                <SlipLine
-                  label="Attendance Correction Adjustments (OD-002)"
+                <KeyValueRow
+                  label="Attendance Corrections (OD-002)"
                   value={formatMinorUnits(
                     slip.entry.item.controlledAdjustmentPaise,
                     slip.currencyCode
@@ -296,7 +425,7 @@ export function SalarySlipScreen({ route, navigation }: Props) {
                 />
               ) : null}
               {slip.entry.item.manualAdjustmentPaise !== 0 ? (
-                <SlipLine
+                <KeyValueRow
                   label="Manual Draft Adjustments"
                   value={formatMinorUnits(
                     slip.entry.item.manualAdjustmentPaise,
@@ -304,170 +433,164 @@ export function SalarySlipScreen({ route, navigation }: Props) {
                   )}
                 />
               ) : null}
-              <SlipLine
+              <KeyValueRow
                 label="Advance Deductions (OD-004)"
                 value={`-${formatMinorUnits(
                   slip.entry.item.advanceDeductionPaise,
                   slip.currencyCode
                 )}`}
+                valueTone="danger"
+                boldValue
+                showDivider={false}
               />
-              <View style={[styles.divider, { backgroundColor: tokens.colors.border }]} />
-              <SlipLine
+            </ListCard>
+
+            {/* Net Payable Settlement Summary */}
+            <View
+              style={[
+                styles.netBanner,
+                {
+                  backgroundColor: tokens.colors.surfaceTint,
+                  borderColor: tokens.colors.border,
+                  borderRadius: tokens.radius.card,
+                },
+              ]}
+              testID="slip-net-card"
+            >
+              <KeyValueRow
                 label="Net Payable"
                 value={formatMinorUnits(slip.entry.item.netPayablePaise, slip.currencyCode)}
-                bold
-                accent={tokens.colors.primary}
+                valueTone="info"
+                boldValue
               />
-              <SlipLine
+              <KeyValueRow
                 label="Paid to Date"
                 value={formatMinorUnits(slip.entry.item.paidPaise, slip.currencyCode)}
-                accent={tokens.colors.success}
+                valueTone="success"
               />
-              <SlipLine
+              <KeyValueRow
                 label="Remaining Unpaid"
                 value={formatMinorUnits(
                   slip.entry.item.remainingPayablePaise,
                   slip.currencyCode
                 )}
-                bold
-                accent={
-                  slip.entry.item.remainingPayablePaise > 0
-                    ? tokens.colors.warning
-                    : tokens.colors.textPrimary
-                }
+                valueTone={slip.entry.item.remainingPayablePaise > 0 ? 'warning' : 'success'}
+                boldValue
+                showDivider={false}
               />
             </View>
-          </ListCard>
 
-          {/* Mid-period revisions or partial month notes (W3-F7-Q1 / Q2) */}
-          {slip.entry.segments.length > 0 ? (
-            <ListCard padding="md">
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                  Period Rate & Proration Breakdown
-                </Text>
-                {slip.entry.segments.map((seg, idx) => (
+            {/* Mid-Period Segments */}
+            {slip.entry.segments.length > 0 ? (
+              <ListCard padding="md">
+                <View style={{ gap: 6 }}>
                   <Text
-                    key={`${seg.versionNumber}-${seg.segmentStartDate}-${idx}`}
-                    style={{ color: tokens.colors.textSecondary, fontSize: 12 }}
+                    style={{
+                      color: tokens.colors.textPrimary,
+                      fontSize: tokens.typography.h3.fontSize,
+                      fontWeight: '700',
+                    }}
                   >
-                    v{seg.versionNumber} ({formatDisplayIsoDate(seg.segmentStartDate)} –{' '}
-                    {formatDisplayIsoDate(seg.segmentEndDate)} · {seg.activeDays}/{seg.daysInMonth}d):
-                    Basic {formatMinorUnits(seg.basicEarnedPaise, slip.currencyCode)} · Allow{' '}
-                    {formatMinorUnits(seg.proratedAllowancesPaise, slip.currencyCode)} · Ded{' '}
-                    {formatMinorUnits(seg.proratedStandardDeductionsPaise, slip.currencyCode)}
+                    Period Rate & Proration Breakdown
                   </Text>
-                ))}
-              </View>
-            </ListCard>
-          ) : null}
-
-          {/* Payout Installments */}
-          {slip.entry.payments.length > 0 ? (
-            <ListCard padding="md">
-              <View style={{ gap: 8 }}>
-                <Text style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                  Installment Payouts ({slip.entry.payments.length})
-                </Text>
-                {slip.entry.payments.map((p) => (
-                  <View key={p.id} style={styles.rowBetween}>
-                    <View>
-                      <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '600' }}>
-                        {formatDisplayIsoDate(p.paymentDate)} · {p.paymentMethod}
-                        {p.status === 'REVERSED' ? ' (Reversed)' : ''}
-                      </Text>
-                      {p.referenceNo ? (
-                        <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                          Ref: {p.referenceNo}
-                        </Text>
-                      ) : null}
-                    </View>
+                  {slip.entry.segments.map((seg, idx) => (
                     <Text
+                      key={`${seg.versionNumber}-${seg.segmentStartDate}-${idx}`}
                       style={{
-                        color:
-                          p.status === 'REVERSED'
-                            ? tokens.colors.textMuted
-                            : tokens.colors.success,
-                        fontSize: 14,
-                        fontWeight: '700',
+                        color: tokens.colors.textSecondary,
+                        fontSize: tokens.typography.captionSm.fontSize,
                         fontVariant: ['tabular-nums'],
                       }}
                     >
-                      {formatMinorUnits(p.amountPaise, slip.currencyCode)}
+                      v{seg.versionNumber} ({formatDisplayIsoDate(seg.segmentStartDate)} –{' '}
+                      {formatDisplayIsoDate(seg.segmentEndDate)} · {seg.activeDays}/
+                      {seg.daysInMonth}d): Basic{' '}
+                      {formatMinorUnits(seg.basicEarnedPaise, slip.currencyCode)} · Allow{' '}
+                      {formatMinorUnits(seg.proratedAllowancesPaise, slip.currencyCode)} · Ded{' '}
+                      {formatMinorUnits(seg.proratedStandardDeductionsPaise, slip.currencyCode)}
                     </Text>
-                  </View>
-                ))}
-              </View>
-            </ListCard>
-          ) : null}
+                  ))}
+                </View>
+              </ListCard>
+            ) : null}
 
-          <AppButton
-            title="Share Text Payslip Summary"
-            variant="secondary"
-            onPress={() => {
-              handleShareTextSummary().catch(() => undefined);
-            }}
-            testID="share-payslip-btn"
-          />
-        </ScrollView>
-      )}
-    </SafeAreaView>
-  );
-}
+            {/* Payout Installments */}
+            {slip.entry.payments.length > 0 ? (
+              <ListCard padding="md" testID="slip-payments-card">
+                <View style={{ gap: 8 }}>
+                  <Text
+                    style={{
+                      color: tokens.colors.textPrimary,
+                      fontSize: tokens.typography.h3.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
+                    Installment Payouts ({slip.entry.payments.length})
+                  </Text>
+                  {slip.entry.payments.map((p) => (
+                    <View key={p.id} style={styles.rowBetween}>
+                      <View>
+                        <Text
+                          style={{
+                            color: tokens.colors.textPrimary,
+                            fontSize: tokens.typography.bodySmall.fontSize,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {formatDisplayIsoDate(p.paymentDate)} · {p.paymentMethod}
+                          {p.status === 'REVERSED' ? ' (Reversed)' : ''}
+                        </Text>
+                        {p.referenceNo ? (
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Ref: {p.referenceNo}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text
+                        style={{
+                          color:
+                            p.status === 'REVERSED'
+                              ? tokens.colors.textMuted
+                              : tokens.colors.success,
+                          fontSize: tokens.typography.body.fontSize,
+                          fontWeight: '700',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {formatMinorUnits(p.amountPaise, slip.currencyCode)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </ListCard>
+            ) : null}
 
-function SlipLine({
-  label,
-  value,
-  bold,
-  muted,
-  accent,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-  muted?: boolean;
-  accent?: string;
-}) {
-  const { tokens } = useAppTheme();
-  return (
-    <View style={styles.rowBetween}>
-      <Text
-        style={{
-          color: muted ? tokens.colors.textMuted : tokens.colors.textSecondary,
-          fontSize: bold ? 14 : 13,
-          fontWeight: bold ? '700' : '500',
-          flex: 1,
-        }}
-      >
-        {label}
-      </Text>
-      <Text
-        style={{
-          color: accent ?? (muted ? tokens.colors.textMuted : tokens.colors.textPrimary),
-          fontSize: bold ? 15 : 13,
-          fontWeight: bold ? '800' : '600',
-          fontVariant: ['tabular-nums'],
-        }}
-      >
-        {value}
-      </Text>
+            <AppButton
+              title="Share Text Payslip Summary"
+              variant="secondary"
+              leftIcon="share"
+              onPress={() => {
+                handleShareTextSummary().catch(() => undefined);
+              }}
+              testID="share-payslip-btn"
+            />
+          </View>
+        )}
+      </PageSurface>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  backBtn: {
-    paddingHorizontal: 8,
+  emptyWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
     justifyContent: 'center',
   },
   rowBetween: {
@@ -476,8 +599,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  divider: {
-    height: 1,
-    marginVertical: 4,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  attBand: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  sectionBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  netBanner: {
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
 });

@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { UiStatusTone } from '@shared/utils/uiFormatters';
 import { useAppTheme, type RuviloDesignTokens } from '@theme/theme';
+import { AppIcon, type AppIconName } from './AppIcon';
 
 export function resolveToneColors(
   tokens: RuviloDesignTokens,
@@ -25,20 +26,31 @@ export function resolveToneColors(
   }
 }
 
+export interface StatusPillProps {
+  label: string;
+  tone?: UiStatusTone;
+  prefixSymbol?: string;
+  iconName?: AppIconName;
+  testID?: string;
+}
+
+/**
+ * Human-readable status badge pairing semantic hue, optional icon/symbol,
+ * and explicit label text (`RED-003.6`). Never relies on color alone.
+ */
 export function StatusPill({
   label,
   tone = 'neutral',
   prefixSymbol,
-}: {
-  label: string;
-  tone?: UiStatusTone;
-  prefixSymbol?: string;
-}) {
+  iconName,
+  testID,
+}: StatusPillProps) {
   const { tokens } = useAppTheme();
   const palette = resolveToneColors(tokens, tone);
 
   return (
     <View
+      testID={testID}
       accessible
       accessibilityRole="text"
       accessibilityLabel={label}
@@ -49,10 +61,11 @@ export function StatusPill({
           borderColor: palette.border,
           borderRadius: tokens.radius.pill,
           paddingHorizontal: tokens.spacing.sm,
-          paddingVertical: 3,
+          paddingVertical: 4,
         },
       ]}
     >
+      {iconName ? <AppIcon name={iconName} size={12} color={palette.text} /> : null}
       <Text
         style={[
           styles.label,
@@ -75,8 +88,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
   },
   label: {
     includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
   },
 });

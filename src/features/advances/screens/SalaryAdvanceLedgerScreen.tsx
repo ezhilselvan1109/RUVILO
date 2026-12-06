@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { formatMinorUnits, type MoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
-  ADVANCE_PAYMENT_METHODS,
+  getAdvanceMethodLabel,
+  resolveAdvanceBadge,
+} from '@features/advances/components/AdvanceUiHelpers';
+import {
+  AdvanceAuditSheet,
+  type AdvanceAuditAction,
+} from '@features/advances/components/AdvanceAuditSheet';
+import { AdvanceDetailSheet } from '@features/advances/components/AdvanceDetailSheet';
+import { IssueAdvanceSheet } from '@features/advances/components/IssueAdvanceSheet';
+import { RepaymentSheet } from '@features/advances/components/RepaymentSheet';
+import {
   willCashAdvanceCauseNegativeBalance,
   type AdvancePaymentMethod,
-  type AdvanceStatus,
   type BusinessAdvanceSummary,
   type SalaryAdvanceDetailRecord,
   type SalaryAdvanceListItem,
@@ -19,19 +27,22 @@ import type { EmployeeRecord } from '@features/employees/domain/employeePolicy';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
-  BottomSheetModal,
-  CurrencyInput,
-  DatePickerField,
+  CodeBadge,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
   ListCard,
   LoadingSkeleton,
-  MetricCard,
+  PageSurface,
+  SectionHeader,
   SelectDropdown,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import { formatDisplayIsoDate, getHumanStatusMeta } from '@shared/utils/uiFormatters';
+import { formatDisplayIsoDate } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SalaryAdvanceLedger'>;
@@ -44,38 +55,22 @@ const STATUS_FILTERS: ReadonlyArray<{ key: StatusFilterKey; label: string }> = [
   { key: 'ALL', label: 'All' },
 ];
 
-function resolveAdvanceBadge(status: AdvanceStatus): {
-  label: string;
-  tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
-} {
-  if (status === 'CREATED' || status === 'PARTIALLY_REPAID' || status === 'FULLY_REPAID') {
-    return getHumanStatusMeta(status);
-  }
-  if (status === 'CANCELLED') {
-    return { label: 'Cancelled', tone: 'neutral' };
-  }
-  return { label: 'Reversed', tone: 'danger' };
-}
-
-function getMethodLabel(method: AdvancePaymentMethod | null): string {
-  if (!method) return 'Payroll';
-  if (method === 'CASH') return 'Cash';
-  if (method === 'UPI') return 'UPI';
-  if (method === 'BANK') return 'Bank';
-  return 'Card';
-}
-
 export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
   const { tokens } = useAppTheme();
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(
     route.params?.employeeId ?? null
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('OPEN');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [summary, setSummary] = useState<BusinessAdvanceSummary | null>(null);
@@ -106,11 +101,7 @@ export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
   const [repayBusy, setRepayBusy] = useState(false);
 
   // Cancellation / Manual Repayment Reversal Confirmation state
-  const [auditAction, setAuditAction] = useState<
-    | { kind: 'CANCEL_ADVANCE'; advanceId: string; amountLabel: string; employeeName: string }
-    | { kind: 'REVERSE_REPAYMENT'; repaymentId: string; amountLabel: string }
-    | null
-  >(null);
+  const [auditAction, setAuditAction] = useState<AdvanceAuditAction | null>(null);
   const [auditReason, setAuditReason] = useState('');
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
@@ -132,8 +123,16 @@ export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
     }
   }, [route.params?.employeeId, route.params?.initialOpenIssue]);
 
-  // Clear local modal state on tenant switch
+  const prevTenantRef = useRef(`${activeOwnerId ?? ''}::${activeBusinessId ?? ''}`);
+
+  // Clear local modal & filter state only when owner or business actually changes
   useEffect(() => {
+    const nextTenantKey = `${activeOwnerId ?? ''}::${activeBusinessId ?? ''}`;
+    if (prevTenantRef.current === nextTenantKey) {
+      return;
+    }
+    prevTenantRef.current = nextTenantKey;
+    setSearchQuery('');
     setSelectedDetail(null);
     setIssueSheetOpen(false);
     setRepaySheetOpen(false);
@@ -184,16 +183,35 @@ export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     loadData().catch(() => undefined);
-    const unsub = navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadData().catch(() => undefined);
     });
-    return unsub;
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadData, navigation]);
 
   const activeEmployees = useMemo(
     () => employees.filter((e) => e.status === 'ACTIVE'),
     [employees]
   );
+
+  const filteredItems = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter(
+      (item) =>
+        item.employeeName.toLowerCase().includes(needle) ||
+        item.employeeCode.toLowerCase().includes(needle) ||
+        getAdvanceMethodLabel(item.paymentMethod).toLowerCase().includes(needle) ||
+        (item.notes ?? '').toLowerCase().includes(needle)
+    );
+  }, [items, searchQuery]);
 
   const selectedScopeEmployee = useMemo(
     () => (selectedEmployeeId ? employees.find((e) => e.id === selectedEmployeeId) ?? null : null),
@@ -272,7 +290,7 @@ export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
           : 'Salary Advance Issued',
         message: res.causedNegativeCashBalance
           ? `${formatMinorUnits(res.detail.advanceAmountPaise, activeCurrency)} issued to ${res.detail.employeeName}. Physical Cash Balance is now ${formatMinorUnits(res.resultingPhysicalCashBalancePaise, activeCurrency)} (excluded from P&L).`
-          : `${formatMinorUnits(res.detail.advanceAmountPaise, activeCurrency)} (${getMethodLabel(res.detail.paymentMethod)}) recorded for ${res.detail.employeeName}.`,
+          : `${formatMinorUnits(res.detail.advanceAmountPaise, activeCurrency)} (${getAdvanceMethodLabel(res.detail.paymentMethod)}) recorded for ${res.detail.employeeName}.`,
       });
       await loadData();
     } catch (err) {
@@ -384,822 +402,620 @@ export function SalaryAdvanceLedgerScreen({ navigation, route }: Props) {
     [activeEmployees]
   );
 
+  const openIssueSheet = () => {
+    if (selectedScopeEmployee?.status === 'ACTIVE') {
+      setIssueEmpId(selectedScopeEmployee.id);
+    }
+    setIssueError(null);
+    setIssueSheetOpen(true);
+  };
+
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      {/* Top Bar */}
-      <View
-        style={[
-          styles.headerBar,
-          { borderBottomColor: tokens.colors.border, backgroundColor: tokens.colors.surface },
-        ]}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() => navigation.goBack()}
-            style={[
-              styles.backBtn,
-              {
-                minWidth: tokens.minTouchTargetDp,
-                minHeight: tokens.minTouchTargetDp,
-                borderRadius: tokens.radius.md,
-                borderColor: tokens.colors.border,
-              },
-            ]}
-          >
-            <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-              ←
-            </Text>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: tokens.colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
-              {selectedScopeEmployee ? `${selectedScopeEmployee.fullName} · Advances` : 'Salary Advances'}
-            </Text>
-            <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-              {activeBusinessName ?? 'Business'} · {activeCurrency} · Cash & Channel Ledger Only
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 40 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <ToastBanner
-          visible={toast.visible}
-          tone={toast.tone}
-          title={toast.title}
-          message={toast.message}
-          onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+          translucent={false}
         />
+      ) : null}
 
-        {summary?.isArchivedBusiness ? (
+      <GradientHeader
+        title={selectedScopeEmployee ? `${selectedScopeEmployee.fullName} · Advances` : 'Salary Advances'}
+        subtitle={`${activeBusinessName ?? 'Business'} · ${activeCurrency} · Cash & Channel Ledger Only`}
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Go back"
+        rightSlot={
+          !summary?.isArchivedBusiness ? (
+            <IconButton
+              icon="plus"
+              variant="headerTranslucent"
+              size="md"
+              accessibilityLabel="Issue salary advance"
+              disabled={activeEmployees.length === 0}
+              onPress={openIssueSheet}
+              testID="adv-header-issue-btn"
+            />
+          ) : undefined
+        }
+      />
+
+      <PageSurface scrollable keyboardAware safeBottom>
+        <View style={{ gap: tokens.spacing.mdCompact }}>
           <ToastBanner
-            visible
-            tone="warning"
-            title="Archived Business (Read-Only)"
-            message="Salary advance issuance, repayments, cancellations, and reversals are disabled on archived businesses (OD-001)."
-          />
-        ) : null}
-
-        {selectedScopeEmployee ? (
-          <ListCard padding="sm">
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: tokens.colors.textPrimary, fontSize: 13, fontWeight: '700' }}>
-                  Scoped Employee: {selectedScopeEmployee.fullName} ({selectedScopeEmployee.employeeCode})
-                </Text>
-                <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                  Status: {selectedScopeEmployee.status === 'ACTIVE' ? 'Active' : 'Inactive (Repayments allowed)'}
-                </Text>
-              </View>
-              <AppButton
-                title="All Staff"
-                variant="outline"
-                size="md"
-                fullWidth={false}
-                onPress={() => setSelectedEmployeeId(null)}
-                testID="adv-show-all-staff-btn"
-              />
-            </View>
-          </ListCard>
-        ) : null}
-
-        {/* Summary Metrics */}
-        {summary ? (
-          <View style={styles.metricPair}>
-            <View style={{ flex: 1 }}>
-              <MetricCard
-                compact
-                title={selectedScopeEmployee ? 'Employee Open Balance' : 'Total Open Advances'}
-                formattedAmount={formatMinorUnits(summary.totalOutstandingPaise, activeCurrency)}
-                subtitle={`${summary.openAdvancesCount} Open · ${summary.settledAdvancesCount} Settled`}
-                badgeText={`${summary.openAdvancesCount} Open`}
-                badgeTone={summary.openAdvancesCount > 0 ? 'warning' : 'neutral'}
-                accentColor={tokens.colors.primary}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <MetricCard
-                compact
-                title="Physical Cash Drawer"
-                formattedAmount={formatMinorUnits(summary.physicalCashBalancePaise, activeCurrency)}
-                subtitle={`Total Repaid: ${formatMinorUnits(summary.totalRepaidPaise, activeCurrency)}`}
-                badgeText={summary.physicalCashBalancePaise < 0 ? 'Negative Cash' : 'Cash Drawer'}
-                badgeTone={summary.physicalCashBalancePaise < 0 ? 'warning' : 'success'}
-                accentColor={tokens.colors.success}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {/* Primary Action + Employee Selector */}
-        {!summary?.isArchivedBusiness ? (
-          <AppButton
-            title="+ Issue Salary Advance"
-            variant="primary"
-            size="md"
-            disabled={activeEmployees.length === 0}
-            onPress={() => {
-              if (selectedScopeEmployee?.status === 'ACTIVE') {
-                setIssueEmpId(selectedScopeEmployee.id);
-              }
-              setIssueError(null);
-              setIssueSheetOpen(true);
-            }}
-            testID="adv-open-issue-btn"
-          />
-        ) : null}
-
-        {!summary?.isArchivedBusiness && activeEmployees.length === 0 && !loading ? (
-          <ToastBanner
-            visible
-            tone="info"
-            title="No Active Employees Available"
-            message="Register or reactivate an employee in the Team tab before issuing a new salary advance (W3-Q3)."
-          />
-        ) : null}
-
-        {employees.length > 0 ? (
-          <SelectDropdown
-            label="Filter by Employee"
-            value={selectedEmployeeId ?? '__ALL__'}
-            options={employeePickerOptions}
-            onSelect={(val) => setSelectedEmployeeId(val === '__ALL__' ? null : val)}
-            searchable={employees.length > 5}
-            testID="adv-employee-filter-dropdown"
-          />
-        ) : null}
-
-        {/* Status Filter Chips */}
-        <View style={styles.filterRow}>
-          {STATUS_FILTERS.map((f) => {
-            const active = statusFilter === f.key;
-            return (
-              <Pressable
-                key={f.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setStatusFilter(f.key)}
-                style={[
-                  styles.filterChip,
-                  {
-                    minHeight: tokens.minTouchTargetDp,
-                    borderRadius: tokens.radius.md,
-                    borderColor: active ? tokens.colors.borderFocus : tokens.colors.border,
-                    backgroundColor: active ? tokens.colors.primarySoft : tokens.colors.surface,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: active ? tokens.colors.primary : tokens.colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: active ? '700' : '600',
-                  }}
-                >
-                  {f.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Ledger List */}
-        {loading ? (
-          <View style={{ gap: tokens.spacing.sm }}>
-            <LoadingSkeleton variant="listRow" count={3} />
-          </View>
-        ) : items.length === 0 ? (
-          <EmptyState
-            title="No Salary Advances Found"
-            description={
-              statusFilter === 'OPEN'
-                ? 'No open salary advances match the current filter.'
-                : 'No salary advances recorded for this selection yet.'
-            }
-            actionLabel={
-              !summary?.isArchivedBusiness && activeEmployees.length > 0
-                ? '+ Issue Salary Advance'
-                : undefined
-            }
-            onAction={
-              !summary?.isArchivedBusiness && activeEmployees.length > 0
-                ? () => setIssueSheetOpen(true)
-                : undefined
-            }
-          />
-        ) : (
-          <View style={{ gap: tokens.spacing.sm }}>
-            {items.map((item) => {
-              const badge = resolveAdvanceBadge(item.status);
-              const isOpen = item.status === 'CREATED' || item.status === 'PARTIALLY_REPAID';
-              return (
-                <ListCard key={item.id} padding="md">
-                  <View style={{ gap: 8 }}>
-                    <View style={styles.rowBetween}>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text
-                          style={{ color: tokens.colors.textPrimary, fontSize: 15, fontWeight: '700' }}
-                        >
-                          {item.employeeName}{' '}
-                          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                            ({item.employeeCode})
-                          </Text>
-                        </Text>
-                        <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                          Issued {formatDisplayIsoDate(item.issueDate)} ·{' '}
-                          {getMethodLabel(item.paymentMethod)}
-                          {item.employeeStatus === 'INACTIVE' ? ' · Inactive Staff' : ''}
-                        </Text>
-                      </View>
-                      <StatusPill label={badge.label} tone={badge.tone} />
-                    </View>
-
-                    <View
-                      style={[
-                        styles.balanceStrip,
-                        {
-                          backgroundColor: tokens.colors.surfaceElevated,
-                          borderColor: tokens.colors.border,
-                          borderRadius: tokens.radius.sm,
-                        },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Issued</Text>
-                        <Text
-                          style={{
-                            color: tokens.colors.textPrimary,
-                            fontSize: 13,
-                            fontWeight: '600',
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {formatMinorUnits(item.advanceAmountPaise, activeCurrency)}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Repaid</Text>
-                        <Text
-                          style={{
-                            color: tokens.colors.success,
-                            fontSize: 13,
-                            fontWeight: '600',
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {formatMinorUnits(item.repaidAmountPaise, activeCurrency)}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                        <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                          Outstanding
-                        </Text>
-                        <Text
-                          style={{
-                            color: isOpen ? tokens.colors.warning : tokens.colors.textPrimary,
-                            fontSize: 14,
-                            fontWeight: '700',
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {formatMinorUnits(item.outstandingPaise, activeCurrency)}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {item.notes ? (
-                      <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                        Notes: {item.notes}
-                      </Text>
-                    ) : null}
-
-                    {item.isClosedMonth ? (
-                      <StatusPill label="Closed Month (OD-007)" tone="neutral" />
-                    ) : null}
-
-                    <View style={styles.btnPair}>
-                      <View style={{ flex: 1 }}>
-                        <AppButton
-                          title={`Ledger (${item.repaymentCount})`}
-                          variant="outline"
-                          size="md"
-                          loading={detailLoading}
-                          onPress={() => openDetailSheet(item.id)}
-                          testID={`adv-detail-btn-${item.id}`}
-                        />
-                      </View>
-                      {isOpen && !summary?.isArchivedBusiness ? (
-                        <View style={{ flex: 1 }}>
-                          <AppButton
-                            title="Record Repayment"
-                            variant="secondary"
-                            size="md"
-                            onPress={() => openRepaySheet(item)}
-                            testID={`adv-repay-btn-${item.id}`}
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  </View>
-                </ListCard>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Sheet 1: Issue Salary Advance */}
-      <BottomSheetModal
-        visible={issueSheetOpen}
-        onClose={() => !issueBusy && setIssueSheetOpen(false)}
-        title="Issue Salary Advance"
-        subtitle="Creates Cash/Channel Outflow without affecting P&L (FIN-REC-001)"
-      >
-        <View style={{ gap: 12 }}>
-          <SelectDropdown
-            label="Active Employee"
-            value={issueEmpId}
-            options={activeEmployeeOptions}
-            onSelect={(val) => setIssueEmpId(val)}
-            required
-            searchable={activeEmployeeOptions.length > 5}
-            testID="adv-issue-employee-dropdown"
+            visible={toast.visible}
+            tone={toast.tone}
+            title={toast.title}
+            message={toast.message}
+            onDismiss={() => setToast((t) => ({ ...t, visible: false }))}
           />
 
-          <CurrencyInput
-            label="Advance Amount"
-            amountPaise={issueAmountPaise}
-            onChangePaise={setIssueAmountPaise}
-            currencyCode={activeCurrency}
-            allowZero={false}
-            required
-            testID="adv-issue-amount-input"
-          />
-
-          <DatePickerField
-            label="Issue Date"
-            valueIsoDate={issueDate}
-            onChangeIsoDate={setIssueDate}
-            required
-            testID="adv-issue-date-input"
-          />
-
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: tokens.colors.textSecondary, fontSize: 13, fontWeight: '600' }}>
-              Payment Method
-            </Text>
-            <View style={styles.filterRow}>
-              {ADVANCE_PAYMENT_METHODS.map((m) => {
-                const selected = issueMethod === m.value;
-                return (
-                  <Pressable
-                    key={m.value}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setIssueMethod(m.value)}
-                    style={[
-                      styles.filterChip,
-                      {
-                        minHeight: tokens.minTouchTargetDp,
-                        borderRadius: tokens.radius.md,
-                        borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                        backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                        fontSize: 13,
-                        fontWeight: selected ? '700' : '600',
-                      }}
-                    >
-                      {m.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {lowCashWarning ? (
+          {summary?.isArchivedBusiness ? (
             <ToastBanner
               visible
               tone="warning"
-              title="Negative Cash Warning (W3-Q3)"
-              message="Issuing this CASH advance exceeds your current Physical Cash Balance. You can still proceed if drawer cash is covered externally."
+              title="Archived Business (Read-Only)"
+              message="Salary advance issuance, repayments, cancellations, and reversals are disabled on archived businesses (OD-001)."
             />
           ) : null}
 
-          <AppInput
-            label="Notes (Optional)"
-            value={issueNotes}
-            onChangeText={setIssueNotes}
-            placeholder="e.g. Festival or urgent advance"
-            multiline
-            testID="adv-issue-notes-input"
-          />
+          {selectedScopeEmployee ? (
+            <ListCard padding="sm" testID="adv-scoped-employee-card">
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={styles.titleRow}>
+                    <CodeBadge
+                      code={selectedScopeEmployee.employeeCode}
+                      inactive={selectedScopeEmployee.status === 'INACTIVE'}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: tokens.colors.textPrimary,
+                        fontSize: tokens.typography.body.fontSize,
+                        fontWeight: '700',
+                        flexShrink: 1,
+                      }}
+                    >
+                      {selectedScopeEmployee.fullName}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      color: tokens.colors.textSecondary,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                    }}
+                  >
+                    {selectedScopeEmployee.status === 'ACTIVE'
+                      ? 'Active Staff · Advance Scope'
+                      : 'Inactive Staff (Repayments allowed)'}
+                  </Text>
+                </View>
+                <AppButton
+                  title="All Staff"
+                  variant="outline"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() => setSelectedEmployeeId(null)}
+                  testID="adv-show-all-staff-btn"
+                />
+              </View>
+            </ListCard>
+          ) : null}
 
-          {issueError ? (
+          {/* 3-Tile Advance Summary KPIs + Separate Physical Cash Context */}
+          {summary ? (
+            <View style={{ gap: tokens.spacing.sm }} testID="adv-kpi-strip">
+              <View style={styles.kpiRow}>
+                <View
+                  style={[
+                    styles.kpiTile,
+                    {
+                      backgroundColor: tokens.colors.surfaceTint,
+                      borderColor: tokens.colors.border,
+                      borderRadius: tokens.radius.md,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.overlineXs.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
+                    TOTAL ISSUED
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[
+                      styles.kpiValue,
+                      {
+                        color: tokens.colors.primary,
+                        fontSize: tokens.typography.bodyLg.fontSize,
+                      },
+                    ]}
+                  >
+                    {formatMinorUnits(summary.totalIssuedPaise, activeCurrency)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.kpiTile,
+                    {
+                      backgroundColor: tokens.colors.successBg,
+                      borderColor: tokens.colors.border,
+                      borderRadius: tokens.radius.md,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.overlineXs.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
+                    REPAID
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[
+                      styles.kpiValue,
+                      {
+                        color: tokens.colors.success,
+                        fontSize: tokens.typography.bodyLg.fontSize,
+                      },
+                    ]}
+                  >
+                    {formatMinorUnits(summary.totalRepaidPaise, activeCurrency)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.kpiTile,
+                    {
+                      backgroundColor:
+                        summary.totalOutstandingPaise > 0
+                          ? tokens.colors.warningBg
+                          : tokens.colors.surfaceAlt,
+                      borderColor: tokens.colors.border,
+                      borderRadius: tokens.radius.md,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: tokens.colors.textMuted,
+                      fontSize: tokens.typography.overlineXs.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
+                    OUTSTANDING
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[
+                      styles.kpiValue,
+                      {
+                        color:
+                          summary.totalOutstandingPaise > 0
+                            ? tokens.colors.warning
+                            : tokens.colors.textPrimary,
+                        fontSize: tokens.typography.bodyLg.fontSize,
+                      },
+                    ]}
+                  >
+                    {formatMinorUnits(summary.totalOutstandingPaise, activeCurrency)}
+                  </Text>
+                </View>
+              </View>
+
+              <ListCard padding="sm">
+                <View style={styles.rowBetween}>
+                  <Text
+                    style={{
+                      color: tokens.colors.textSecondary,
+                      fontSize: tokens.typography.captionSm.fontSize,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {summary.openAdvancesCount} Open · {summary.settledAdvancesCount} Settled ·{' '}
+                    {summary.cancelledOrReversedCount} Cancelled
+                  </Text>
+                  <StatusPill
+                    label={`Cash Drawer: ${formatMinorUnits(summary.physicalCashBalancePaise, activeCurrency)}`}
+                    tone={summary.physicalCashBalancePaise < 0 ? 'warning' : 'success'}
+                  />
+                </View>
+              </ListCard>
+            </View>
+          ) : null}
+
+          {!summary?.isArchivedBusiness ? (
+            <AppButton
+              title="+ Issue Salary Advance"
+              variant="primary"
+              size="md"
+              disabled={activeEmployees.length === 0}
+              onPress={openIssueSheet}
+              testID="adv-open-issue-btn"
+            />
+          ) : null}
+
+          {!summary?.isArchivedBusiness && activeEmployees.length === 0 && !loading ? (
             <ToastBanner
               visible
-              tone="error"
-              title="Advance Not Saved"
-              message={issueError}
-              onDismiss={() => setIssueError(null)}
+              tone="info"
+              title="No Active Employees Available"
+              message="Register or reactivate an employee in the Team tab before issuing a new salary advance (W3-Q3)."
             />
           ) : null}
 
-          <AppButton
-            title="Save Salary Advance"
-            variant="primary"
-            loading={issueBusy}
-            onPress={handleIssueAdvance}
-            testID="adv-save-issue-btn"
+          {/* Filters */}
+          <SectionHeader title="Advance Ledger Filters" />
+          <ListCard padding="md">
+            <View style={{ gap: tokens.spacing.sm }}>
+              {employees.length > 0 ? (
+                <SelectDropdown
+                  label="Filter by Employee"
+                  value={selectedEmployeeId ?? '__ALL__'}
+                  options={employeePickerOptions}
+                  onSelect={(val) => setSelectedEmployeeId(val === '__ALL__' ? null : val)}
+                  searchable={employees.length > 5}
+                  testID="adv-employee-filter-dropdown"
+                />
+              ) : null}
+
+              <FilterChipGroup<StatusFilterKey>
+                scrollable
+                testID="adv-status-filter-group"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={STATUS_FILTERS.map((f) => ({
+                  value: f.key,
+                  label: f.label,
+                  testID: `adv-filter-${f.key}`,
+                }))}
+              />
+
+              <AppInput
+                label="Search Advances"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search employee name, code, or notes..."
+                leftAdornment={<AppIcon name="search" size={18} color={tokens.colors.textMuted} />}
+                testID="adv-search-input"
+              />
+            </View>
+          </ListCard>
+
+          <SectionHeader
+            title="Advance Records"
+            subtitle={`${filteredItems.length} ${filteredItems.length === 1 ? 'record' : 'records'}`}
           />
-        </View>
-      </BottomSheetModal>
 
-      {/* Sheet 2: Record Manual Repayment */}
-      <BottomSheetModal
-        visible={repaySheetOpen && repayTarget !== null}
-        onClose={() => !repayBusy && setRepaySheetOpen(false)}
-        title="Record Manual Repayment"
-        subtitle={
-          repayTarget
-            ? `${repayTarget.employeeName} · Outstanding ${formatMinorUnits(repayTarget.outstandingPaise, activeCurrency)}`
-            : undefined
-        }
-      >
-        {repayTarget ? (
-          <View style={{ gap: 12 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                Remaining Outstanding: {formatMinorUnits(repayTarget.outstandingPaise, activeCurrency)}
-              </Text>
-              <AppButton
-                title="Full Balance"
-                variant="outline"
-                size="md"
-                fullWidth={false}
-                onPress={() => setRepayAmountPaise(repayTarget.outstandingPaise)}
-                testID="adv-repay-full-btn"
-              />
+          {/* Ledger List */}
+          {loading ? (
+            <View style={{ gap: tokens.spacing.sm }}>
+              <LoadingSkeleton variant="listRow" count={3} />
             </View>
-
-            <CurrencyInput
-              label="Repayment Amount"
-              amountPaise={repayAmountPaise}
-              onChangePaise={setRepayAmountPaise}
-              currencyCode={activeCurrency}
-              allowZero={false}
-              required
-              testID="adv-repay-amount-input"
+          ) : filteredItems.length === 0 ? (
+            <EmptyState
+              icon="wallet"
+              title={searchQuery.trim() ? 'No Matching Advances' : 'No Salary Advances Found'}
+              description={
+                searchQuery.trim()
+                  ? 'Try adjusting your employee search or status filter.'
+                  : statusFilter === 'OPEN'
+                    ? 'No open salary advances match the current filter.'
+                    : 'No salary advances recorded for this selection yet.'
+              }
+              actionLabel={
+                !searchQuery.trim() && !summary?.isArchivedBusiness && activeEmployees.length > 0
+                  ? 'Issue Salary Advance'
+                  : undefined
+              }
+              onAction={
+                !searchQuery.trim() && !summary?.isArchivedBusiness && activeEmployees.length > 0
+                  ? openIssueSheet
+                  : undefined
+              }
             />
-
-            <DatePickerField
-              label="Repayment Date"
-              valueIsoDate={repayDate}
-              onChangeIsoDate={setRepayDate}
-              required
-              testID="adv-repay-date-input"
-            />
-
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13, fontWeight: '600' }}>
-                Repayment Channel
-              </Text>
-              <View style={styles.filterRow}>
-                {ADVANCE_PAYMENT_METHODS.map((m) => {
-                  const selected = repayMethod === m.value;
-                  return (
-                    <Pressable
-                      key={m.value}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => setRepayMethod(m.value)}
-                      style={[
-                        styles.filterChip,
-                        {
-                          minHeight: tokens.minTouchTargetDp,
-                          borderRadius: tokens.radius.md,
-                          borderColor: selected ? tokens.colors.borderFocus : tokens.colors.border,
-                          backgroundColor: selected ? tokens.colors.primarySoft : tokens.colors.surface,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: selected ? tokens.colors.primary : tokens.colors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: selected ? '700' : '600',
-                        }}
-                      >
-                        {m.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <AppInput
-              label="Repayment Notes (Optional)"
-              value={repayNotes}
-              onChangeText={setRepayNotes}
-              placeholder="e.g. Partial settlement via UPI"
-              testID="adv-repay-notes-input"
-            />
-
-            {repayError ? (
-              <ToastBanner
-                visible
-                tone="error"
-                title="Repayment Rejected"
-                message={repayError}
-                onDismiss={() => setRepayError(null)}
-              />
-            ) : null}
-
-            <AppButton
-              title="Save Manual Repayment"
-              variant="primary"
-              loading={repayBusy}
-              onPress={handleRecordRepayment}
-              testID="adv-save-repay-btn"
-            />
-          </View>
-        ) : null}
-      </BottomSheetModal>
-
-      {/* Sheet 3: Advance Detail & Chronological Repayment Ledger */}
-      <BottomSheetModal
-        visible={selectedDetail !== null}
-        onClose={() => setSelectedDetail(null)}
-        title={selectedDetail ? `${selectedDetail.employeeName} · Advance Ledger` : 'Advance Details'}
-        subtitle={
-          selectedDetail
-            ? `Issued ${formatDisplayIsoDate(selectedDetail.issueDate)} via ${getMethodLabel(selectedDetail.paymentMethod)}`
-            : undefined
-        }
-      >
-        {selectedDetail ? (
-          <View style={{ gap: 14 }}>
-            <View style={styles.rowBetween}>
-              <StatusPill
-                label={resolveAdvanceBadge(selectedDetail.status).label}
-                tone={resolveAdvanceBadge(selectedDetail.status).tone}
-              />
-              <Text
-                style={{
-                  color: tokens.colors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: '700',
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                Outstanding: {formatMinorUnits(selectedDetail.outstandingPaise, activeCurrency)}
-              </Text>
-            </View>
-
-            <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-              Original Advance: {formatMinorUnits(selectedDetail.advanceAmountPaise, activeCurrency)} ·
-              Repaid: {formatMinorUnits(selectedDetail.repaidAmountPaise, activeCurrency)}
-            </Text>
-
-            {selectedDetail.notes ? (
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 12 }}>
-                Notes: {selectedDetail.notes}
-              </Text>
-            ) : null}
-
-            {selectedDetail.cancellationReason ? (
-              <ToastBanner
-                visible
-                tone="info"
-                title="Advance Cancelled"
-                message={`Reason: ${selectedDetail.cancellationReason}`}
-              />
-            ) : null}
-
-            <View style={styles.btnPair}>
-              {(selectedDetail.status === 'CREATED' || selectedDetail.status === 'PARTIALLY_REPAID') &&
-              !selectedDetail.isArchivedBusiness ? (
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    title="Record Repayment"
-                    variant="primary"
-                    size="md"
-                    onPress={() => openRepaySheet(selectedDetail)}
-                    testID="adv-detail-repay-btn"
-                  />
-                </View>
-              ) : null}
-
-              {selectedDetail.canCancel ? (
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    title="Cancel Advance"
-                    variant="destructive"
-                    size="md"
-                    onPress={() => {
-                      setAuditReason('');
-                      setAuditError(null);
-                      setAuditAction({
-                        kind: 'CANCEL_ADVANCE',
-                        advanceId: selectedDetail.id,
-                        employeeName: selectedDetail.employeeName,
-                        amountLabel: formatMinorUnits(
-                          selectedDetail.advanceAmountPaise,
-                          activeCurrency
-                        ),
-                      });
-                    }}
-                    testID="adv-cancel-btn"
-                  />
-                </View>
-              ) : null}
-            </View>
-
-            {!selectedDetail.canCancel &&
-            !selectedDetail.isArchivedBusiness &&
-            selectedDetail.status === 'PARTIALLY_REPAID' ? (
-              <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                Cancellation disabled once repayments exist (W3-Q2). Reverse manual repayments first if needed.
-              </Text>
-            ) : null}
-
-            <View style={{ gap: 8 }}>
-              <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                Repayment History ({selectedDetail.repayments.length})
-              </Text>
-
-              {selectedDetail.repayments.length === 0 ? (
-                <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                  No repayments recorded against this advance yet.
-                </Text>
-              ) : (
-                selectedDetail.repayments.map((rep) => (
-                  <ListCard key={rep.id} padding="sm">
-                    <View style={{ gap: 6 }}>
+          ) : (
+            <View style={{ gap: tokens.spacing.sm }}>
+              {filteredItems.map((item) => {
+                const badge = resolveAdvanceBadge(item.status);
+                const isOpen = item.status === 'CREATED' || item.status === 'PARTIALLY_REPAID';
+                return (
+                  <ListCard key={item.id} padding="md" testID={`adv-card-${item.id}`}>
+                    <View style={{ gap: tokens.spacing.sm }}>
                       <View style={styles.rowBetween}>
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <View style={styles.titleRow}>
+                            <CodeBadge
+                              code={item.employeeCode}
+                              inactive={item.employeeStatus === 'INACTIVE'}
+                            />
+                            <Text
+                              numberOfLines={2}
+                              style={{
+                                color: tokens.colors.textPrimary,
+                                fontSize: tokens.typography.bodyLg.fontSize,
+                                fontWeight: '700',
+                                flexShrink: 1,
+                              }}
+                            >
+                              {item.employeeName}
+                            </Text>
+                          </View>
+                          <Text
+                            style={{
+                              color: tokens.colors.textSecondary,
+                              fontSize: tokens.typography.captionSm.fontSize,
+                            }}
+                          >
+                            Issued {formatDisplayIsoDate(item.issueDate)} ·{' '}
+                            {getAdvanceMethodLabel(item.paymentMethod)}
+                            {item.employeeStatus === 'INACTIVE' ? ' · Inactive Staff' : ''}
+                          </Text>
+                        </View>
+                        <StatusPill label={badge.label} tone={badge.tone} />
+                      </View>
+
+                      <View
+                        style={[
+                          styles.balanceStrip,
+                          {
+                            backgroundColor: tokens.colors.surfaceAlt,
+                            borderColor: tokens.colors.border,
+                            borderRadius: tokens.radius.sm,
+                          },
+                        ]}
+                      >
                         <View style={{ flex: 1 }}>
                           <Text
                             style={{
-                              color: tokens.colors.textPrimary,
-                              fontSize: 14,
-                              fontWeight: '700',
-                              fontVariant: ['tabular-nums'],
-                              textDecorationLine:
-                                rep.status === 'REVERSED' ? 'line-through' : 'none',
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
                             }}
                           >
-                            {formatMinorUnits(rep.amountPaise, activeCurrency)} ·{' '}
-                            {rep.repaymentSource === 'MANUAL'
-                              ? getMethodLabel(rep.paymentMethod)
-                              : 'Payroll Deduction'}
+                            Issued
                           </Text>
-                          <Text style={{ color: tokens.colors.textSecondary, fontSize: 11 }}>
-                            {formatDisplayIsoDate(rep.repaymentDate)} ·{' '}
-                            {rep.repaymentSource === 'MANUAL'
-                              ? 'Manual Cash/Channel Inflow'
-                              : 'Payroll Deduction (Wave 3 F7)'}
+                          <Text
+                            style={{
+                              color: tokens.colors.textPrimary,
+                              fontSize: tokens.typography.bodySmall.fontSize,
+                              fontWeight: '600',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.advanceAmountPaise, activeCurrency)}
                           </Text>
                         </View>
-                        <StatusPill
-                          label={rep.status === 'REVERSED' ? 'Reversed' : 'Applied'}
-                          tone={rep.status === 'REVERSED' ? 'danger' : 'success'}
-                        />
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Repaid
+                          </Text>
+                          <Text
+                            style={{
+                              color: tokens.colors.success,
+                              fontSize: tokens.typography.bodySmall.fontSize,
+                              fontWeight: '600',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.repaidAmountPaise, activeCurrency)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Outstanding
+                          </Text>
+                          <Text
+                            style={{
+                              color: isOpen ? tokens.colors.warning : tokens.colors.textPrimary,
+                              fontSize: tokens.typography.body.fontSize,
+                              fontWeight: '700',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.outstandingPaise, activeCurrency)}
+                          </Text>
+                        </View>
                       </View>
 
-                      {rep.notes ? (
-                        <Text style={{ color: tokens.colors.textSecondary, fontSize: 11 }}>
-                          Notes: {rep.notes}
-                        </Text>
-                      ) : null}
-
-                      {rep.reversalReason ? (
-                        <Text style={{ color: tokens.colors.error, fontSize: 11 }}>
-                          Reversed: {rep.reversalReason}
-                        </Text>
-                      ) : null}
-
-                      {rep.canReverse ? (
-                        <AppButton
-                          title="Reverse Manual Repayment"
-                          variant="outline"
-                          size="md"
-                          onPress={() => {
-                            setAuditReason('');
-                            setAuditError(null);
-                            setAuditAction({
-                              kind: 'REVERSE_REPAYMENT',
-                              repaymentId: rep.id,
-                              amountLabel: formatMinorUnits(rep.amountPaise, activeCurrency),
-                            });
+                      {item.notes ? (
+                        <Text
+                          style={{
+                            color: tokens.colors.textSecondary,
+                            fontSize: tokens.typography.captionSm.fontSize,
                           }}
-                          testID={`adv-reverse-rep-btn-${rep.id}`}
-                        />
+                        >
+                          Notes: {item.notes}
+                        </Text>
                       ) : null}
+
+                      {item.isClosedMonth ? (
+                        <StatusPill label="Closed Month (OD-007)" tone="neutral" />
+                      ) : null}
+
+                      <View style={styles.btnPair}>
+                        <View style={{ flex: 1 }}>
+                          <AppButton
+                            title={`Ledger (${item.repaymentCount})`}
+                            variant="outline"
+                            size="md"
+                            loading={detailLoading}
+                            onPress={() => openDetailSheet(item.id)}
+                            testID={`adv-detail-btn-${item.id}`}
+                          />
+                        </View>
+                        {isOpen && !summary?.isArchivedBusiness ? (
+                          <View style={{ flex: 1 }}>
+                            <AppButton
+                              title="Record Repayment"
+                              variant="secondary"
+                              size="md"
+                              onPress={() => openRepaySheet(item)}
+                              testID={`adv-repay-btn-${item.id}`}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                   </ListCard>
-                ))
-              )}
+                );
+              })}
             </View>
-          </View>
-        ) : null}
-      </BottomSheetModal>
+          )}
+        </View>
+      </PageSurface>
+
+      {/* Sheet 1: Issue Salary Advance */}
+      <IssueAdvanceSheet
+        visible={issueSheetOpen}
+        busy={issueBusy}
+        currencyCode={activeCurrency}
+        employeeOptions={activeEmployeeOptions}
+        employeeId={issueEmpId}
+        onChangeEmployeeId={setIssueEmpId}
+        amountPaise={issueAmountPaise}
+        onChangeAmountPaise={setIssueAmountPaise}
+        issueDate={issueDate}
+        onChangeIssueDate={setIssueDate}
+        paymentMethod={issueMethod}
+        onChangePaymentMethod={setIssueMethod}
+        notes={issueNotes}
+        onChangeNotes={setIssueNotes}
+        lowCashWarning={lowCashWarning}
+        error={issueError}
+        onDismissError={() => setIssueError(null)}
+        onCancel={() => {
+          if (!issueBusy) {
+            setIssueError(null);
+            setIssueSheetOpen(false);
+          }
+        }}
+        onSubmit={() => {
+          handleIssueAdvance().catch(() => undefined);
+        }}
+      />
+
+      {/* Sheet 2: Record Manual Repayment */}
+      <RepaymentSheet
+        visible={repaySheetOpen && repayTarget !== null}
+        target={repayTarget}
+        busy={repayBusy}
+        currencyCode={activeCurrency}
+        amountPaise={repayAmountPaise}
+        onChangeAmountPaise={setRepayAmountPaise}
+        repaymentDate={repayDate}
+        onChangeRepaymentDate={setRepayDate}
+        paymentMethod={repayMethod}
+        onChangePaymentMethod={setRepayMethod}
+        notes={repayNotes}
+        onChangeNotes={setRepayNotes}
+        error={repayError}
+        onDismissError={() => setRepayError(null)}
+        onCancel={() => {
+          if (!repayBusy) {
+            setRepayError(null);
+            setRepaySheetOpen(false);
+          }
+        }}
+        onSubmit={() => {
+          handleRecordRepayment().catch(() => undefined);
+        }}
+      />
+
+      {/* Sheet 3: Advance Detail & Chronological Repayment Ledger */}
+      <AdvanceDetailSheet
+        detail={selectedDetail}
+        currencyCode={activeCurrency}
+        onClose={() => setSelectedDetail(null)}
+        onPressRepay={(detail) => openRepaySheet(detail)}
+        onPressCancelAdvance={(detail) => {
+          setAuditReason('');
+          setAuditError(null);
+          setAuditAction({
+            kind: 'CANCEL_ADVANCE',
+            advanceId: detail.id,
+            employeeName: detail.employeeName,
+            amountLabel: formatMinorUnits(detail.advanceAmountPaise, activeCurrency),
+          });
+        }}
+        onPressReverseRepayment={(repaymentId, amountLabel) => {
+          setAuditReason('');
+          setAuditError(null);
+          setAuditAction({
+            kind: 'REVERSE_REPAYMENT',
+            repaymentId,
+            amountLabel,
+          });
+        }}
+      />
 
       {/* Sheet 4: Mandatory Reason Prompt + Confirmation for Cancel / Reverse */}
-      <BottomSheetModal
-        visible={auditAction !== null}
-        onClose={() => !auditBusy && setAuditAction(null)}
-        title={
-          auditAction?.kind === 'CANCEL_ADVANCE'
-            ? 'Cancel Salary Advance'
-            : 'Reverse Manual Repayment'
-        }
-        subtitle={
-          auditAction?.kind === 'CANCEL_ADVANCE'
-            ? `Reverses ${auditAction.amountLabel} Cash/Channel Outflow for ${auditAction.employeeName}`
-            : auditAction
-              ? `Reverses ${auditAction.amountLabel} repayment and restores advance balance`
-              : undefined
-        }
-      >
-        {auditAction ? (
-          <View style={{ gap: 12 }}>
-            <AppInput
-              label="Mandatory Audit Reason"
-              value={auditReason}
-              onChangeText={setAuditReason}
-              placeholder="e.g. Entered wrong employee or duplicate entry"
-              required
-              testID="adv-audit-reason-input"
-            />
-            {auditError ? (
-              <ToastBanner
-                visible
-                tone="error"
-                title="Action Failed"
-                message={auditError}
-                onDismiss={() => setAuditError(null)}
-              />
-            ) : null}
-            <AppButton
-              title={
-                auditAction.kind === 'CANCEL_ADVANCE'
-                  ? 'Confirm Advance Cancellation'
-                  : 'Confirm Repayment Reversal'
-              }
-              variant="destructive"
-              loading={auditBusy}
-              onPress={handleConfirmAuditAction}
-              testID="adv-confirm-audit-btn"
-            />
-          </View>
-        ) : null}
-      </BottomSheetModal>
-    </SafeAreaView>
+      <AdvanceAuditSheet
+        action={auditAction}
+        reason={auditReason}
+        onChangeReason={setAuditReason}
+        busy={auditBusy}
+        error={auditError}
+        onDismissError={() => setAuditError(null)}
+        onCancel={() => {
+          if (!auditBusy) {
+            setAuditError(null);
+            setAuditAction(null);
+          }
+        }}
+        onConfirm={() => {
+          handleConfirmAuditAction().catch(() => undefined);
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  headerBar: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backBtn: {
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  metricPair: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  filterRow: {
+  kpiRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  filterChip: {
+  kpiTile: {
     flex: 1,
     borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  kpiValue: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  titleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+    gap: 8,
+    flex: 1,
   },
   rowBetween: {
     flexDirection: 'row',

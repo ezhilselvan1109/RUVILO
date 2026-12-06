@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { toMoneyPaise } from '@core/domain/MoneyPaise';
@@ -20,12 +19,14 @@ import {
   AppButton,
   AppInput,
   EmptyState,
+  GradientHeader,
   ListCard,
   LoadingSkeleton,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import { useKeyboardOverlap } from '@shared/hooks/useKeyboardOverlap';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SalaryTemplateForm'>;
@@ -48,9 +49,13 @@ export function SalaryTemplateFormScreen({ route, navigation }: Props) {
   const { tokens } = useAppTheme();
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
+  const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrencyCode = useSessionStore((s) => s.activeCurrencyCode);
-  const { keyboardOverlapPadding, onContainerLayout } = useKeyboardOverlap(true);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true,
+  );
   const [loading, setLoading] = useState(mode === 'edit');
   const [saving, setSaving] = useState(false);
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
@@ -120,7 +125,13 @@ export function SalaryTemplateFormScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     loadExisting().catch(() => undefined);
-  }, [loadExisting]);
+    const unsubFocus = navigation.addListener('focus', () => setIsScreenFocused(true));
+    const unsubBlur = navigation.addListener('blur', () => setIsScreenFocused(false));
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
+  }, [loadExisting, navigation]);
 
   const handleSave = async () => {
     if (saving || isArchivedBusiness || isArchivedTemplate) return;
@@ -163,128 +174,143 @@ export function SalaryTemplateFormScreen({ route, navigation }: Props) {
   };
 
   const isReadOnly = isArchivedBusiness || isArchivedTemplate;
+  const showFooter = !loading && !loadFailed;
+
+  const stickyFooter = showFooter ? (
+    <View style={styles.footerRow}>
+      <View style={styles.footerSecondary}>
+        <AppButton
+          title="Cancel"
+          variant="secondary"
+          disabled={saving}
+          onPress={() => navigation.goBack()}
+          testID="template-cancel-btn"
+        />
+      </View>
+      <View style={styles.footerPrimary}>
+        <AppButton
+          title={
+            mode === 'edit' ? `Save (v${currentVersion + 1})` : 'Create Template'
+          }
+          loading={saving}
+          disabled={isReadOnly}
+          onPress={() => {
+            handleSave().catch(() => undefined);
+          }}
+          testID="template-save-btn"
+        />
+      </View>
+    </View>
+  ) : undefined;
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-      onLayout={onContainerLayout}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+          translucent={false}
+        />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}>
-            {mode === 'edit' ? 'Edit Salary Template' : 'New Salary Template'}
-          </Text>
-        </View>
-
-        <View style={{ minWidth: 68, alignItems: 'flex-end' }}>
-          <StatusPill label={mode === 'edit' ? `v${currentVersion}` : 'Draft'} tone="info" />
-        </View>
-      </View>
-
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md }}>
-          <LoadingSkeleton variant="detail" count={2} />
-        </View>
-      ) : loadFailed ? (
-        <View style={{ padding: tokens.spacing.md }}>
-          <EmptyState
-            iconGlyph="₹"
-            title="Template Unavailable"
-            description={errorMsg ?? 'Unable to load this salary template.'}
-            actionLabel="Go Back"
-            onAction={() => navigation.goBack()}
+      <GradientHeader
+        title={mode === 'edit' ? 'Edit Salary Template' : 'New Salary Template'}
+        subtitle={activeBusinessName ?? 'Business'}
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Go back"
+        rightSlot={
+          <StatusPill
+            label={mode === 'edit' ? `v${currentVersion}` : 'Draft'}
+            tone="info"
           />
-        </View>
-      ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            padding: tokens.spacing.md,
-            gap: tokens.spacing.md,
-            paddingBottom: keyboardOverlapPadding + 28,
-          }}
-        >
-          {errorMsg ? (
-            <ToastBanner
-              visible
-              tone="error"
-              title="Template Validation Error"
-              message={errorMsg}
-              onDismiss={() => setErrorMsg(null)}
-            />
-          ) : null}
+        }
+      />
 
-          {mode === 'edit' ? (
-            <ToastBanner
-              visible
-              tone="info"
-              title="Independent Employee Salaries Preserved"
-              message={`Saving changes updates this template to v${currentVersion + 1}. Existing employee salaries do NOT change until you explicitly run "Apply Updated Template".`}
+      <PageSurface
+        scrollable={showFooter}
+        keyboardAware
+        safeBottom
+        stickyFooter={stickyFooter}
+      >
+        {loading ? (
+          <View style={{ padding: tokens.spacing.md }}>
+            <LoadingSkeleton variant="detail" count={2} />
+          </View>
+        ) : loadFailed ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="payroll"
+              title="Template Unavailable"
+              description={errorMsg ?? 'Unable to load this salary template.'}
+              actionLabel="Go Back"
+              onAction={() => navigation.goBack()}
             />
-          ) : null}
-
-          {isArchivedBusiness ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Archived Business (OD-001)"
-              message="Templates cannot be created or edited in an archived business."
-            />
-          ) : isArchivedTemplate ? (
-            <ToastBanner
-              visible
-              tone="warning"
-              title="Archived Template"
-              message="Archived templates are read-only."
-            />
-          ) : null}
-
-          <ListCard padding="md">
-            <View style={{ gap: 12 }}>
-              <AppInput
-                label="Template Name"
-                value={templateName}
-                onChangeText={setTemplateName}
-                placeholder="e.g. Cashier, Manager, Helper"
-                required
-                editable={!isReadOnly && !saving}
-                testID="template-name-input"
+          </View>
+        ) : (
+          <View style={{ gap: tokens.spacing.mdCompact }}>
+            {errorMsg ? (
+              <ToastBanner
+                visible
+                tone="error"
+                title="Template Validation Error"
+                message={errorMsg}
+                onDismiss={() => setErrorMsg(null)}
               />
+            ) : null}
 
-              <AppInput
-                label="Description (Optional)"
-                value={description}
-                onChangeText={setDescription}
-                placeholder="e.g. Standard store cashier pay package"
-                multiline
-                editable={!isReadOnly && !saving}
-                testID="template-description-input"
+            {mode === 'edit' ? (
+              <ToastBanner
+                visible
+                tone="info"
+                title="Independent Employee Salaries Preserved"
+                message={`Saving changes updates this template to v${currentVersion + 1}. Existing employee salaries do NOT change until you explicitly run "Apply Updated Template".`}
               />
+            ) : null}
 
+            {isArchivedBusiness ? (
+              <ToastBanner
+                visible
+                tone="warning"
+                title="Archived Business (OD-001)"
+                message="Templates cannot be created or edited in an archived business."
+              />
+            ) : isArchivedTemplate ? (
+              <ToastBanner
+                visible
+                tone="warning"
+                title="Archived Template"
+                message="Archived templates are read-only."
+              />
+            ) : null}
+
+            <SectionHeader title="Template Identity" />
+            <ListCard padding="md">
+              <View style={{ gap: tokens.spacing.mdCompact }}>
+                <AppInput
+                  label="Template Name"
+                  value={templateName}
+                  onChangeText={setTemplateName}
+                  placeholder="e.g. Cashier, Manager, Helper"
+                  required
+                  editable={!isReadOnly && !saving}
+                  testID="template-name-input"
+                />
+
+                <AppInput
+                  label="Description (Optional)"
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="e.g. Standard store cashier pay package"
+                  multiline
+                  editable={!isReadOnly && !saving}
+                  testID="template-description-input"
+                />
+              </View>
+            </ListCard>
+
+            <SectionHeader title="Compensation Structure" />
+            <ListCard padding="md">
               <CompensationFieldsSection
                 currencyCode={activeCurrencyCode}
                 disabled={isReadOnly || saving}
@@ -292,40 +318,29 @@ export function SalaryTemplateFormScreen({ route, navigation }: Props) {
                 onChange={setCompensation}
                 testIdPrefix="template"
               />
-
-              <AppButton
-                title={
-                  mode === 'edit'
-                    ? `Save Template Changes (v${currentVersion + 1})`
-                    : 'Create Salary Template'
-                }
-                loading={saving}
-                disabled={isReadOnly}
-                onPress={() => {
-                  handleSave().catch(() => undefined);
-                }}
-                testID="template-save-btn"
-              />
-            </View>
-          </ListCard>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+            </ListCard>
+          </View>
+        )}
+      </PageSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    paddingHorizontal: 10,
+  emptyWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
     justifyContent: 'center',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  footerSecondary: {
+    flex: 1,
+  },
+  footerPrimary: {
+    flex: 1.5,
   },
 });

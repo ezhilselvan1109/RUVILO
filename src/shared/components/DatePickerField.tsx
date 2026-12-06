@@ -8,6 +8,7 @@ import {
 } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 import { AppButton } from './AppButton';
+import { AppIcon } from './AppIcon';
 import { BottomSheetModal } from './BottomSheetModal';
 
 export interface DatePickerFieldProps {
@@ -120,31 +121,44 @@ export function DatePickerField({
           styles.trigger,
           {
             minHeight: 52,
-            borderRadius: tokens.radius.md,
-            borderWidth: combinedError ? 2 : 1,
+            borderRadius: tokens.radius.input,
+            borderWidth: combinedError ? 1.75 : 1,
             borderColor: combinedError ? tokens.colors.error : tokens.colors.border,
             backgroundColor: disabled
               ? tokens.colors.surfaceAlt
               : pressed
                 ? tokens.colors.surfacePressed
-                : tokens.colors.surfaceElevated,
+                : tokens.colors.inputBackground,
             paddingHorizontal: tokens.spacing.mdCompact,
             opacity: disabled ? 0.55 : 1,
           },
         ]}
       >
-        <Text
-          style={{
-            color: valueIsoDate ? tokens.colors.textPrimary : tokens.colors.textMuted,
-            fontSize: tokens.typography.bodyLg.fontSize,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {displayText}
-        </Text>
-        <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '600' }}>
-          {mode === 'month' ? 'Month ▾' : 'Calendar ▾'}
-        </Text>
+        <View style={styles.triggerLeft}>
+          <AppIcon
+            name="calendar"
+            size={18}
+            color={disabled ? tokens.colors.textDisabled : tokens.colors.primary}
+          />
+          <Text
+            style={{
+              color: disabled
+                ? tokens.colors.textDisabled
+                : valueIsoDate
+                  ? tokens.colors.textPrimary
+                  : tokens.colors.textMuted,
+              fontSize: tokens.typography.body.fontSize,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {displayText}
+          </Text>
+        </View>
+        <AppIcon
+          name="chevronDown"
+          size={18}
+          color={disabled ? tokens.colors.textDisabled : tokens.colors.textSecondary}
+        />
       </Pressable>
 
       {combinedError ? (
@@ -191,7 +205,7 @@ export function DatePickerField({
                       },
                     ]}
                   >
-                    <Text style={{ color: selected ? '#FFFFFF' : tokens.colors.textPrimary, fontWeight: '600' }}>
+                    <Text style={{ color: selected ? tokens.colors.primaryText : tokens.colors.textPrimary, fontWeight: '600' }}>
                       {mName}
                     </Text>
                   </Pressable>
@@ -233,7 +247,7 @@ export function DatePickerField({
                   >
                     <Text
                       style={{
-                        color: selected ? '#FFFFFF' : tokens.colors.textPrimary,
+                        color: selected ? tokens.colors.primaryText : tokens.colors.textPrimary,
                         fontWeight: '600',
                         fontVariant: ['tabular-nums'],
                       }}
@@ -262,6 +276,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  triggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
   },
   navRow: {
     flexDirection: 'row',

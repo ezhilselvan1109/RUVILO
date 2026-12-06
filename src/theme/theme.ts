@@ -1,17 +1,20 @@
 import { createContext, createElement, useContext, useState, type ReactNode } from 'react';
+import { getGradientConfig, type GradientConfig, type RuviloGradientPreset } from './gradients';
 import {
   DarkLedgerTokens,
   DaylightLightTokens,
+  VioletLightTokens,
   getThemeTokens,
+  type ElevationToken,
   type RuviloDesignTokens,
   type ThemeMode,
 } from './tokens';
 
 /**
- * Default dark-ledger palette preserved for backwards compatibility across
- * non-hooked modules and static stylesheets.
+ * Default RUVILO Violet Light palette preserved for backwards compatibility across
+ * non-hooked modules and static stylesheets (`RED-002` D1: Light mode default).
  */
-export const AppTheme = DarkLedgerTokens;
+export const AppTheme = VioletLightTokens;
 
 export interface ThemeContextValue {
   mode: ThemeMode;
@@ -21,14 +24,14 @@ export interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  mode: 'dark',
-  tokens: DarkLedgerTokens,
+  mode: 'light',
+  tokens: VioletLightTokens,
   setThemeMode: () => undefined,
   toggleThemeMode: () => undefined,
 });
 
 export function ThemeProvider({
-  initialMode = 'dark',
+  initialMode = 'light',
   children,
 }: {
   initialMode?: ThemeMode;
@@ -38,7 +41,7 @@ export function ThemeProvider({
 
   const value: ThemeContextValue = {
     mode,
-    tokens: mode === 'light' ? DaylightLightTokens : DarkLedgerTokens,
+    tokens: getThemeTokens(mode),
     setThemeMode: setMode,
     toggleThemeMode: () => setMode((prev) => (prev === 'dark' ? 'light' : 'dark')),
   };
@@ -50,5 +53,11 @@ export function useAppTheme(): ThemeContextValue {
   return useContext(ThemeContext);
 }
 
-export { DarkLedgerTokens, DaylightLightTokens, getThemeTokens };
-export type { RuviloDesignTokens, ThemeMode };
+export {
+  DarkLedgerTokens,
+  DaylightLightTokens,
+  VioletLightTokens,
+  getGradientConfig,
+  getThemeTokens,
+};
+export type { ElevationToken, GradientConfig, RuviloDesignTokens, RuviloGradientPreset, ThemeMode };

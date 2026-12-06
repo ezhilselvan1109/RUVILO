@@ -83,15 +83,15 @@ export function CurrencyInput({
           style={[
             styles.prefixPill,
             {
-              backgroundColor: tokens.colors.surface,
+              backgroundColor: tokens.colors.surfaceTint,
               borderColor: tokens.colors.border,
-              borderRadius: tokens.radius.sm,
+              borderRadius: tokens.radius.small,
             },
           ]}
         >
           <Text
             style={{
-              color: tokens.colors.textSecondary,
+              color: tokens.colors.primary,
               fontSize: tokens.typography.bodyMd.fontSize,
               fontWeight: '700',
             }}

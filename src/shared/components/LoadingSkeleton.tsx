@@ -55,9 +55,9 @@ export function LoadingSkeleton({ variant, count = 3 }: LoadingSkeletonProps) {
             styles.card,
             {
               opacity: pulse,
-              backgroundColor: tokens.colors.surface,
+              backgroundColor: tokens.colors.card,
               borderColor: tokens.colors.border,
-              borderRadius: tokens.radius.lg,
+              borderRadius: tokens.radius.card,
               padding: tokens.spacing.md,
             },
           ]}
@@ -65,23 +65,23 @@ export function LoadingSkeleton({ variant, count = 3 }: LoadingSkeletonProps) {
           {variant === 'metric' ? (
             <View style={{ gap: 10 }}>
               <View style={[styles.bar, { width: '42%', height: 12, backgroundColor: tokens.colors.surfaceAlt }]} />
-              <View style={[styles.bar, { width: '68%', height: 28, backgroundColor: tokens.colors.surfaceElevated }]} />
+              <View style={[styles.bar, { width: '68%', height: 28, backgroundColor: tokens.colors.surfaceTint }]} />
               <View style={[styles.bar, { width: '52%', height: 12, backgroundColor: tokens.colors.surfaceAlt }]} />
             </View>
           ) : variant === 'detail' ? (
             <View style={{ gap: 12 }}>
-              <View style={[styles.bar, { width: '60%', height: 18, backgroundColor: tokens.colors.surfaceElevated }]} />
+              <View style={[styles.bar, { width: '60%', height: 18, backgroundColor: tokens.colors.surfaceTint }]} />
               <View style={[styles.bar, { width: '92%', height: 14, backgroundColor: tokens.colors.surfaceAlt }]} />
               <View style={[styles.bar, { width: '78%', height: 14, backgroundColor: tokens.colors.surfaceAlt }]} />
             </View>
           ) : (
             <View style={styles.rowLayout}>
-              <View style={[styles.circle, { backgroundColor: tokens.colors.surfaceElevated }]} />
+              <View style={[styles.circle, { backgroundColor: tokens.colors.surfaceTint }]} />
               <View style={{ flex: 1, gap: 8 }}>
-                <View style={[styles.bar, { width: '62%', height: 14, backgroundColor: tokens.colors.surfaceElevated }]} />
+                <View style={[styles.bar, { width: '62%', height: 14, backgroundColor: tokens.colors.surfaceTint }]} />
                 <View style={[styles.bar, { width: '38%', height: 11, backgroundColor: tokens.colors.surfaceAlt }]} />
               </View>
-              <View style={[styles.bar, { width: 68, height: 16, backgroundColor: tokens.colors.surfaceElevated }]} />
+              <View style={[styles.bar, { width: 68, height: 16, backgroundColor: tokens.colors.surfaceTint }]} />
             </View>
           )}
         </Animated.View>

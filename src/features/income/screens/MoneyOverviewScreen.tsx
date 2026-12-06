@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
@@ -9,40 +9,47 @@ import type {
   CashPeriodPreset,
   ChannelFlowBreakdown,
 } from '@features/cash/domain/cashPolicy';
-import type {
-  IncomeCategoryItem,
-  IncomeListItem,
-} from '@features/income/domain/incomePolicy';
 import {
   isProtectedSalaryCategory,
   type ExpenseCategoryItem,
   type ExpenseListItem,
 } from '@features/expenses/domain/expensePolicy';
 import {
+  resolveChannelDotColor,
+  resolveIncomeTransactionBadge,
+} from '@features/income/components/IncomeUiHelpers';
+import type {
+  IncomeCategoryItem,
+  IncomeListItem,
+  IncomePaymentMethod,
+} from '@features/income/domain/incomePolicy';
+import {
   AppButton,
+  AppIcon,
   AppInput,
   BottomSheetModal,
   DatePickerField,
   EmptyState,
+  FilterChipGroup,
+  KeyValueRow,
   ListCard,
   LoadingSkeleton,
   MetricCard,
+  ReportChartCard,
+  SectionHeader,
   StatusPill,
   ToastBanner,
   TransactionRow,
+  type FilterChipOption,
 } from '@shared/components';
-import { formatSignedCurrency } from '@shared/utils/uiFormatters';
+import { formatDisplayIsoDate, formatSignedCurrency } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
-const PERIOD_FILTERS: ReadonlyArray<{
-  key: CashPeriodPreset;
-  label: string;
-  testID: string;
-}> = [
-  { key: 'TODAY', label: 'Today', testID: 'money-filter-today' },
-  { key: 'THIS_MONTH', label: 'This Month', testID: 'money-filter-month' },
-  { key: 'ALL_TIME', label: 'All Time', testID: 'money-filter-all' },
-  { key: 'CUSTOM', label: 'Custom', testID: 'money-filter-custom' },
+const PERIOD_FILTERS: ReadonlyArray<FilterChipOption<CashPeriodPreset>> = [
+  { value: 'TODAY', label: 'Today', testID: 'money-filter-today' },
+  { value: 'THIS_MONTH', label: 'This Month', testID: 'money-filter-month' },
+  { value: 'ALL_TIME', label: 'All Time', testID: 'money-filter-all' },
+  { value: 'CUSTOM', label: 'Custom', testID: 'money-filter-custom' },
 ];
 
 export function MoneyOverviewScreen({
@@ -69,12 +76,15 @@ export function MoneyOverviewScreen({
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
   const [periodPreset, setPeriodPreset] = useState<CashPeriodPreset>('TODAY');
   const [customStartDate, setCustomStartDate] = useState<string>(todayLocalBusinessDate());
   const [customEndDate, setCustomEndDate] = useState<string>(todayLocalBusinessDate());
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    !isLocked && Boolean(activeOwnerId && activeBusinessId)
+  );
   const [isArchivedBusiness, setIsArchivedBusiness] = useState(false);
   const [summary, setSummary] = useState<CashAndChannelSummary | null>(null);
   const [recentItems, setRecentItems] = useState<IncomeListItem[]>([]);
@@ -99,14 +109,31 @@ export function MoneyOverviewScreen({
   const [expenseCategoriesOpen, setExpenseCategoriesOpen] = useState(false);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategoryItem[]>([]);
   const [newExpenseCategoryName, setNewExpenseCategoryName] = useState('');
-  const [editingExpenseCategory, setEditingExpenseCategory] = useState<ExpenseCategoryItem | null>(
-    null
-  );
+  const [editingExpenseCategory, setEditingExpenseCategory] =
+    useState<ExpenseCategoryItem | null>(null);
   const [expenseCategoryBusy, setExpenseCategoryBusy] = useState(false);
   const [expenseCategoryNotice, setExpenseCategoryNotice] = useState<string | null>(null);
 
+  const requestIdRef = useRef(0);
+  const prevScopeRef = useRef({ activeOwnerId, activeBusinessId });
+
+  useEffect(() => {
+    const prev = prevScopeRef.current;
+    if (prev.activeOwnerId === activeOwnerId && prev.activeBusinessId === activeBusinessId) {
+      return;
+    }
+    prevScopeRef.current = { activeOwnerId, activeBusinessId };
+    setSummary(null);
+    setRecentItems([]);
+    setRecentExpenses([]);
+    setCategoriesOpen(false);
+    setExpenseCategoriesOpen(false);
+    setErrorMsg(null);
+  }, [activeOwnerId, activeBusinessId]);
+
   const loadData = useCallback(async () => {
-    if (!activeOwnerId || !activeBusinessId) {
+    const reqId = ++requestIdRef.current;
+    if (isLocked || !activeOwnerId || !activeBusinessId) {
       setSummary(null);
       setRecentItems([]);
       setRecentExpenses([]);
@@ -133,6 +160,7 @@ export function MoneyOverviewScreen({
         container.incomeUseCases.listIncome(),
         container.expenseUseCases.listExpenses(),
       ]);
+      if (reqId !== requestIdRef.current) return;
       setSummary(cashRes);
       setCashAdjustmentCount(cashAdjList.activeCount);
       setIsArchivedBusiness(incRes.isArchivedBusiness);
@@ -143,11 +171,14 @@ export function MoneyOverviewScreen({
       setRecentExpenses(expRes.items.slice(0, 5));
       setClosedMonthCount(expRes.closedPeriodMonths.length);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load money overview.');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeOwnerId, activeBusinessId, periodPreset, customStartDate, customEndDate]);
+  }, [isLocked, activeOwnerId, activeBusinessId, periodPreset, customStartDate, customEndDate]);
 
   useEffect(() => {
     loadData().catch(() => undefined);
@@ -272,10 +303,33 @@ export function MoneyOverviewScreen({
     }
   };
 
+  const periodRangeLabel = useMemo(() => {
+    if (!summary?.startDate || !summary?.endDate) return 'All Dates';
+    if (summary.startDate === summary.endDate) return formatDisplayIsoDate(summary.startDate);
+    return `${formatDisplayIsoDate(summary.startDate)} – ${formatDisplayIsoDate(summary.endDate)}`;
+  }, [summary]);
+
+  const incomeChannelChartSeries = useMemo(() => {
+    const ch = summary?.incomeChannelInflowsPaise;
+    if (!ch) return [];
+    return [
+      { label: 'Cash', valuePaise: ch.cashPaise, color: tokens.colors.channels.cash },
+      { label: 'UPI', valuePaise: ch.upiPaise, color: tokens.colors.channels.upi },
+      { label: 'Bank', valuePaise: ch.bankPaise, color: tokens.colors.channels.bank },
+      { label: 'Card', valuePaise: ch.cardPaise, color: tokens.colors.channels.card },
+    ];
+  }, [summary, tokens.colors.channels]);
+
+  const totalIncomeChannelInflow = useMemo(
+    () => incomeChannelChartSeries.reduce((acc, s) => acc + s.valuePaise, 0),
+    [incomeChannelChartSeries]
+  );
+
   if (!activeBusinessId) {
     return (
       <View style={{ flex: 1, padding: tokens.spacing.md, justifyContent: 'center' }}>
         <EmptyState
+          icon="building"
           title="No Active Business Selected"
           description="Select or create an active business before recording or reviewing income transactions."
           actionLabel="Open Business Switcher"
@@ -287,95 +341,84 @@ export function MoneyOverviewScreen({
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md, paddingBottom: 32 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          padding: tokens.spacing.md,
+          gap: tokens.spacing.mdCompact,
+          paddingBottom: tokens.spacing.xl,
+        }}
+      >
         {isArchivedBusiness ? (
           <ToastBanner
             visible
             tone="warning"
             title="Archived Business (OD-001)"
             message="This business is read-only. Historical income entries and categories can be viewed but not modified."
+            testID="money-archived-banner"
           />
         ) : null}
 
         {errorMsg ? (
-          <ToastBanner
-            visible
-            tone="error"
-            title="Money Overview Error"
-            message={errorMsg}
-            onDismiss={() => setErrorMsg(null)}
-          />
+          <View style={{ gap: tokens.spacing.sm }}>
+            <ToastBanner
+              visible
+              tone="error"
+              title="Money Overview Error"
+              message={errorMsg}
+              onDismiss={() => setErrorMsg(null)}
+              testID="money-error-banner"
+            />
+            <AppButton
+              title="Retry"
+              variant="secondary"
+              leftIcon="refresh"
+              onPress={() => {
+                loadData().catch(() => undefined);
+              }}
+              testID="money-retry-btn"
+            />
+          </View>
         ) : null}
 
         {loading && !summary ? (
-          <LoadingSkeleton variant="detail" count={2} />
+          <View style={{ gap: tokens.spacing.mdCompact }} testID="money-loading-skeleton">
+            <LoadingSkeleton variant="metric" count={2} />
+            <LoadingSkeleton variant="listRow" count={3} />
+          </View>
         ) : (
           <>
             {/* Period Filter (FR-CASH-001, FR-CASH-002, Owner Q4: default Today) */}
-            <ListCard padding="sm">
-              <View style={{ gap: 8 }}>
-                <View style={styles.rowBetween}>
-                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                    Daily Cash & Channel Period
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                    {summary?.startDate && summary?.endDate
-                      ? summary.startDate === summary.endDate
-                        ? summary.startDate
-                        : `${summary.startDate} → ${summary.endDate}`
-                      : 'All Recorded Dates'}
-                  </Text>
-                </View>
+            <ListCard padding="md" variant="tinted">
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Money & Cash Period"
+                  subtitle={`${activeBusinessName ?? 'Business'} · Cash-basis view`}
+                  rightSlot={<StatusPill label={periodRangeLabel} tone="info" />}
+                />
 
-                <View style={styles.filterChipRow}>
-                  {PERIOD_FILTERS.map((opt) => {
-                    const selected = periodPreset === opt.key;
-                    return (
-                      <Pressable
-                        key={opt.key}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        testID={opt.testID}
-                        onPress={() => setPeriodPreset(opt.key)}
-                        style={[
-                          styles.periodChip,
-                          {
-                            minHeight: tokens.minTouchTargetDp,
-                            borderRadius: tokens.radius.pill,
-                            borderColor: selected ? tokens.colors.primary : tokens.colors.border,
-                            backgroundColor: selected
-                              ? tokens.colors.surfaceElevated
-                              : tokens.colors.surface,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: selected ? tokens.colors.primary : tokens.colors.textPrimary,
-                            fontSize: 12,
-                            fontWeight: selected ? '700' : '600',
-                          }}
-                        >
-                          {opt.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <FilterChipGroup
+                  scrollable
+                  options={PERIOD_FILTERS}
+                  value={periodPreset}
+                  onChange={setPeriodPreset}
+                  testID="money-period-filter-group"
+                />
 
                 {periodPreset === 'CUSTOM' ? (
-                  <View style={styles.rowGap}>
-                    <View style={{ flex: 1 }}>
+                  <View style={styles.responsiveRow}>
+                    <View style={styles.responsiveHalf}>
                       <DatePickerField
-                        label="From"
+                        label="From Date"
                         valueIsoDate={customStartDate}
                         onChangeIsoDate={setCustomStartDate}
                         testID="money-custom-start-date"
                       />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={styles.responsiveHalf}>
                       <DatePickerField
-                        label="To"
+                        label="To Date"
                         valueIsoDate={customEndDate}
                         onChangeIsoDate={setCustomEndDate}
                         testID="money-custom-end-date"
@@ -386,21 +429,24 @@ export function MoneyOverviewScreen({
               </View>
             </ListCard>
 
+            {/* Physical Cash Balance Hero Card (FIN-REC-001) */}
             <MetricCard
-              title="Physical Cash Balance"
+              title="Cash Balance"
+              iconName="wallet"
+              tint={summary?.hasNegativeCashBalance ? 'warning' : 'primary'}
               formattedAmount={formatMinorUnits(
                 summary?.physicalCashBalancePaise ?? toMoneyPaise(0),
                 activeCurrency
               )}
-              subtitle={`${activeBusinessName ?? 'Business'} · Cumulative CASH drawer${summary?.asOfDate && summary.asOfDate !== '9999-12-31' ? ` as of ${summary.asOfDate}` : ''}`}
+              subtitle={`${activeBusinessName ?? 'Business'} · Cumulative CASH drawer${
+                summary?.asOfDate && summary.asOfDate !== '9999-12-31'
+                  ? ` as of ${formatDisplayIsoDate(summary.asOfDate)}`
+                  : ''
+              }`}
               badgeText={summary?.hasNegativeCashBalance ? 'Negative Cash' : 'Cash Drawer'}
               badgeTone={summary?.hasNegativeCashBalance ? 'warning' : 'info'}
-              accentColor={
-                summary?.hasNegativeCashBalance
-                  ? tokens.colors.warning
-                  : tokens.colors.channels.cash
-              }
               onInfoPress={() => setShowFinRecInfo(true)}
+              testID="money-cash-balance-card"
             />
 
             {summary?.hasNegativeCashBalance ? (
@@ -409,10 +455,10 @@ export function MoneyOverviewScreen({
                 tone="warning"
                 title="Negative Physical Cash Balance"
                 message="Cash outflows exceed recorded cash drawer inflows. Open Cash Adjustments (SCR-20) to set Opening Cash or log an Owner Deposit."
+                testID="money-negative-cash-banner"
               />
             ) : null}
 
-            {/* Cash Drawer Action CTA (SCR-20) */}
             {onOpenCashAdjustments ? (
               <AppButton
                 title={
@@ -420,49 +466,99 @@ export function MoneyOverviewScreen({
                     ? `Cash Drawer & Opening Cash (${cashAdjustmentCount} active)`
                     : 'Cash Drawer & Opening Cash (OD-014)'
                 }
-                variant="outline"
+                variant="secondary"
+                leftIcon="sliders"
                 onPress={onOpenCashAdjustments}
                 testID="money-open-cash-adjustments-btn"
               />
             ) : null}
 
-            {/* Payment Channels Summary (Cash, UPI, Bank, Card — In / Out / Net) */}
-            <ListCard padding="md">
-              <View style={{ gap: 10 }}>
-                <View style={styles.rowBetween}>
-                  <View>
-                    <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                      Payment Channels Summary
-                    </Text>
-                    <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                      All inflows & outflows across Cash, UPI, Bank & Card
-                    </Text>
-                  </View>
-                  <StatusPill label={`${totalIncomeCount} inc · ${totalExpenseCount} exp`} tone="info" />
+            {/* FIN-REC-001 Separated Metrics */}
+            <View style={{ gap: tokens.spacing.xs }}>
+              <SectionHeader
+                title="Period Financial Overview"
+                subtitle="Separated per FIN-REC-001 policy"
+              />
+              <View style={styles.responsiveRow}>
+                <View style={styles.responsiveHalf}>
+                  <MetricCard
+                    compact
+                    tint="success"
+                    iconName="chart"
+                    title="Operating Surplus"
+                    formattedAmount={formatMinorUnits(
+                      summary?.finRec.operatingSurplusPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )}
+                    subtitle="Active income minus expenses"
+                    testID="money-operating-surplus-card"
+                  />
                 </View>
+                <View style={styles.responsiveHalf}>
+                  <MetricCard
+                    compact
+                    tint="info"
+                    title="Cash-Basis Net Profit"
+                    formattedAmount={formatMinorUnits(
+                      summary?.finRec.cashBasisNetProfitPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )}
+                    subtitle="Cash-basis mgmt metric"
+                    onInfoPress={() => setShowFinRecInfo(true)}
+                    testID="money-cash-basis-profit-card"
+                  />
+                </View>
+              </View>
+
+              <MetricCard
+                compact
+                tint="warning"
+                iconName="payroll"
+                title="Payable Salaries (Shown Separately)"
+                formattedAmount={formatMinorUnits(
+                  summary?.finRec.payableSalariesPaise ?? toMoneyPaise(0),
+                  activeCurrency
+                )}
+                subtitle="Excluded from Cash-Basis Net Profit until paid (FIN-REC-001)"
+                badgeText="Separate Metric"
+                badgeTone="neutral"
+                testID="money-payable-salaries-card"
+              />
+            </View>
+
+            {/* Payment Channels Summary (Cash, UPI, Bank, Card — In / Out / Net) */}
+            <ListCard padding="md" testID="money-channels-card">
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Payment Channels Summary"
+                  subtitle="Inflows & outflows across Cash, UPI, Bank & Card"
+                  rightSlot={
+                    <StatusPill label={`${totalIncomeCount} inc · ${totalExpenseCount} exp`} tone="info" />
+                  }
+                />
 
                 <View style={styles.channelGrid}>
                   <ChannelCell
                     label="Cash"
-                    dotColor={tokens.colors.channels.cash}
+                    method="CASH"
                     flow={summary?.channels.CASH}
                     currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="UPI"
-                    dotColor={tokens.colors.channels.upi}
+                    method="UPI"
                     flow={summary?.channels.UPI}
                     currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="Bank"
-                    dotColor={tokens.colors.channels.bank}
+                    method="BANK"
                     flow={summary?.channels.BANK}
                     currencyCode={activeCurrency}
                   />
                   <ChannelCell
                     label="Card"
-                    dotColor={tokens.colors.channels.card}
+                    method="CARD"
                     flow={summary?.channels.CARD}
                     currencyCode={activeCurrency}
                   />
@@ -473,177 +569,169 @@ export function MoneyOverviewScreen({
                     styles.cashBreakdownStrip,
                     {
                       borderColor: tokens.colors.border,
-                      backgroundColor: tokens.colors.surfaceElevated,
-                      borderRadius: tokens.radius.md,
+                      backgroundColor: tokens.colors.surfaceAlt,
+                      borderRadius: tokens.radius.medium,
                     },
                   ]}
                 >
-                  <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                    Period Cash Drawer Movement: Received{' '}
-                    {formatMinorUnits(summary?.cashBreakdown.cashReceivedPaise ?? toMoneyPaise(0), activeCurrency)}
-                    {' · '}Paid{' '}
-                    {formatMinorUnits(summary?.cashBreakdown.cashPaidPaise ?? toMoneyPaise(0), activeCurrency)}
-                  </Text>
-                  <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                    Operating Cash +{formatMinorUnits(summary?.cashBreakdown.operatingCashInflowsPaise ?? toMoneyPaise(0), activeCurrency)} / −{formatMinorUnits(summary?.cashBreakdown.operatingCashOutflowsPaise ?? toMoneyPaise(0), activeCurrency)} · Drawer Adjustments (Non-P&L) +{formatMinorUnits(summary?.cashBreakdown.openingAndDrawerInflowsPaise ?? toMoneyPaise(0), activeCurrency)} / −{formatMinorUnits(summary?.cashBreakdown.drawerOutflowsPaise ?? toMoneyPaise(0), activeCurrency)}
-                  </Text>
+                  <KeyValueRow
+                    label="Period Cash Received"
+                    value={formatMinorUnits(
+                      summary?.cashBreakdown.cashReceivedPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )}
+                    valueTone="success"
+                  />
+                  <KeyValueRow
+                    label="Period Cash Paid Out"
+                    value={formatMinorUnits(
+                      summary?.cashBreakdown.cashPaidPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )}
+                    valueTone="warning"
+                  />
+                  <KeyValueRow
+                    label="Drawer Adjustments (Non-P&L)"
+                    value={`+${formatMinorUnits(
+                      summary?.cashBreakdown.openingAndDrawerInflowsPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )} / −${formatMinorUnits(
+                      summary?.cashBreakdown.drawerOutflowsPaise ?? toMoneyPaise(0),
+                      activeCurrency
+                    )}`}
+                    showDivider={false}
+                  />
                 </View>
               </View>
             </ListCard>
 
-            {/* FIN-REC-001 Separated Metrics */}
-            <View style={styles.rowGap}>
-              <View style={{ flex: 1 }}>
-                <MetricCard
-                  compact
-                  title="Operating Surplus"
-                  formattedAmount={formatMinorUnits(
-                    summary?.finRec.operatingSurplusPaise ?? toMoneyPaise(0),
-                    activeCurrency
-                  )}
-                  subtitle="Active income minus expenses"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <MetricCard
-                  compact
-                  title="Cash-Basis Net Profit"
-                  formattedAmount={formatMinorUnits(
-                    summary?.finRec.cashBasisNetProfitPaise ?? toMoneyPaise(0),
-                    activeCurrency
-                  )}
-                  subtitle="Cash-basis mgmt metric"
-                  onInfoPress={() => setShowFinRecInfo(true)}
-                />
-              </View>
-            </View>
+            {/* Income Channel Distribution Chart (Supported Data Only) */}
+            {totalIncomeChannelInflow > 0 ? (
+              <ReportChartCard
+                title="Income by Payment Channel"
+                subtitle={`Active income inflows (${periodRangeLabel})`}
+                currencyCode={activeCurrency}
+                series={incomeChannelChartSeries}
+                chartType="horizontalBar"
+                emptyMessage="Record income to compare Cash, UPI, Bank, and Card inflows."
+                testID="money-income-channel-chart"
+              />
+            ) : null}
 
-            <MetricCard
-              compact
-              title="Payable Salaries (Shown Separately)"
-              formattedAmount={formatMinorUnits(
-                summary?.finRec.payableSalariesPaise ?? toMoneyPaise(0),
-                activeCurrency
-              )}
-              subtitle="Excluded from Cash-Basis Net Profit until paid (FIN-REC-001)"
-              badgeText="Separate Metric"
-              badgeTone="neutral"
-              accentColor={tokens.colors.warning}
-            />
-
-            {/* Primary Income Actions */}
-            <View style={styles.rowGap}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="+ Record Income"
-                  variant="primary"
-                  disabled={isArchivedBusiness}
-                  onPress={() => onOpenIncomeLedger(true)}
-                  testID="money-record-income-btn"
+            {/* Primary Income & Expense Actions */}
+            <ListCard padding="md">
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Quick Actions"
+                  subtitle="Record offline income, inspect ledgers & manage categories"
                 />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="Income Ledger"
-                  variant="secondary"
-                  onPress={() => onOpenIncomeLedger(false)}
-                  testID="money-open-income-ledger-btn"
-                />
-              </View>
-            </View>
 
-            <AppButton
-              title="Manage Income Categories"
-              variant="outline"
-              size="md"
-              onPress={() => {
-                handleOpenCategories().catch(() => undefined);
-              }}
-              testID="money-manage-categories-btn"
-            />
-
-            {/* Expense & Month Closing Controls (Feature 9) */}
-            {onOpenExpenseLedger ? (
-              <View style={{ gap: 10 }}>
-                <View style={styles.rowGap}>
-                  <View style={{ flex: 1 }}>
+                <View style={styles.responsiveRow}>
+                  <View style={styles.responsiveHalf}>
                     <AppButton
-                      title="+ Record Expense"
+                      title="+ Record Income"
                       variant="primary"
                       disabled={isArchivedBusiness}
-                      onPress={() => onOpenExpenseLedger(true)}
-                      testID="money-record-expense-btn"
+                      onPress={() => onOpenIncomeLedger(true)}
+                      testID="money-record-income-btn"
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.responsiveHalf}>
                     <AppButton
-                      title="Expense Ledger"
+                      title="Income Ledger"
                       variant="secondary"
-                      onPress={() => onOpenExpenseLedger(false)}
-                      testID="money-open-expense-ledger-btn"
+                      leftIcon="wallet"
+                      onPress={() => onOpenIncomeLedger(false)}
+                      testID="money-open-income-ledger-btn"
                     />
                   </View>
                 </View>
 
-                <View style={styles.rowGap}>
-                  <View style={{ flex: 1 }}>
-                    <AppButton
-                      title="Expense Categories"
-                      variant="outline"
-                      size="md"
-                      onPress={() => {
-                        handleOpenExpenseCategories().catch(() => undefined);
-                      }}
-                      testID="money-manage-expense-categories-btn"
-                    />
-                  </View>
-                  {onOpenClosedPeriods ? (
-                    <View style={{ flex: 1 }}>
-                      <AppButton
-                        title={closedMonthCount > 0 ? `Month Close (${closedMonthCount})` : 'Month Close'}
-                        variant="outline"
-                        size="md"
-                        onPress={onOpenClosedPeriods}
-                        testID="money-open-closed-periods-btn"
-                      />
+                <AppButton
+                  title="Manage Income Categories"
+                  variant="outline"
+                  size="md"
+                  leftIcon="sliders"
+                  onPress={() => {
+                    handleOpenCategories().catch(() => undefined);
+                  }}
+                  testID="money-manage-categories-btn"
+                />
+
+                {onOpenExpenseLedger ? (
+                  <>
+                    <View style={styles.responsiveRow}>
+                      <View style={styles.responsiveHalf}>
+                        <AppButton
+                          title="+ Record Expense"
+                          variant="primary"
+                          disabled={isArchivedBusiness}
+                          onPress={() => onOpenExpenseLedger(true)}
+                          testID="money-record-expense-btn"
+                        />
+                      </View>
+                      <View style={styles.responsiveHalf}>
+                        <AppButton
+                          title="Expense Ledger"
+                          variant="secondary"
+                          onPress={() => onOpenExpenseLedger(false)}
+                          testID="money-open-expense-ledger-btn"
+                        />
+                      </View>
                     </View>
-                  ) : null}
-                </View>
+
+                    <View style={styles.responsiveRow}>
+                      <View style={styles.responsiveHalf}>
+                        <AppButton
+                          title="Expense Categories"
+                          variant="outline"
+                          size="md"
+                          onPress={() => {
+                            handleOpenExpenseCategories().catch(() => undefined);
+                          }}
+                          testID="money-manage-expense-categories-btn"
+                        />
+                      </View>
+                      {onOpenClosedPeriods ? (
+                        <View style={styles.responsiveHalf}>
+                          <AppButton
+                            title={
+                              closedMonthCount > 0 ? `Month Close (${closedMonthCount})` : 'Month Close'
+                            }
+                            variant="outline"
+                            size="md"
+                            leftIcon="lock"
+                            onPress={onOpenClosedPeriods}
+                            testID="money-open-closed-periods-btn"
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  </>
+                ) : null}
               </View>
-            ) : null}
+            </ListCard>
 
             {/* Recent Income Entries */}
             <ListCard padding="md">
-              <View style={{ gap: 10 }}>
-                <View style={styles.rowBetween}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                    Recent Income Entries
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => onOpenIncomeLedger(false)}
-                    style={{
-                      minHeight: tokens.minTouchTargetDp,
-                      justifyContent: 'center',
-                      paddingHorizontal: 8,
-                    }}
-                  >
-                    <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '700' }}>
-                      View All →
-                    </Text>
-                  </Pressable>
-                </View>
+              <View style={{ gap: tokens.spacing.sm }}>
+                <SectionHeader
+                  title="Recent Income Entries"
+                  subtitle={`${totalIncomeCount} active in business`}
+                  actionLabel="View All"
+                  onAction={() => onOpenIncomeLedger(false)}
+                />
 
                 {recentItems.length === 0 ? (
                   <EmptyState
-                    iconGlyph="₹"
+                    icon="wallet"
                     title="No Income Recorded Yet"
-                    description="Record daily sales, service income, or B2B receipts offline via Cash, UPI, Bank, or Card."
+                    description="Record daily sales, service income, or receipts offline via Cash, UPI, Bank, or Card."
                     actionLabel={!isArchivedBusiness ? '+ Record First Income' : undefined}
                     onAction={!isArchivedBusiness ? () => onOpenIncomeLedger(true) : undefined}
                   />
                 ) : (
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: tokens.spacing.xs }}>
                     {recentItems.map((item) => (
                       <TransactionRow
                         key={item.id}
@@ -654,16 +742,9 @@ export function MoneyOverviewScreen({
                         currencyCode={activeCurrency}
                         direction="INFLOW"
                         paymentMethod={item.paymentMethod}
-                        statusBadge={
-                          item.status === 'REVERSED'
-                            ? 'REVERSED'
-                            : item.isClosedMonth
-                              ? 'CLOSED_MONTH'
-                              : item.attachment
-                                ? 'HAS_RECEIPT'
-                                : undefined
-                        }
+                        statusBadge={resolveIncomeTransactionBadge(item)}
                         onPress={() => onSelectIncome(item.id)}
+                        testID={`money-recent-income-${item.id}`}
                       />
                     ))}
                   </View>
@@ -674,42 +755,27 @@ export function MoneyOverviewScreen({
             {/* Recent Expense Entries */}
             {onOpenExpenseLedger ? (
               <ListCard padding="md">
-                <View style={{ gap: 10 }}>
-                  <View style={styles.rowBetween}>
-                    <View>
-                      <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                        Recent Expense Entries
-                      </Text>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                        {totalExpenseCount} active ·{' '}
-                        {formatMinorUnits(totalActiveExpensePaise, activeCurrency)}
-                      </Text>
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => onOpenExpenseLedger(false)}
-                      style={{
-                        minHeight: tokens.minTouchTargetDp,
-                        justifyContent: 'center',
-                        paddingHorizontal: 8,
-                      }}
-                    >
-                      <Text style={{ color: tokens.colors.primary, fontSize: 13, fontWeight: '700' }}>
-                        View All →
-                      </Text>
-                    </Pressable>
-                  </View>
+                <View style={{ gap: tokens.spacing.sm }}>
+                  <SectionHeader
+                    title="Recent Expense Entries"
+                    subtitle={`${totalExpenseCount} active · ${formatMinorUnits(
+                      totalActiveExpensePaise,
+                      activeCurrency
+                    )}`}
+                    actionLabel="View All"
+                    onAction={() => onOpenExpenseLedger(false)}
+                  />
 
                   {recentExpenses.length === 0 ? (
                     <EmptyState
-                      iconGlyph="₹"
+                      icon="wallet"
                       title="No Expenses Recorded Yet"
                       description="Record rent, electricity, supplier bills, or transport outflows offline via Cash, UPI, Bank, or Card."
                       actionLabel={!isArchivedBusiness ? '+ Record First Expense' : undefined}
                       onAction={!isArchivedBusiness ? () => onOpenExpenseLedger(true) : undefined}
                     />
                   ) : (
-                    <View style={{ gap: 8 }}>
+                    <View style={{ gap: tokens.spacing.xs }}>
                       {recentExpenses.map((item) => (
                         <TransactionRow
                           key={item.id}
@@ -749,15 +815,19 @@ export function MoneyOverviewScreen({
         subtitle="Cash-basis management metrics, not accrual or tax accounting"
         onClose={() => setShowFinRecInfo(false)}
       >
-        <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-          • Physical Cash Balance counts strictly Cash inflows minus Cash outflows. UPI, Bank, and Card inflows never inflate drawer cash.
-        </Text>
-        <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-          • Cash-Basis Net Profit = Total Active Income − Non-Salary Operating Expenses − Paid Salary Expenses.
-        </Text>
-        <Text style={{ color: tokens.colors.warning, fontSize: 14, lineHeight: 20 }}>
-          • Payable Salaries are tracked and shown separately until salary payout occurs.
-        </Text>
+        <View style={{ gap: tokens.spacing.sm }}>
+          <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
+            • Cash Balance counts strictly Cash inflows minus Cash outflows. UPI, Bank, and Card
+            inflows never inflate physical drawer cash.
+          </Text>
+          <Text style={{ color: tokens.colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
+            • Cash-Basis Net Profit = Total Active Income − Non-Salary Operating Expenses − Paid
+            Salary Expenses.
+          </Text>
+          <Text style={{ color: tokens.colors.warning, fontSize: 14, lineHeight: 20 }}>
+            • Payable Salaries are tracked and shown separately until salary payout occurs.
+          </Text>
+        </View>
       </BottomSheetModal>
 
       <BottomSheetModal
@@ -769,7 +839,14 @@ export function MoneyOverviewScreen({
         {categoryNotice ? (
           <ToastBanner
             visible
-            tone={categoryNotice.toLowerCase().includes('unable') || categoryNotice.toLowerCase().includes('already') || categoryNotice.toLowerCase().includes('archived') || categoryNotice.toLowerCase().includes('invalid') ? 'error' : 'success'}
+            tone={
+              categoryNotice.toLowerCase().includes('unable') ||
+              categoryNotice.toLowerCase().includes('already') ||
+              categoryNotice.toLowerCase().includes('archived') ||
+              categoryNotice.toLowerCase().includes('invalid')
+                ? 'error'
+                : 'success'
+            }
             title="Category Update"
             message={categoryNotice}
             onDismiss={() => setCategoryNotice(null)}
@@ -777,7 +854,7 @@ export function MoneyOverviewScreen({
         ) : null}
 
         {!isArchivedBusiness ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: tokens.spacing.sm }}>
             <AppInput
               label={editingCategory ? `Rename "${editingCategory.name}"` : 'New Custom Category'}
               value={newCategoryName}
@@ -785,9 +862,9 @@ export function MoneyOverviewScreen({
               placeholder="e.g. Online Delivery Orders"
               testID="income-category-name-input"
             />
-            <View style={styles.rowGap}>
+            <View style={styles.responsiveRow}>
               {editingCategory ? (
-                <View style={{ flex: 1 }}>
+                <View style={styles.responsiveHalf}>
                   <AppButton
                     title="Cancel"
                     variant="outline"
@@ -799,7 +876,7 @@ export function MoneyOverviewScreen({
                   />
                 </View>
               ) : null}
-              <View style={{ flex: 1 }}>
+              <View style={styles.responsiveHalf}>
                 <AppButton
                   title={editingCategory ? 'Save Name' : '+ Add Category'}
                   variant="primary"
@@ -815,7 +892,7 @@ export function MoneyOverviewScreen({
           </View>
         ) : null}
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: tokens.spacing.xs }}>
           {categories.map((cat) => (
             <View
               key={cat.id}
@@ -823,51 +900,51 @@ export function MoneyOverviewScreen({
                 styles.catRow,
                 {
                   borderColor: tokens.colors.border,
-                  backgroundColor: tokens.colors.surfaceElevated,
-                  borderRadius: tokens.radius.md,
+                  backgroundColor: tokens.colors.surfaceAlt,
+                  borderRadius: tokens.radius.medium,
                 },
               ]}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
+              <View style={[styles.catIconBox, { backgroundColor: tokens.colors.surfaceTint }]}>
+                <AppIcon name="wallet" size={16} color={tokens.colors.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text
+                  style={{
+                    color: tokens.colors.textPrimary,
+                    fontSize: tokens.typography.body.fontSize,
+                    fontWeight: '700',
+                  }}
+                >
                   {cat.name}
                 </Text>
                 <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                  {cat.isSystemDefault ? 'System Default' : 'Custom'} · {cat.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                  {cat.isSystemDefault ? 'System Default' : 'Custom'} ·{' '}
+                  {cat.status === 'ACTIVE' ? 'Active' : 'Inactive'}
                 </Text>
               </View>
 
               {!isArchivedBusiness ? (
                 <View style={styles.catActions}>
-                  <Pressable
-                    accessibilityRole="button"
+                  <AppButton
+                    title="Rename"
+                    variant="outline"
+                    size="md"
+                    fullWidth={false}
                     onPress={() => {
                       setEditingCategory(cat);
                       setNewCategoryName(cat.name);
                     }}
-                    style={[styles.catActionBtn, { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm }]}
-                  >
-                    <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '600' }}>
-                      Rename
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
+                  />
+                  <AppButton
+                    title={cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+                    variant={cat.status === 'ACTIVE' ? 'ghost' : 'secondary'}
+                    size="md"
+                    fullWidth={false}
                     onPress={() => {
                       handleToggleCategory(cat).catch(() => undefined);
                     }}
-                    style={[styles.catActionBtn, { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm }]}
-                  >
-                    <Text
-                      style={{
-                        color: cat.status === 'ACTIVE' ? tokens.colors.warning : tokens.colors.success,
-                        fontSize: 12,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               ) : null}
             </View>
@@ -900,7 +977,7 @@ export function MoneyOverviewScreen({
         ) : null}
 
         {!isArchivedBusiness ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: tokens.spacing.sm }}>
             <AppInput
               label={
                 editingExpenseCategory
@@ -912,9 +989,9 @@ export function MoneyOverviewScreen({
               placeholder="e.g. Fuel & Local Transport"
               testID="expense-category-name-input"
             />
-            <View style={styles.rowGap}>
+            <View style={styles.responsiveRow}>
               {editingExpenseCategory ? (
-                <View style={{ flex: 1 }}>
+                <View style={styles.responsiveHalf}>
                   <AppButton
                     title="Cancel"
                     variant="outline"
@@ -926,7 +1003,7 @@ export function MoneyOverviewScreen({
                   />
                 </View>
               ) : null}
-              <View style={{ flex: 1 }}>
+              <View style={styles.responsiveHalf}>
                 <AppButton
                   title={editingExpenseCategory ? 'Save Name' : '+ Add Category'}
                   variant="primary"
@@ -942,7 +1019,7 @@ export function MoneyOverviewScreen({
           </View>
         ) : null}
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: tokens.spacing.xs }}>
           {expenseCategories.map((cat) => {
             const isProtected = isProtectedSalaryCategory(cat);
             return (
@@ -952,62 +1029,51 @@ export function MoneyOverviewScreen({
                   styles.catRow,
                   {
                     borderColor: tokens.colors.border,
-                    backgroundColor: tokens.colors.surfaceElevated,
-                    borderRadius: tokens.radius.md,
+                    backgroundColor: tokens.colors.surfaceAlt,
+                    borderRadius: tokens.radius.medium,
                   },
                 ]}
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: tokens.colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={{
+                      color: tokens.colors.textPrimary,
+                      fontSize: tokens.typography.body.fontSize,
+                      fontWeight: '700',
+                    }}
+                  >
                     {cat.name}
                   </Text>
                   <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
                     {isProtected
                       ? 'System Protected · Payroll Only'
-                      : `${cat.isSystemDefault ? 'System Default' : 'Custom'} · ${cat.status === 'ACTIVE' ? 'Active' : 'Inactive'}`}
+                      : `${cat.isSystemDefault ? 'System Default' : 'Custom'} · ${
+                          cat.status === 'ACTIVE' ? 'Active' : 'Inactive'
+                        }`}
                   </Text>
                 </View>
 
                 {!isArchivedBusiness && !isProtected ? (
                   <View style={styles.catActions}>
-                    <Pressable
-                      accessibilityRole="button"
+                    <AppButton
+                      title="Rename"
+                      variant="outline"
+                      size="md"
+                      fullWidth={false}
                       onPress={() => {
                         setEditingExpenseCategory(cat);
                         setNewExpenseCategoryName(cat.name);
                       }}
-                      style={[
-                        styles.catActionBtn,
-                        { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm },
-                      ]}
-                    >
-                      <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '600' }}>
-                        Rename
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
+                    />
+                    <AppButton
+                      title={cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+                      variant={cat.status === 'ACTIVE' ? 'ghost' : 'secondary'}
+                      size="md"
+                      fullWidth={false}
                       onPress={() => {
                         handleToggleExpenseCategory(cat).catch(() => undefined);
                       }}
-                      style={[
-                        styles.catActionBtn,
-                        { borderColor: tokens.colors.border, borderRadius: tokens.radius.sm },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            cat.status === 'ACTIVE'
-                              ? tokens.colors.warning
-                              : tokens.colors.success,
-                          fontSize: 12,
-                          fontWeight: '600',
-                        }}
-                      >
-                        {cat.status === 'ACTIVE' ? 'Disable' : 'Enable'}
-                      </Text>
-                    </Pressable>
+                    />
                   </View>
                 ) : isProtected ? (
                   <StatusPill label="Protected" tone="info" />
@@ -1023,12 +1089,12 @@ export function MoneyOverviewScreen({
 
 function ChannelCell({
   label,
-  dotColor,
+  method,
   flow,
   currencyCode,
 }: {
   label: string;
-  dotColor: string;
+  method: IncomePaymentMethod;
   flow?: ChannelFlowBreakdown;
   currencyCode: string;
 }) {
@@ -1036,6 +1102,7 @@ function ChannelCell({
   const net = flow?.netPaise ?? toMoneyPaise(0);
   const inflows = flow?.inflowsPaise ?? toMoneyPaise(0);
   const outflows = flow?.outflowsPaise ?? toMoneyPaise(0);
+  const dotColor = resolveChannelDotColor(tokens, method);
 
   return (
     <View
@@ -1043,21 +1110,22 @@ function ChannelCell({
         styles.channelCell,
         {
           borderColor: tokens.colors.border,
-          backgroundColor: tokens.colors.surfaceElevated,
-          borderRadius: tokens.radius.md,
+          backgroundColor: tokens.colors.surfaceAlt,
+          borderRadius: tokens.radius.medium,
         },
       ]}
     >
       <View style={styles.dotRow}>
         <View style={[styles.dot, { backgroundColor: dotColor }]} />
-        <Text style={{ color: tokens.colors.textMuted, fontSize: 12, fontWeight: '600' }}>
+        <Text style={{ color: tokens.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
           {label}
         </Text>
       </View>
       <Text
+        numberOfLines={1}
         style={{
           color: tokens.colors.textPrimary,
-          fontSize: 15,
+          fontSize: tokens.typography.body.fontSize,
           fontWeight: '700',
           fontVariant: ['tabular-nums'],
         }}
@@ -1065,6 +1133,7 @@ function ChannelCell({
         {formatSignedCurrency(net, 'NET', currencyCode)}
       </Text>
       <Text
+        numberOfLines={2}
         style={{
           color: tokens.colors.textMuted,
           fontSize: 11,
@@ -1078,25 +1147,14 @@ function ChannelCell({
 }
 
 const styles = StyleSheet.create({
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  rowGap: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  filterChipRow: {
+  responsiveRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
-  periodChip: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
+  responsiveHalf: {
+    flexGrow: 1,
+    flexBasis: 148,
   },
   channelGrid: {
     flexDirection: 'row',
@@ -1104,15 +1162,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   channelCell: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: 140,
     borderWidth: 1,
     padding: 10,
     gap: 4,
   },
   cashBreakdownStrip: {
     borderWidth: 1,
-    padding: 10,
-    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
   dotRow: {
     flexDirection: 'row',
@@ -1128,18 +1187,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 10,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
+  },
+  catIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   catActions: {
     flexDirection: 'row',
     gap: 6,
-  },
-  catActionBtn: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minHeight: 48,
-    justifyContent: 'center',
   },
 });
