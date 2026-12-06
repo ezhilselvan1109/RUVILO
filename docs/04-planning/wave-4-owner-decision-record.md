@@ -49,11 +49,12 @@ Approved scope:
 
 ### 2.3 W4-F11-Q3 — SCR-23 Navigation
 
-**Approved: Reports-tab mode.**
+**Approved: Reports-tab mode for SCR-23 placement.**
 - Render Business and Consolidated modes within the existing Reports tab.
 - Use the approved segmented mode control.
 - Do not add a new RootStack route or change RootStackParamList for SCR-23.
 - Preserve existing route contracts. Any newly discovered route requirement must return for separate owner approval.
+- **Still unresolved within the original combined Q3 question:** whether transaction rows in SCR-22 are read-only summaries or navigate to Income Detail / Expense Detail / Salary Slip. The owner selected the tab-placement option but did not specify this separate drilldown behavior. Do not infer it.
 
 ### 2.4 W4-F11-Q4 — Salary/Payroll Privacy
 
@@ -82,9 +83,10 @@ Before any W4-F11 implementation:
 2. Revalidate the W4-F2 dependency contracts and approved W4-F11 scope against the current dev HEAD.
 3. Complete F11-T01 technical preflight: verify Expo SDK/package compatibility for expo-print and expo-sharing, Android offline PDF behavior, Save-to-Downloads API support, and CSV/PDF cleanup/security behavior. Record any incompatible or unresolved technical issue without silently changing approved decisions.
 4. Confirm no schema, index, navigation-route, or existing business-rule changes are required. Any such change requires a separate owner decision.
-5. Obtain a separate explicit Project Owner instruction to start W4-F11 / F11-T01.
+5. Resolve the SCR-22 transaction-row drilldown behavior (read-only summaries vs navigation to existing detail screens).
+6. Obtain a separate explicit Project Owner instruction to start W4-F11 / F11-T01.
 
-Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / START_AUTHORIZATION_REQUIRED. Do not implement F11-T01–F11-T08, and do not begin W4-F12.
+Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / OWNER_DECISION_REQUIRED (SCR-22 drilldown) / START_AUTHORIZATION_REQUIRED. Do not implement F11-T01–F11-T08, and do not begin W4-F12.
 
 ## 5. Decision Summary
 
@@ -94,7 +96,7 @@ Until those gates are satisfied, W4-F11 remains SCOPE_APPROVED / NOT_STARTED / S
 | W4-F11 scope | Approve | SCOPE_APPROVED |
 | Q1 PDF | Option A: expo-print + expo-sharing; pure-TS CSV | APPROVED |
 | Q2 delivery | Share Sheet + Save to Downloads | APPROVED |
-| Q3 navigation | Business / Consolidated modes inside Reports tab | APPROVED |
+| Q3 navigation | Business / Consolidated modes inside Reports tab | APPROVED; SCR-22 drilldown subdecision OPEN |
 | Q4 privacy | Honor FLAG_SECURE preference for salary/payroll reports | APPROVED |
 | W4-F11 implementation start | Not granted in this decision | START_AUTHORIZATION_REQUIRED |
 | W4-F12 | Excluded | NOT_IMPLEMENTED |
