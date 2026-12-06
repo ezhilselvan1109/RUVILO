@@ -133,3 +133,19 @@ The project owner has authorized the remaining redesign tasks `RED-007` through 
 | RED-015 | `AUTHORIZED` | Blocked until RED-014 is owner-approved |
 
 Authorization does not mean implementation is started or approved. Complete one task at a time, submit its report and evidence, obtain explicit owner approval, and only then proceed to the next task. Follow the exact scope and dependencies in `docs/03-ui-ux/redesign/REDESIGN-WORKFLOW.md`. No parallel task execution or skipped review gates.
+
+
+## RED-013 Owner Approval — Current Governance Override (2026-12-06)
+
+The project owner explicitly approved RED-013 and accepted Option A for the missing dedicated SCR-20 CashAdjustmentScreen reference image. The screen's implementation using the approved RED-002 Violet Light / Dark Ledger system and RED-003 shared primitives is accepted.
+
+- RED-013: COMPLETED / OWNER_APPROVED.
+- Accepted implementation commit: 95bb031a4c974969c63c47976244ffe966d52918.
+- Governance/evidence correction commit: 3a25ccbab2eca575f5df24990dd66229365f17cc.
+- Evidence accepted as submitted: TypeScript 0 errors; ESLint 0 errors/warnings; Jest 42/42 suites and 205/205 tests; Android arm64 Release APK 47,297,382 bytes, SHA-256 D593E65575F3168E59576350BC43EBF08FDFB4DC93947959E18385129C80CEEB; nine committed OPPO A16 captures.
+- QA limitations remain: live Beta database was read-only; mutating/populated states and selected Dark Ledger runtime states were verified through automated tests only.
+- W4-F11 reports/exports and W4-F12 Google Drive backup/restore remain NOT_IMPLEMENTED.
+- RED-014 — Regression and Visual QA: AUTHORIZED / UNBLOCKED / NOT_STARTED.
+- RED-015 remains blocked until RED-014 is completed, reviewed, and explicitly owner-approved.
+
+This entry supersedes earlier RED-013 PENDING/BLOCKED status statements in this file. All existing project constraints and sequential execution rules remain active.
