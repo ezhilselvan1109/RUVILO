@@ -310,6 +310,9 @@ const mockAppContainer = {
   generateBusinessReport: {
     execute: jest.fn(async () => null),
   },
+  generateConsolidatedOwnerReport: {
+    execute: jest.fn(async () => null),
+  },
   exportReport: {
     execute: jest.fn(),
   },

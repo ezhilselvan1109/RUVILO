@@ -362,6 +362,7 @@ jest.mock('@features/dashboard/screens/DashboardScreen', () => mkScreenStub('Das
 jest.mock('@features/income/screens/MoneyOverviewScreen', () => mkScreenStub('MoneyOverviewScreen')());
 jest.mock('@features/employees/screens/EmployeeDirectoryScreen', () => mkScreenStub('EmployeeDirectoryScreen')());
 jest.mock('@features/reports/screens/BusinessReportsScreen', () => mkScreenStub('BusinessReportsScreen')());
+jest.mock('@features/reports/screens/ConsolidatedReportsScreen', () => mkScreenStub('ConsolidatedReportsScreen')());
 jest.mock('@features/settings/screens/SettingsHubScreen', () => mkScreenStub('SettingsHubScreen')());
 jest.mock('@features/owner/screens/OnboardingScreen', () => mkScreenStub('OnboardingScreen')());
 jest.mock('@features/owner/screens/OwnerFormScreen', () => mkScreenStub('OwnerFormScreen')());
@@ -698,10 +699,18 @@ describe('RED-004 App Shell, Context Switchers, Canonical Tabs & AppLock Ownersh
     expect(tabTexts).not.toContain('⌂');
     expect(tabTexts).not.toContain('◎');
 
-    // Switch to Reports tab -> mounts BusinessReportsScreen inside existing Reports tab without new RootStack route
+    // Switch to Reports tab -> mounts BusinessReportsScreen and supports Business | Consolidated mode inside Reports tab without new RootStack route
     (tabs[3].props.onPress as () => void)();
     const reportsTree = await app.flush();
     expect(findByType(reportsTree, 'BusinessReportsScreen')).toHaveLength(1);
+    const consolidatedModeBtn = findNodes(
+      reportsTree,
+      (n) => n.props.testID === 'reports-mode-consolidated'
+    )[0];
+    expect(consolidatedModeBtn).toBeTruthy();
+    (consolidatedModeBtn.props.onPress as () => void)();
+    const consolidatedTree = await app.flush();
+    expect(findByType(consolidatedTree, 'ConsolidatedReportsScreen')).toHaveLength(1);
     app.unmount();
 
     // Verify Dark Ledger token propagation on shell

@@ -250,6 +250,8 @@ jest.mock('@infra/security/FlagSecureService', () => ({
 }));
 
 const mockGenerateBusinessReport = jest.fn();
+const mockGenerateConsolidatedOwnerReport = jest.fn();
+const mockListBusinesses = jest.fn();
 const mockExportReport = jest.fn();
 const mockLoadPreferences = jest.fn();
 const mockSaveThemeMode = jest.fn(async () => undefined);
@@ -258,6 +260,12 @@ jest.mock('@app/container', () => ({
   getAppContainer: () => ({
     generateBusinessReport: {
       execute: (...args: unknown[]) => mockGenerateBusinessReport(...args),
+    },
+    generateConsolidatedOwnerReport: {
+      execute: (...args: unknown[]) => mockGenerateConsolidatedOwnerReport(...args),
+    },
+    businessUseCases: {
+      listBusinesses: (...args: unknown[]) => mockListBusinesses(...args),
     },
     exportReport: {
       execute: (...args: unknown[]) => mockExportReport(...args),
@@ -276,14 +284,17 @@ import { useSessionStore } from '@core/session/SessionStore';
 import {
   buildAttendanceReport,
   buildCashFlowReport,
+  buildConsolidatedOwnerReport,
   buildEmployeeReport,
   buildExpenseReport,
   buildIncomeReport,
   buildSalaryAdvanceReport,
   buildSalaryPayrollReport,
+  REPORT_NOTICES,
   type ReportScopeMetadata,
 } from '@features/reports/domain/reportPolicy';
 import { BusinessReportsScreen } from '@features/reports/screens/BusinessReportsScreen';
+import { ConsolidatedReportsScreen } from '@features/reports/screens/ConsolidatedReportsScreen';
 import { BottomSheetPortalProvider } from '@shared/components/BottomSheetModal';
 import { DarkLedgerTokens, ThemeProvider, VioletLightTokens } from '@theme/theme';
 
@@ -858,5 +869,233 @@ describe('W4-F11 F11-T06 — BusinessReportsScreen UI (SCR-22)', () => {
         expect(src).not.toMatch(/from\s+['"][^'"]*repositories/);
       }
     }
+  });
+});
+
+describe('W4-F11 F11-T07 — ConsolidatedReportsScreen UI (SCR-23)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetAllInstances();
+    useSessionStore.getState().resetSessionState();
+    useSessionStore.getState().setDatabaseReady(3, '4.7.0');
+    useSessionStore.getState().setActiveOwner('owner-A', 'Arjun Owner');
+    useSessionStore.getState().setActiveBusiness('biz-inr-1', 'Alpha Mart', 'INR');
+    useSessionStore.getState().setLocked(false);
+
+    mockLoadPreferences.mockResolvedValue({
+      themeMode: 'light',
+      security: { biometricEnabled: false, autoLockTimeoutSec: 0, flagSecureEnabled: true },
+    });
+
+    mockListBusinesses.mockResolvedValue([
+      { id: 'biz-inr-1', name: 'Alpha Mart', currencyCode: 'INR', status: 'ACTIVE' },
+      { id: 'biz-inr-arch', name: 'Legacy Shop', currencyCode: 'INR', status: 'ARCHIVED' },
+      { id: 'biz-usd-1', name: 'Global US Desk', currencyCode: 'USD', status: 'ACTIVE' },
+    ]);
+
+    const baseBusinesses = [
+      {
+        ownerId: 'owner-A',
+        businessId: 'biz-inr-1',
+        businessName: 'Alpha Mart',
+        businessStatus: 'ACTIVE' as const,
+        currencyCode: 'INR',
+        activeIncomePaise: 500_000,
+        nonSalaryExpensePaise: 100_000,
+        paidSalaryExpensePaise: 50_000,
+        endingCashBalancePaise: 400_000,
+        payableSalariesPaise: 20_000,
+        payrollNetPayablePaise: 70_000,
+        openAdvanceOutstandingPaise: 10_000,
+      },
+      {
+        ownerId: 'owner-A',
+        businessId: 'biz-inr-arch',
+        businessName: 'Legacy Shop',
+        businessStatus: 'ARCHIVED' as const,
+        currencyCode: 'INR',
+        activeIncomePaise: 100_000,
+        nonSalaryExpensePaise: 40_000,
+        paidSalaryExpensePaise: 0,
+        endingCashBalancePaise: 60_000,
+        payableSalariesPaise: 0,
+        payrollNetPayablePaise: 0,
+        openAdvanceOutstandingPaise: 0,
+      },
+      {
+        ownerId: 'owner-A',
+        businessId: 'biz-usd-1',
+        businessName: 'Global US Desk',
+        businessStatus: 'ACTIVE' as const,
+        currencyCode: 'USD',
+        activeIncomePaise: 200_000,
+        nonSalaryExpensePaise: 50_000,
+        paidSalaryExpensePaise: 25_000,
+        endingCashBalancePaise: 125_000,
+        payableSalariesPaise: 10_000,
+        payrollNetPayablePaise: 35_000,
+        openAdvanceOutstandingPaise: 0,
+      },
+    ];
+
+    mockGenerateConsolidatedOwnerReport.mockImplementation(
+      async (req: { selectedBusinessIds?: string[] }) =>
+        buildConsolidatedOwnerReport({
+          ownerId: 'owner-A',
+          ownerName: 'Arjun Owner',
+          dateRange: {
+            preset: 'MONTHLY',
+            startDate: parseBusinessDate('2026-06-01'),
+            endDate: parseBusinessDate('2026-06-30'),
+            periodMonth: parsePeriodMonth('2026-06'),
+          },
+          businesses: baseBusinesses,
+          selectedBusinessIds: req.selectedBusinessIds,
+        })
+    );
+
+    mockExportReport.mockResolvedValue({
+      status: 'SHARED',
+      format: 'PDF',
+      delivery: 'SHARE_SHEET',
+      fileName: 'RUVILO_Arjun_Owner_OWNER_CONSOLIDATED.pdf',
+      staleCleanedCount: 0,
+    });
+  });
+
+  test('renders separate INR/USD cards without cross-currency mixing, Archived badge, subset filtering, owner-switch selection reset, FLAG_SECURE, export, Dark Ledger parity, and zero RootStack routes', async () => {
+    const app = await mountScreen(() =>
+      React.createElement(ThemeProvider, {
+        initialMode: 'light',
+        children: React.createElement(BottomSheetPortalProvider, {
+          children: React.createElement(ConsolidatedReportsScreen, {}),
+        }),
+      })
+    );
+
+    let tree = app.getTree();
+    expect(findByTestID(tree, 'consolidated-reports-screen')).toBeTruthy();
+    expect(findByTestID(tree, 'consolidated-multi-currency-banner')).toBeTruthy();
+    expect(collectText(tree).join(' ')).toContain(REPORT_NOTICES.OD_010_MULTI_CURRENCY);
+    expect(findByTestID(tree, 'consolidated-currency-group-INR')).toBeTruthy();
+    expect(findByTestID(tree, 'consolidated-currency-group-USD')).toBeTruthy();
+    expect(findByTestID(tree, 'consolidated-biz-status-biz-inr-arch')).toBeTruthy();
+    expect(collectText(findByTestID(tree, 'consolidated-biz-status-biz-inr-arch')).join(' ')).toBe(
+      'Archived'
+    );
+    expect(mockUseFlagSecureScreen).toHaveBeenLastCalledWith('reports-consolidated-salary', true);
+    expect(mockSyncFlagSecurePreference).toHaveBeenCalledWith(true);
+
+    // INR & USD stay strictly separated (INR income = ₹6,000.00; USD income = $2,000.00; never 8,000 combined)
+    const inrText = collectText(findByTestID(tree, 'consolidated-currency-group-INR')).join(' ');
+    const usdText = collectText(findByTestID(tree, 'consolidated-currency-group-USD')).join(' ');
+    expect(inrText).toContain('6,000.00');
+    expect(usdText).toContain('2,000.00');
+    expect(collectText(tree).join(' ')).not.toContain('8,000.00');
+
+    // Touch targets >= 48 dp on selector chips
+    const selector = findByTestID(tree, 'consolidated-business-selector');
+    for (const p of findNodes(selector, (n) => n.type === 'Pressable')) {
+      expect(flattenStyle(p.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+
+    // Subset selection: pick only USD business -> hides INR group and clears OD-010 banner
+    (findByTestID(tree, 'consolidated-biz-chip-biz-usd-1')!.props.onPress as () => void)();
+    tree = await app.flush();
+    expect(mockGenerateConsolidatedOwnerReport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedBusinessIds: ['biz-usd-1'] })
+    );
+    expect(findByTestID(tree, 'consolidated-currency-group-USD')).toBeTruthy();
+    expect(findByTestID(tree, 'consolidated-currency-group-INR')).toBeNull();
+    expect(findByTestID(tree, 'consolidated-multi-currency-banner')).toBeNull();
+
+    // Owner switch resets selectedBusinessIds cleanly before querying for Owner B
+    mockListBusinesses.mockResolvedValueOnce([
+      { id: 'biz-b-1', name: 'Owner B Store', currencyCode: 'INR', status: 'ACTIVE' },
+    ]);
+    mockGenerateConsolidatedOwnerReport.mockResolvedValueOnce(
+      buildConsolidatedOwnerReport({
+        ownerId: 'owner-B',
+        ownerName: 'Vikram Owner',
+        dateRange: {
+          preset: 'MONTHLY',
+          startDate: parseBusinessDate('2026-06-01'),
+          endDate: parseBusinessDate('2026-06-30'),
+          periodMonth: parsePeriodMonth('2026-06'),
+        },
+        businesses: [
+          {
+            ownerId: 'owner-B',
+            businessId: 'biz-b-1',
+            businessName: 'Owner B Store',
+            businessStatus: 'ACTIVE',
+            currencyCode: 'INR',
+            activeIncomePaise: 90_000,
+            nonSalaryExpensePaise: 10_000,
+            paidSalaryExpensePaise: 0,
+            endingCashBalancePaise: 80_000,
+            payableSalariesPaise: 0,
+            payrollNetPayablePaise: 0,
+            openAdvanceOutstandingPaise: 0,
+          },
+        ],
+      })
+    );
+    useSessionStore.getState().setActiveOwner('owner-B', 'Vikram Owner');
+    tree = await app.flush();
+    expect(mockGenerateConsolidatedOwnerReport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedBusinessIds: undefined })
+    );
+    expect(collectText(tree).join(' ')).toContain('Owner B Store');
+
+    // Export sheet works on consolidated report
+    (findByTestID(tree, 'consolidated-reports-export-btn')!.props.onPress as () => void)();
+    tree = await app.flush();
+    expect(findByTestID(tree, 'report-export-sheet')).toBeTruthy();
+    (findByTestID(tree, 'report-export-confirm-btn')!.props.onPress as () => void)();
+    tree = await app.flush();
+    expect(mockExportReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        report: expect.objectContaining({ reportType: 'OWNER_CONSOLIDATED' }),
+      })
+    );
+    app.unmount();
+
+    // Empty owner workspace + Dark Ledger parity + zero RootStack ConsolidatedReports route
+    mockListBusinesses.mockResolvedValueOnce([]);
+    mockGenerateConsolidatedOwnerReport.mockResolvedValueOnce(
+      buildConsolidatedOwnerReport({
+        ownerId: 'owner-empty',
+        ownerName: 'Empty Owner',
+        dateRange: {
+          preset: 'MONTHLY',
+          startDate: parseBusinessDate('2026-06-01'),
+          endDate: parseBusinessDate('2026-06-30'),
+          periodMonth: parsePeriodMonth('2026-06'),
+        },
+        businesses: [],
+      })
+    );
+    useSessionStore.getState().setActiveOwner('owner-empty', 'Empty Owner');
+    const emptyDarkApp = await mountScreen(() =>
+      React.createElement(ThemeProvider, {
+        initialMode: 'dark',
+        children: React.createElement(BottomSheetPortalProvider, {
+          children: React.createElement(ConsolidatedReportsScreen, {}),
+        }),
+      })
+    );
+    const darkScreen = findByTestID(emptyDarkApp.getTree(), 'consolidated-reports-screen');
+    expect(flattenStyle(darkScreen?.props.style).backgroundColor).toBe(
+      DarkLedgerTokens.colors.background
+    );
+    expect(findByTestID(emptyDarkApp.getTree(), 'consolidated-reports-empty')).toBeTruthy();
+    emptyDarkApp.unmount();
+
+    const navTypes = fs.readFileSync(
+      path.resolve(__dirname, '../../../src/navigation/types.ts'),
+      'utf8'
+    );
+    expect(navTypes).not.toContain('ConsolidatedReports');
   });
 });

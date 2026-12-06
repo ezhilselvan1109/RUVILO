@@ -7,6 +7,7 @@ import { DashboardScreen } from '@features/dashboard/screens/DashboardScreen';
 import { EmployeeDirectoryScreen } from '@features/employees/screens/EmployeeDirectoryScreen';
 import { MoneyOverviewScreen } from '@features/income/screens/MoneyOverviewScreen';
 import { BusinessReportsScreen } from '@features/reports/screens/BusinessReportsScreen';
+import { ConsolidatedReportsScreen } from '@features/reports/screens/ConsolidatedReportsScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
 import { SettingsHubScreen } from '@features/settings/screens/SettingsHubScreen';
 import type { MainTabKey, RootStackParamList } from '@navigation/types';
@@ -17,6 +18,7 @@ import {
   ContextHeader,
   OwnerSwitcherModal,
   type OwnerSwitcherItem,
+  SegmentedControl,
   ToastBanner,
 } from '@shared/components';
 import { useAppTheme } from '@theme/theme';
@@ -38,6 +40,7 @@ export function WorkspaceShellScreen({
 
   const initialTabParam = route?.params?.initialTab;
   const [activeTab, setActiveTab] = useState<MainTabKey>(initialTabParam ?? 'Home');
+  const [reportsMode, setReportsMode] = useState<'BUSINESS' | 'CONSOLIDATED'>('BUSINESS');
   const [showOwnerSheet, setShowOwnerSheet] = useState(false);
   const [showBusinessSheet, setShowBusinessSheet] = useState(false);
   const [pendingSwitchOwnerId, setPendingSwitchOwnerId] = useState<string | null>(null);
@@ -250,13 +253,45 @@ export function WorkspaceShellScreen({
               onManageBusinesses={handleOpenBusinessSwitcher}
             />
           ) : (
-            <BusinessReportsScreen
-              refreshTrigger={focusTick}
-              onOpenIncomeDetail={(incomeId) => navigation.navigate('IncomeDetail', { incomeId })}
-              onOpenExpenseDetail={(expenseId) => navigation.navigate('ExpenseDetail', { expenseId })}
-              onOpenSalarySlip={(payrollItemId) => navigation.navigate('SalarySlip', { payrollItemId })}
-              onOpenBusinessSwitcher={handleOpenBusinessSwitcher}
-            />
+            <View style={styles.content}>
+              <View
+                style={{
+                  paddingHorizontal: tokens.spacing.md,
+                  paddingTop: tokens.spacing.sm,
+                }}
+              >
+                <SegmentedControl<'BUSINESS' | 'CONSOLIDATED'>
+                  testID="reports-tab-mode-control"
+                  value={reportsMode}
+                  onChange={setReportsMode}
+                  options={[
+                    { label: 'Business', value: 'BUSINESS', testID: 'reports-mode-business' },
+                    {
+                      label: 'Consolidated',
+                      value: 'CONSOLIDATED',
+                      testID: 'reports-mode-consolidated',
+                    },
+                  ]}
+                />
+              </View>
+              {reportsMode === 'BUSINESS' ? (
+                <BusinessReportsScreen
+                  refreshTrigger={focusTick}
+                  onOpenIncomeDetail={(incomeId) =>
+                    navigation.navigate('IncomeDetail', { incomeId })
+                  }
+                  onOpenExpenseDetail={(expenseId) =>
+                    navigation.navigate('ExpenseDetail', { expenseId })
+                  }
+                  onOpenSalarySlip={(payrollItemId) =>
+                    navigation.navigate('SalarySlip', { payrollItemId })
+                  }
+                  onOpenBusinessSwitcher={handleOpenBusinessSwitcher}
+                />
+              ) : (
+                <ConsolidatedReportsScreen refreshTrigger={focusTick} />
+              )}
+            </View>
           )}
         </View>
       </View>
