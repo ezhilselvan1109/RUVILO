@@ -1,45 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAppContainer } from '@app/container';
 import { todayLocalBusinessDate } from '@core/domain/BusinessDate';
 import { formatMinorUnits, toMoneyPaise } from '@core/domain/MoneyPaise';
 import { useSessionStore } from '@core/session/SessionStore';
 import {
+  PayrollKpiTile,
+  resolvePayrollBadge,
+} from '@features/payroll/components/PayrollUiHelpers';
+import {
   getMonthBoundaries,
   type EmployeePayrollSlipSummary,
   type PayrollPeriodSummary,
-  type PayrollStatus,
 } from '@features/payroll/domain/payrollPolicy';
 import type { RootStackParamList } from '@navigation/types';
 import {
   AppButton,
+  AppIcon,
   AppInput,
   BottomSheetModal,
   DatePickerField,
   EmptyState,
+  FilterChipGroup,
+  GradientHeader,
+  IconButton,
   ListCard,
   LoadingSkeleton,
-  MetricCard,
+  PageSurface,
+  SectionHeader,
   StatusPill,
   ToastBanner,
 } from '@shared/components';
-import {
-  formatDisplayIsoDate,
-  formatDisplayPeriodMonth,
-  getHumanStatusMeta,
-  type UiStatusTone,
-} from '@shared/utils/uiFormatters';
+import { formatDisplayIsoDate, formatDisplayPeriodMonth } from '@shared/utils/uiFormatters';
 import { useAppTheme } from '@theme/theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PayrollPeriods'>;
-
-function resolvePayrollBadge(status: PayrollStatus): { label: string; tone: UiStatusTone } {
-  if (status === 'CANCELLED') return { label: 'Cancelled', tone: 'neutral' };
-  if (status === 'REVERSED') return { label: 'Reversed', tone: 'danger' };
-  return getHumanStatusMeta(status);
-}
+type PeriodStatusFilter = 'ALL' | 'DRAFT' | 'FINALIZED' | 'PAID' | 'CLOSED_OR_REVERSED';
 
 export function PayrollPeriodsScreen({ navigation, route }: Props) {
   const filterEmployeeId = route.params?.employeeId;
@@ -48,7 +45,12 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
   const activeBusinessId = useSessionStore((s) => s.activeBusinessId);
   const activeBusinessName = useSessionStore((s) => s.activeBusinessName);
   const activeCurrency = useSessionStore((s) => s.activeCurrencyCode);
+  const isLocked = useSessionStore((s) => s.isLocked);
 
+  const [isScreenFocused, setIsScreenFocused] = useState(() =>
+    typeof navigation.isFocused === 'function' ? navigation.isFocused() : true
+  );
+  const [statusFilter, setStatusFilter] = useState<PeriodStatusFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
   const [employeeSlips, setEmployeeSlips] = useState<EmployeePayrollSlipSummary[]>([]);
@@ -65,6 +67,13 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
   const [endDate, setEndDate] = useState<string>(defaultBounds.endDate);
   const [periodLabel, setPeriodLabel] = useState<string>('');
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatusFilter('ALL');
+    setShowCreateSheet(false);
+    setCreateError(null);
+  }, [activeOwnerId, activeBusinessId]);
 
   const loadData = useCallback(async () => {
     if (!activeOwnerId || !activeBusinessId) {
@@ -99,10 +108,17 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     loadData().catch(() => undefined);
-    const unsub = navigation.addListener('focus', () => {
+    const unsubFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
       loadData().catch(() => undefined);
     });
-    return unsub;
+    const unsubBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+    };
   }, [loadData, navigation]);
 
   const handleApplyMonthShortcut = (rawMonth: string) => {
@@ -119,9 +135,15 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
     }
   };
 
+  const openCreateModal = () => {
+    setCreateError(null);
+    setShowCreateSheet(true);
+  };
+
   const handleCreateDraft = async () => {
     if (creating || isArchivedBusiness) return;
     setCreating(true);
+    setCreateError(null);
     setErrorMsg(null);
     try {
       const detail = await getAppContainer().payrollUseCases.createPayrollDraft({
@@ -132,333 +154,480 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
       setShowCreateSheet(false);
       navigation.navigate('PayrollPeriodDetail', { periodId: detail.period.id });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to create payroll draft.');
+      const msg = err instanceof Error ? err.message : 'Unable to create payroll draft.';
+      setCreateError(msg);
+      setErrorMsg(msg);
     } finally {
       setCreating(false);
     }
   };
 
-  const totalRemainingAllPaise = periods.reduce(
-    (sum, p) =>
-      sum +
-      (p.period.status === 'REVERSED' || p.period.status === 'CANCELLED'
-        ? 0
-        : p.totalRemainingPayablePaise),
-    0
-  );
+  const totals = useMemo(() => {
+    let totalNet = 0;
+    let totalPaid = 0;
+    let totalRemaining = 0;
+    let draftCount = 0;
+    let finalizedCount = 0;
+    let paidCount = 0;
+
+    for (const p of periods) {
+      const st = p.period.status;
+      if (st === 'DRAFT' || st === 'CALCULATED') draftCount += 1;
+      if (st === 'FINALIZED' || st === 'PARTIALLY_PAID') finalizedCount += 1;
+      if (st === 'FULLY_PAID') paidCount += 1;
+      if (st !== 'REVERSED' && st !== 'CANCELLED') {
+        totalNet += p.totalNetPayablePaise;
+        totalPaid += p.totalPaidPaise;
+        totalRemaining += p.totalRemainingPayablePaise;
+      }
+    }
+    return {
+      totalNet,
+      totalPaid,
+      totalRemaining,
+      draftCount,
+      finalizedCount,
+      paidCount,
+    };
+  }, [periods]);
+
+  const filteredPeriods = useMemo(() => {
+    if (statusFilter === 'ALL') return periods;
+    return periods.filter((item) => {
+      const st = item.period.status;
+      if (statusFilter === 'DRAFT') return st === 'DRAFT' || st === 'CALCULATED';
+      if (statusFilter === 'FINALIZED') return st === 'FINALIZED' || st === 'PARTIALLY_PAID';
+      if (statusFilter === 'PAID') return st === 'FULLY_PAID';
+      return st === 'CANCELLED' || st === 'REVERSED';
+    });
+  }, [periods, statusFilter]);
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: tokens.colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: tokens.colors.surface, borderBottomColor: tokens.colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            {
-              minHeight: tokens.minTouchTargetDp,
-              backgroundColor: pressed ? tokens.colors.surfacePressed : 'transparent',
-              borderRadius: tokens.radius.sm,
-            },
-          ]}
-        >
-          <Text style={{ color: tokens.colors.primary, fontSize: 15, fontWeight: '600' }}>
-            ← Back
-          </Text>
-        </Pressable>
+    <View style={[styles.safe, { backgroundColor: tokens.colors.background }]}>
+      {isScreenFocused && !isLocked ? (
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={tokens.colors.primaryGradient[0]}
+          translucent={false}
+        />
+      ) : null}
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text
-            style={{ color: tokens.colors.textPrimary, fontSize: 17, fontWeight: '700' }}
-            numberOfLines={1}
-          >
-            {filterEmployeeId ? 'Employee Payslips & Payroll' : 'Payroll Runs'}
-          </Text>
-          {activeBusinessName ? (
-            <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }} numberOfLines={1}>
-              {employeeName ? `${employeeName} · ${activeBusinessName}` : activeBusinessName}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={{ minWidth: 64, alignItems: 'flex-end' }}>
-          {!isArchivedBusiness && !filterEmployeeId ? (
-            <AppButton
-              title="+ Run"
+      <GradientHeader
+        title={filterEmployeeId ? 'Employee Payslips & Payroll' : 'Payroll Periods'}
+        subtitle={
+          employeeName
+            ? `${employeeName} · ${activeBusinessName ?? 'Business'}`
+            : `${activeBusinessName ?? 'Business'} · Manage payroll runs & payout`
+        }
+        includeTopSafeArea
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel="Go back"
+        rightSlot={
+          !isArchivedBusiness && !filterEmployeeId ? (
+            <IconButton
+              icon="plus"
+              variant="headerTranslucent"
               size="md"
-              fullWidth={false}
-              onPress={() => setShowCreateSheet(true)}
+              accessibilityLabel="New payroll run"
+              onPress={openCreateModal}
               testID="open-create-payroll-btn"
             />
-          ) : null}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
 
-      {loading ? (
-        <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-          <LoadingSkeleton variant="metric" count={2} />
-          <LoadingSkeleton variant="listRow" count={4} />
-        </View>
-      ) : (
-        <FlatList
-          data={periods}
-          keyExtractor={(item) => item.period.id}
-          contentContainerStyle={{
-            padding: tokens.spacing.md,
-            gap: tokens.spacing.md,
-            paddingBottom: tokens.spacing.xl,
-          }}
-          ListHeaderComponent={
-            <View style={{ gap: tokens.spacing.md }}>
-              {isArchivedBusiness ? (
-                <ToastBanner
-                  visible
-                  tone="warning"
-                  title="Archived Business (OD-001)"
-                  message="Historical payroll runs and slips are read-only on archived businesses."
-                />
-              ) : null}
+      <PageSurface scrollable={false} safeBottom>
+        {loading ? (
+          <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
+            <LoadingSkeleton variant="metric" count={2} />
+            <LoadingSkeleton variant="listRow" count={4} />
+          </View>
+        ) : (
+          <FlatList
+            data={filteredPeriods}
+            keyExtractor={(item) => item.period.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: tokens.spacing.md,
+              gap: tokens.spacing.mdCompact,
+              paddingBottom: tokens.spacing.xl,
+            }}
+            ListHeaderComponent={
+              <View style={{ gap: tokens.spacing.mdCompact }}>
+                {isArchivedBusiness ? (
+                  <ToastBanner
+                    visible
+                    tone="warning"
+                    title="Archived Business (OD-001)"
+                    message="Historical payroll runs and slips are read-only on archived businesses."
+                  />
+                ) : null}
 
-              {errorMsg ? (
-                <ToastBanner
-                  visible
-                  tone="error"
-                  title="Payroll Notice"
-                  message={errorMsg}
-                  onDismiss={() => setErrorMsg(null)}
-                />
-              ) : null}
+                {errorMsg ? (
+                  <ToastBanner
+                    visible
+                    tone="error"
+                    title="Payroll Notice"
+                    message={errorMsg}
+                    onDismiss={() => setErrorMsg(null)}
+                  />
+                ) : null}
 
-              {filterEmployeeId ? (
-                <ListCard padding="md">
-                  <View style={{ gap: 10 }}>
-                    <Text style={{ color: tokens.colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                      Finalized Payslips ({employeeSlips.length})
-                    </Text>
-                    {employeeSlips.length === 0 ? (
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 13 }}>
-                        No finalized payslips exist for this employee yet.
+                {filterEmployeeId ? (
+                  <ListCard padding="md" testID="employee-slips-card">
+                    <View style={{ gap: tokens.spacing.sm }}>
+                      <Text
+                        style={{
+                          color: tokens.colors.textPrimary,
+                          fontSize: tokens.typography.h3.fontSize,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Finalized Payslips ({employeeSlips.length})
                       </Text>
-                    ) : (
-                      employeeSlips.map((slip) => {
-                        const badge = resolvePayrollBadge(slip.status);
-                        return (
-                          <Pressable
-                            key={slip.payrollItemId}
-                            accessibilityRole="button"
-                            onPress={() =>
-                              navigation.navigate('SalarySlip', {
-                                payrollItemId: slip.payrollItemId,
-                              })
-                            }
-                            style={({ pressed }) => [
-                              styles.slipCard,
-                              {
-                                backgroundColor: pressed
-                                  ? tokens.colors.surfacePressed
-                                  : tokens.colors.surfaceElevated,
-                                borderColor: tokens.colors.border,
-                                borderRadius: tokens.radius.md,
-                              },
-                            ]}
-                          >
-                            <View style={styles.rowBetween}>
+                      {employeeSlips.length === 0 ? (
+                        <Text
+                          style={{
+                            color: tokens.colors.textMuted,
+                            fontSize: tokens.typography.bodySmall.fontSize,
+                          }}
+                        >
+                          No finalized payslips exist for this employee yet.
+                        </Text>
+                      ) : (
+                        employeeSlips.map((slip) => {
+                          const badge = resolvePayrollBadge(slip.status);
+                          return (
+                            <Pressable
+                              key={slip.payrollItemId}
+                              accessibilityRole="button"
+                              accessibilityLabel={`View payslip for ${slip.periodLabel}`}
+                              testID={`employee-slip-row-${slip.payrollItemId}`}
+                              onPress={() =>
+                                navigation.navigate('SalarySlip', {
+                                  payrollItemId: slip.payrollItemId,
+                                })
+                              }
+                              style={({ pressed }) => [
+                                styles.slipCard,
+                                {
+                                  minHeight: tokens.minTouchTargetDp,
+                                  backgroundColor: pressed
+                                    ? tokens.colors.surfacePressed
+                                    : tokens.colors.surfaceAlt,
+                                  borderColor: tokens.colors.border,
+                                  borderRadius: tokens.radius.md,
+                                },
+                              ]}
+                            >
+                              <View style={styles.rowBetween}>
+                                <Text
+                                  style={{
+                                    color: tokens.colors.textPrimary,
+                                    fontSize: tokens.typography.body.fontSize,
+                                    fontWeight: '700',
+                                  }}
+                                >
+                                  {slip.periodLabel}
+                                </Text>
+                                <StatusPill label={badge.label} tone={badge.tone} />
+                              </View>
+                              <View style={styles.rowBetween}>
+                                <Text
+                                  style={{
+                                    color: tokens.colors.textMuted,
+                                    fontSize: tokens.typography.captionSm.fontSize,
+                                  }}
+                                >
+                                  {formatDisplayIsoDate(slip.periodStartDate)} –{' '}
+                                  {formatDisplayIsoDate(slip.periodEndDate)}
+                                </Text>
+                                <Text
+                                  style={{
+                                    color: tokens.colors.textPrimary,
+                                    fontSize: tokens.typography.bodyLg.fontSize,
+                                    fontWeight: '700',
+                                    fontVariant: ['tabular-nums'],
+                                  }}
+                                >
+                                  Net {formatMinorUnits(slip.netPayablePaise, activeCurrency)}
+                                </Text>
+                              </View>
                               <Text
                                 style={{
-                                  color: tokens.colors.textPrimary,
-                                  fontSize: 14,
-                                  fontWeight: '700',
+                                  color: tokens.colors.primary,
+                                  fontSize: tokens.typography.captionSm.fontSize,
+                                  fontWeight: '600',
                                 }}
                               >
-                                {slip.periodLabel}
+                                Tap to view protected payslip →
                               </Text>
-                              <StatusPill label={badge.label} tone={badge.tone} />
-                            </View>
-                            <View style={styles.rowBetween}>
-                              <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                                {formatDisplayIsoDate(slip.periodStartDate)} –{' '}
-                                {formatDisplayIsoDate(slip.periodEndDate)}
-                              </Text>
-                              <Text
-                                style={{
-                                  color: tokens.colors.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: '700',
-                                  fontVariant: ['tabular-nums'],
-                                }}
-                              >
-                                Net {formatMinorUnits(slip.netPayablePaise, activeCurrency)}
-                              </Text>
-                            </View>
-                            <Text style={{ color: tokens.colors.primary, fontSize: 12, fontWeight: '600' }}>
-                              Tap to view protected payslip →
-                            </Text>
-                          </Pressable>
-                        );
-                      })
-                    )}
+                            </Pressable>
+                          );
+                        })
+                      )}
+                    </View>
+                  </ListCard>
+                ) : null}
+
+                {/* Period KPI Strip */}
+                <View style={{ gap: tokens.spacing.sm }} testID="payroll-kpi-strip">
+                  <View style={styles.metricRow}>
+                    <PayrollKpiTile label="PERIODS" value={String(periods.length)} tone="primary" />
+                    <PayrollKpiTile
+                      label="TOTAL PAYABLE"
+                      value={formatMinorUnits(toMoneyPaise(totals.totalNet), activeCurrency)}
+                      tone="info"
+                    />
                   </View>
-                </ListCard>
-              ) : null}
-
-              <View style={styles.metricRow}>
-                <View style={{ flex: 1 }}>
-                  <MetricCard
-                    compact
-                    title="Payroll Periods"
-                    formattedAmount={String(periods.length)}
-                    subtitle="Draft & Finalized runs"
-                  />
+                  <View style={styles.metricRow}>
+                    <PayrollKpiTile
+                      label="PAID"
+                      value={formatMinorUnits(toMoneyPaise(totals.totalPaid), activeCurrency)}
+                      tone="success"
+                    />
+                    <PayrollKpiTile
+                      label="REMAINING"
+                      value={formatMinorUnits(toMoneyPaise(totals.totalRemaining), activeCurrency)}
+                      tone={totals.totalRemaining > 0 ? 'warning' : 'neutral'}
+                    />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <MetricCard
-                    compact
-                    title="Unpaid Payable"
-                    formattedAmount={formatMinorUnits(
-                      toMoneyPaise(totalRemainingAllPaise),
-                      activeCurrency
-                    )}
-                    subtitle="Pending salary settlement"
-                    accentColor={
-                      totalRemainingAllPaise > 0 ? tokens.colors.warning : tokens.colors.success
-                    }
-                  />
-                </View>
-              </View>
 
-              {!isArchivedBusiness ? (
-                <AppButton
-                  title="+ New Payroll Run (Monthly or Custom Range)"
-                  variant="primary"
-                  onPress={() => setShowCreateSheet(true)}
-                  testID="create-payroll-primary-btn"
+                {!isArchivedBusiness ? (
+                  <AppButton
+                    title="+ New Payroll Run (Monthly or Custom Range)"
+                    variant="primary"
+                    onPress={openCreateModal}
+                    testID="create-payroll-primary-btn"
+                  />
+                ) : null}
+
+                <FilterChipGroup<PeriodStatusFilter>
+                  scrollable
+                  testID="payroll-status-filter-group"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[
+                    {
+                      value: 'ALL',
+                      label: 'All',
+                      count: periods.length,
+                      testID: 'payroll-filter-ALL',
+                    },
+                    {
+                      value: 'DRAFT',
+                      label: 'Draft',
+                      count: totals.draftCount,
+                      testID: 'payroll-filter-DRAFT',
+                    },
+                    {
+                      value: 'FINALIZED',
+                      label: 'Finalized',
+                      count: totals.finalizedCount,
+                      testID: 'payroll-filter-FINALIZED',
+                    },
+                    {
+                      value: 'PAID',
+                      label: 'Paid',
+                      count: totals.paidCount,
+                      testID: 'payroll-filter-PAID',
+                    },
+                    {
+                      value: 'CLOSED_OR_REVERSED',
+                      label: 'Reversed',
+                      testID: 'payroll-filter-REVERSED',
+                    },
+                  ]}
                 />
-              ) : null}
 
-              <Text style={{ color: tokens.colors.textSecondary, fontSize: 13, fontWeight: '700' }}>
-                Business Payroll Periods
-              </Text>
-            </View>
-          }
-          ListEmptyComponent={
-            <EmptyState
-              iconGlyph="₹"
-              title="No Payroll Runs Yet"
-              description="Initiate a manual monthly or custom payroll period offline (`OD-006`). Attendance & open advances stay draft-previewed until you finalize."
-              actionLabel={!isArchivedBusiness ? 'Start First Payroll Run' : undefined}
-              onAction={!isArchivedBusiness ? () => setShowCreateSheet(true) : undefined}
-            />
-          }
-          renderItem={({ item }) => {
-            const badge = resolvePayrollBadge(
-              item.period.status === 'CANCELLED' && item.reversedItemCount > 0
-                ? 'REVERSED'
-                : item.period.status
-            );
-            return (
-              <ListCard padding="md">
+                <SectionHeader
+                  title="Business Payroll Periods"
+                  subtitle={`${filteredPeriods.length} shown`}
+                />
+              </View>
+            }
+            ListEmptyComponent={
+              <EmptyState
+                icon="payroll"
+                title={
+                  periods.length === 0 ? 'No Payroll Runs Yet' : 'No Matching Payroll Periods'
+                }
+                description={
+                  periods.length === 0
+                    ? 'Initiate a manual monthly or custom payroll period offline (OD-006). Attendance & open advances stay draft-previewed until you finalize.'
+                    : 'Switch status filters to view other draft, finalized, or paid payroll periods.'
+                }
+                actionLabel={
+                  periods.length === 0 && !isArchivedBusiness ? 'Start First Payroll Run' : undefined
+                }
+                onAction={
+                  periods.length === 0 && !isArchivedBusiness ? openCreateModal : undefined
+                }
+              />
+            }
+            renderItem={({ item }) => {
+              const badge = resolvePayrollBadge(
+                item.period.status === 'CANCELLED' && item.reversedItemCount > 0
+                  ? 'REVERSED'
+                  : item.period.status
+              );
+              return (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={`Open payroll period ${item.period.periodLabel}`}
+                  testID={`payroll-period-card-${item.period.id}`}
                   onPress={() =>
                     navigation.navigate('PayrollPeriodDetail', { periodId: item.period.id })
                   }
-                  style={{ gap: 8 }}
+                  style={({ pressed }) => ({
+                    minHeight: tokens.minTouchTargetDp,
+                    opacity: pressed ? 0.92 : 1,
+                  })}
                 >
-                  <View style={styles.rowBetween}>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          color: tokens.colors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: '700',
-                        }}
-                      >
-                        {item.period.periodLabel}
-                      </Text>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-                        {formatDisplayIsoDate(item.period.periodStartDate)} –{' '}
-                        {formatDisplayIsoDate(item.period.periodEndDate)} · {item.itemCount} staff
-                      </Text>
-                    </View>
-                    <StatusPill label={badge.label} tone={badge.tone} />
-                  </View>
+                  <ListCard padding="md">
+                    <View style={{ gap: tokens.spacing.sm }}>
+                      <View style={styles.rowBetween}>
+                        <View style={styles.periodTitleWrap}>
+                          <View
+                            style={[
+                              styles.periodIconBox,
+                              {
+                                backgroundColor: tokens.colors.primarySoft,
+                                borderRadius: tokens.radius.small,
+                              },
+                            ]}
+                          >
+                            <AppIcon name="calendar" size={18} color={tokens.colors.primary} />
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: tokens.colors.textPrimary,
+                                fontSize: tokens.typography.h3.fontSize,
+                                fontWeight: '700',
+                              }}
+                            >
+                              {item.period.periodLabel}
+                            </Text>
+                            <Text
+                              style={{
+                                color: tokens.colors.textMuted,
+                                fontSize: tokens.typography.captionSm.fontSize,
+                              }}
+                            >
+                              {formatDisplayIsoDate(item.period.periodStartDate)} –{' '}
+                              {formatDisplayIsoDate(item.period.periodEndDate)} · {item.itemCount}{' '}
+                              staff
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.trailWrap}>
+                          <StatusPill label={badge.label} tone={badge.tone} />
+                          <AppIcon name="chevronRight" size={16} color={tokens.colors.textMuted} />
+                        </View>
+                      </View>
 
-                  <View style={styles.summaryRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                        Net Payable
-                      </Text>
-                      <Text
-                        style={{
-                          color: tokens.colors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: '700',
-                          fontVariant: ['tabular-nums'],
-                        }}
+                      <View
+                        style={[
+                          styles.summaryBand,
+                          {
+                            backgroundColor: tokens.colors.surfaceAlt,
+                            borderColor: tokens.colors.border,
+                            borderRadius: tokens.radius.sm,
+                          },
+                        ]}
                       >
-                        {formatMinorUnits(item.totalNetPayablePaise, activeCurrency)}
-                      </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Net Payable
+                          </Text>
+                          <Text
+                            style={{
+                              color: tokens.colors.textPrimary,
+                              fontSize: tokens.typography.bodySmall.fontSize,
+                              fontWeight: '700',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.totalNetPayablePaise, activeCurrency)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Paid
+                          </Text>
+                          <Text
+                            style={{
+                              color: tokens.colors.success,
+                              fontSize: tokens.typography.bodySmall.fontSize,
+                              fontWeight: '700',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.totalPaidPaise, activeCurrency)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <Text
+                            style={{
+                              color: tokens.colors.textMuted,
+                              fontSize: tokens.typography.overlineXs.fontSize,
+                            }}
+                          >
+                            Remaining
+                          </Text>
+                          <Text
+                            style={{
+                              color:
+                                item.totalRemainingPayablePaise > 0
+                                  ? tokens.colors.warning
+                                  : tokens.colors.textSecondary,
+                              fontSize: tokens.typography.bodySmall.fontSize,
+                              fontWeight: '700',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatMinorUnits(item.totalRemainingPayablePaise, activeCurrency)}
+                          </Text>
+                        </View>
+                      </View>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>Paid</Text>
-                      <Text
-                        style={{
-                          color: tokens.colors.success,
-                          fontSize: 14,
-                          fontWeight: '700',
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {formatMinorUnits(item.totalPaidPaise, activeCurrency)}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Text style={{ color: tokens.colors.textMuted, fontSize: 11 }}>
-                        Remaining
-                      </Text>
-                      <Text
-                        style={{
-                          color:
-                            item.totalRemainingPayablePaise > 0
-                              ? tokens.colors.warning
-                              : tokens.colors.textSecondary,
-                          fontSize: 14,
-                          fontWeight: '700',
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {formatMinorUnits(item.totalRemainingPayablePaise, activeCurrency)}
-                      </Text>
-                    </View>
-                  </View>
+                  </ListCard>
                 </Pressable>
-              </ListCard>
-            );
-          }}
-        />
-      )}
+              );
+            }}
+          />
+        )}
+      </PageSurface>
 
       <BottomSheetModal
         visible={showCreateSheet}
+        maxHeightRatio={0.9}
         title="New Payroll Period Draft (OD-006)"
+        subtitle="Offline preview from attendance, salary history & open advances"
         onClose={() => {
           if (!creating) setShowCreateSheet(false);
         }}
       >
         <View style={{ gap: 12 }}>
-          <Text style={{ color: tokens.colors.textMuted, fontSize: 12 }}>
-            Calculations run strictly offline from attendance, salary history, pending adjustments,
-            and open advances. No financial or advance deduction posts until you Finalize.
-          </Text>
+          <ToastBanner
+            visible
+            tone="info"
+            title="Preview Only Until Finalized"
+            message="No financial or advance deductions post until you explicitly Finalize this period."
+          />
 
           <AppInput
             label="Quick Month Shortcut (YYYY-MM)"
@@ -466,6 +635,7 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
             onChangeText={handleApplyMonthShortcut}
             placeholder="2026-12"
             helperText="Updates Start Date, End Date & Label automatically for that calendar month."
+            editable={!creating}
             testID="payroll-month-shortcut-input"
           />
 
@@ -473,6 +643,7 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
             label="Period Start Date"
             valueIsoDate={startDate}
             onChangeIsoDate={setStartDate}
+            disabled={creating}
             required
             testID="payroll-start-date"
           />
@@ -482,6 +653,7 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
             valueIsoDate={endDate}
             onChangeIsoDate={setEndDate}
             minDate={startDate}
+            disabled={creating}
             required
             testID="payroll-end-date"
           />
@@ -491,41 +663,53 @@ export function PayrollPeriodsScreen({ navigation, route }: Props) {
             value={periodLabel}
             onChangeText={setPeriodLabel}
             placeholder="e.g. Dec 2026 or Weekly Run #1"
+            editable={!creating}
             testID="payroll-label-input"
           />
 
-          <AppButton
-            title={creating ? 'Calculating Payroll...' : 'Calculate Draft Payroll'}
-            loading={creating}
-            onPress={() => {
-              handleCreateDraft().catch(() => undefined);
-            }}
-            testID="confirm-create-payroll-btn"
-          />
+          {createError ? (
+            <ToastBanner
+              visible
+              tone="error"
+              title="Cannot Create Payroll Draft"
+              message={createError}
+              onDismiss={() => setCreateError(null)}
+            />
+          ) : null}
+
+          <View style={styles.sheetActionRow}>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                title="Cancel"
+                variant="secondary"
+                disabled={creating}
+                onPress={() => setShowCreateSheet(false)}
+                testID="cancel-create-payroll-btn"
+              />
+            </View>
+            <View style={{ flex: 1.5 }}>
+              <AppButton
+                title={creating ? 'Calculating...' : 'Calculate Draft'}
+                loading={creating}
+                disabled={creating}
+                onPress={() => {
+                  handleCreateDraft().catch(() => undefined);
+                }}
+                testID="confirm-create-payroll-btn"
+              />
+            </View>
+          </View>
         </View>
       </BottomSheetModal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  backBtn: {
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-  },
   metricRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -533,14 +717,39 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  summaryRow: {
+  periodTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  periodIconBox: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trailWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  summaryBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     gap: 8,
   },
   slipCard: {
     borderWidth: 1,
     padding: 12,
     gap: 4,
+  },
+  sheetActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 4,
   },
 });
