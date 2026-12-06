@@ -1,6 +1,6 @@
 # RUVILO — `W4-F11` Reports & Exports: Scope Definition & Execution Plan
 
-- **Document Status:** **`W4_F11_SCOPE_APPROVED / IMPLEMENTATION_NOT_AUTHORIZED`** *(Planning draft ready for Project Owner review; implementation NOT authorized and NOT started)*
+- **Document Status:** **`W4_F11_SCOPE_APPROVED / IMPLEMENTATION_NOT_AUTHORIZED`** *(Owner scope and Q1–Q4 decisions recorded; implementation NOT authorized and NOT started)*
 - **Date:** `2026-12-06`
 - **Repository:** `https://github.com/ezhilselvan1109/RUVILO`
 - **Branch:** `dev` (`8f54b1b8770a9577889442b6563282caf28d6bd4`, post-merge `ui-redesign` -> `dev` at `4c6e95b242f3edf4b80248c04bebbc686082482f`)
@@ -204,7 +204,7 @@ src/features/reports/
 - **Required `W4-F2` Contracts Reused by `W4-F11`:**
   1. `dashboardPolicy.ts` / `cashPolicy.ts` `computeCashAndChannelSummary` & `FIN-REC-001` separation model (identical `Cash Balance`, `Operating Surplus`, `Cash-Basis Net Profit`, and `Payable Salaries` definitions so Dashboard `SCR-07`, Money `SCR-17`, and Reports `SCR-22`/`SCR-23` reconcile to the last paise!).
   2. `SQLiteDashboardSummaryQueryRepository` tenant verification (`SELECT id, status FROM businesses WHERE id = ? AND owner_id = ?`) and batched parallel read-only query pattern.
-- **Current Blocker Status:** Although `W4-F2` (`F2-T01`–`F2-T06`) is technically completed on `dev` (`4c6e95b`), **`TASKS.md` and `f2-t06-dashboard-final-completion-report.md` record `W4-F2` as `NOT OWNER_APPROVED` (`OWNER_APPROVAL_PENDING`)**. Until the Project Owner explicitly approves `W4-F2`, **`W4-F11` MUST remain `BLOCKED / DEPENDENCY_APPROVAL_REQUIRED`**.
+- **Current Blocker Status:** Although `W4-F2` (`F2-T01`–`F2-T06`) is technically completed on `dev` (`4c6e95b`), W4-F2 was explicitly approved by the Project Owner on 2026-12-06; see [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md). The W4-F2 dependency approval gate is satisfied. W4-F11 implementation remains not authorized because the SCR-22 transaction-row drilldown subdecision and the separate implementation-start instruction are still outstanding.
 
 ---
 
@@ -315,6 +315,6 @@ The former unresolved-decision list in §15 is retained as historical context; t
 
 ### Implementation authorization remains separate
 
-The Project Owner approved the scope and decisions, but did not issue an explicit instruction to start implementation. W4-F11 is therefore SCOPE_APPROVED / NOT_STARTED / START_AUTHORIZATION_REQUIRED. Before F11-T01 begins, verify Expo SDK/package compatibility, offline Android PDF generation, Share Sheet and Downloads delivery, temporary-file lifecycle, and privacy behavior. Any required schema/index or route-contract change must return for separate approval.
+The Project Owner approved the scope and decisions, but did not issue an explicit instruction to start implementation. W4-F11 is therefore SCOPE_APPROVED / NOT_STARTED / OWNER_DECISION_REQUIRED (SCR-22 drilldown) / START_AUTHORIZATION_REQUIRED. Before F11-T01 begins, resolve whether SCR-22 transaction rows are read-only summaries or navigate to existing detail screens, then verify Expo SDK/package compatibility, offline Android PDF generation, Share Sheet and Downloads delivery, temporary-file lifecycle, and privacy behavior. Any required schema/index or route-contract change must return for separate approval.
 
 W4-F12 remains NOT_IMPLEMENTED and excluded.
