@@ -510,3 +510,34 @@ The report records OPPO A16 read-only Violet Light device QA for Home, Payroll P
 **RED-011 — Money and Income:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The RED-010 predecessor gate is removed. RED-011 may now begin under the existing sequential authorization. RED-012 through RED-015 remain gated by their immediate predecessor's owner approval. Do not execute tasks in parallel or skip review gates.
 
 All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
+
+## 21. RED-011 Owner Approval — Money and Income
+
+**Owner decision:** The project owner explicitly approves the RED-011 Money and Income UI redesign on **2026-12-06** and authorizes progression to RED-012 under the previously recorded sequential authorization.
+
+- **Implementation commit:** `b369b63fe5ddab16125e11152635b7ac704bc258`
+- **Branch:** `ui-redesign`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-011-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `COMPLETED / OWNER_APPROVED`
+- **Approval date:** `2026-12-06`
+
+### Accepted scope and behavior
+
+The owner accepts the Money Overview, Income Ledger, Income Detail, and Income Form visual redesign, including `IncomeUiHelpers`, period/category/payment-channel filters, channel summaries, transaction detail and reversal affordances, app-private receipt presentation, and create/edit income form flows. The submitted report records preservation of `FR-INCOME-001..003`, `FR-CASH-001/002`, `AC-INCOME-001/002`, `AC-CASH-001/002`, `AC-REPORT-001`, `FIN-REC-001` metric separation, `OD-007` closed-period controls, `OD-001` archived-business guards, schema v3, SQLite/SQLCipher, offline-first persistence, owner/business isolation, route contracts, and existing financial calculations.
+
+### Evidence accepted as submitted
+
+The implementation report records zero hardcoded colors across the five Income UI files; TypeScript typecheck with zero errors; ESLint with zero errors/warnings; the new income UI suite passing (`7/7`); full Jest passing (**40/40 suites, 192/192 tests**); and a successful Android `arm64-v8a` Release APK build (**47,288,190 bytes**, SHA-256 `2FF6F3F9BCBD138619D33B8F246B5ECA491D9D52DC3F88F95023D2063FE77F49`). These are accepted as submitted implementation evidence; this approval does not claim independent reruns.
+
+### QA limitations retained
+
+The report records OPPO A16 read-only Violet Light QA captures for Money Overview, its scroll state, Income Categories sheet, Income Ledger, and Record Income form. Because the live Beta database contained no income entries and test mutations were prohibited, populated ledger rows, Income Detail actions, populated chart bars, file-picker intent flows, and Dark Ledger runtime rendering were verified through automated suites rather than live device mutations/captures. These limitations remain explicit and are not represented as live-device verification.
+
+### Sequential execution gate
+
+**RED-011:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-012 — Expenses and Month Closing:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The RED-011 predecessor gate is removed. RED-012 may now begin under the existing sequential authorization and its exact workflow scope. This approval does not authorize RED-013 or parallel task execution; each later task remains gated by its immediate predecessor's owner approval.
+
+All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
+
