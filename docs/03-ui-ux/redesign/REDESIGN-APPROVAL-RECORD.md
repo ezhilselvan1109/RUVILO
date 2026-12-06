@@ -481,3 +481,32 @@ To protect the owner's live `Beta` SQLite database, live sheet submissions, popu
 **RED-010 — Payroll:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The previous RED-009 predecessor gate is removed. RED-010 may begin under the existing sequential authorization. This approval does not authorize RED-011 or parallel task execution; each later task remains gated by its immediate predecessor's owner approval.
 
 All existing D1–D5 constraints and the documented QA limitations remain in force.
+
+
+## 20. RED-010 Owner Approval — Payroll
+
+**Owner decision:** The project owner explicitly approves the RED-010 Payroll UI redesign on **2026-12-06** and authorizes progression to RED-011 under the previously recorded sequential authorization.
+
+- **Implementation commit:** `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`
+- **Branch:** `ui-redesign`
+- **Implementation report:** `docs/03-ui-ux/redesign/RED-010-IMPLEMENTATION-REPORT.md`
+- **Owner status:** `COMPLETED / OWNER_APPROVED`
+- **Approval date:** `2026-12-06`
+
+### Accepted scope and evidence
+
+The owner accepts the Payroll Periods, Payroll Period Detail, and Salary Slip visual redesign, including the reported shared payroll helpers, draft and payout/reversal sheets, immutable salary-slip presentation, and supported share-text action. The submitted report records preservation of schema v3, SQLite/SQLCipher, offline-first behavior, payroll calculation and finalization rules, advance FIFO recovery, salary-payment expense/cash linkage, owner/business isolation, route contracts, and salary-slip screenshot protection.
+
+The implementation report records zero hardcoded color matches across the six payroll UI files; TypeScript typecheck with zero errors; ESLint with zero errors/warnings; full Jest passing (**39/39 suites, 185/185 tests**); and a successful Android `arm64-v8a` Release APK build (**47,284,050 bytes**, SHA-256 `0488E6541CDF72962189D7794A1B296DAB03C5FFDBD827602594699FCD246698`). These are accepted as submitted implementation evidence; this approval does not claim independent reruns.
+
+### QA limitations retained
+
+The report records OPPO A16 read-only Violet Light device QA for Home, Payroll Periods, and the New Payroll Period Draft sheet. Populated Payroll Period Detail, Salary Slip including physical-device `FLAG_SECURE`, and Dark Ledger rendering were verified through automated tests rather than populated live-device captures, to protect the owner's live Beta database. These limitations remain explicit and are not represented as live-device verification.
+
+### Sequential execution gate
+
+**RED-010:** `COMPLETED / OWNER_APPROVED`.
+
+**RED-011 — Money and Income:** `AUTHORIZED / UNBLOCKED / NOT_STARTED`. The RED-010 predecessor gate is removed. RED-011 may now begin under the existing sequential authorization. RED-012 through RED-015 remain gated by their immediate predecessor's owner approval. Do not execute tasks in parallel or skip review gates.
+
+All existing D1–D5 constraints, schema v3, offline-first architecture, business rules, route contracts, and documented QA limitations remain in force.
