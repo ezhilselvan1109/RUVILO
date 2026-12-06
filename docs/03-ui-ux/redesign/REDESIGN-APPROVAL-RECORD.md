@@ -745,3 +745,29 @@ These limitations are accepted as documented QA exceptions; they are not represe
 ### Final Owner Gate
 
 - **`RED-015`:** **`COMPLETED / APPROVAL_PENDING / OWNER_APPROVAL_PENDING`** *(Not self-approved. Stopped cleanly awaiting Project Owner review and explicit sign-off.)*
+
+---
+
+## 28. RED-015 Final Owner Acceptance — Documentation & Final Release Gate
+
+**Owner decision:** The authenticated repository owner explicitly approves RED-015 on **2026-12-06**.
+
+- **Task:** `RED-015 — Documentation & Final Release Gate`
+- **Implementation commit:** `484ca8b64a52c0ea266d382fc7bb8ee57b171f54`
+- **Implementation report:** [RED-015-IMPLEMENTATION-REPORT.md](RED-015-IMPLEMENTATION-REPORT.md)
+- **Submission:** §27 of this approval record
+- **Acceptance status:** `COMPLETED / OWNER_APPROVED`
+
+The owner accepts the submitted documentation synchronization and release-gate evidence for RED-015. The recorded verification results remain those reported in the implementation report; this approval does not claim an independent rerun of the commands or a new APK build.
+
+The following limitations and scope boundaries remain explicitly open and are not waived by this acceptance:
+
+1. `DEF-014-002`: Real-device biometric authentication remains `NOT_VERIFIED`.
+2. `DEF-014-003`: Live Beta database mutations, populated financial views, a fresh onboarding database wipe, and the two-device `STEP-7.7` backup/restore transfer were not physically executed; automated test coverage remains as documented.
+3. `F7-REV-003`: The cosmetic literal backticks around `OD-010` in Reports pending copy remain documented.
+4. `W4-F11`: Reports screens/engine and PDF/CSV exports remain `NOT_IMPLEMENTED`.
+5. `W4-F12`: Google Drive OAuth, sync, backup/restore UI and related screens remain `NOT_IMPLEMENTED`.
+
+**Final redesign decision:** RED-002 through RED-015 are `COMPLETED / OWNER_APPROVED`. This approval closes the UI redesign documentation and release-gate sequence only; it does not authorize implementation of Wave 4 features or unrelated product/architecture changes.
+
+**Recorded on:** 2026-12-06, through the authenticated GitHub owner connection.
