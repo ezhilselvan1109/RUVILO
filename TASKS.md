@@ -72,7 +72,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 | `RED-009` | Salary Advances | `COMPLETED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `5eea8693f668692c0a3a467130aeee7a5121318a` on `2026-12-06`; accepted submitted verification (38/38 suites, 178/178 tests, typecheck/lint clean, Android arm64 Release APK, four OPPO A16 Violet Light captures); live DB protection limits retained. RED-010 unblocked |
 | `RED-010` | Payroll | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` (`2026-12-06`) | Owner explicitly approved implementation commit `b48a23cebc5fe87b4ed264af56cf750e60ffb1e0`; accepted reported verification (39/39 Jest suites, 185/185 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only captures for Home/Payroll Periods/New Period sheet; populated detail, Salary Slip/FLAG_SECURE and Dark Ledger test-verified to protect live Beta DB. RED-011 unblocked |
 | `RED-011` | Money and Income | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner-approved on `2026-12-06` (`86658151eb5feef158a5aa9885f12016975997cb`; implementation `b369b63fe5ddab16125e11152635b7ac704bc258`); unblocked `RED-012` |
-| `RED-012` | Expenses and Month Closing | `COMPLETED` | `APPROVAL_PENDING` | `OWNER_APPROVAL_PENDING` | Implementation submitted (`RED-012-IMPLEMENTATION-REPORT.md`); `expenseScreensUi.test.tsx` (`7/7`), full Jest `41/41` suites (`199/199` tests), `tsc=0`, `lint=0`, arm64 Release APK (`47,294,158` B), OPPO A16 live XML QA; stopped cleanly before `RED-013` awaiting owner approval |
+| `RED-012` | Expenses and Month Closing | `COMPLETED` | `OWNER_APPROVED` | `OWNER_APPROVED` | Owner explicitly approved implementation commit `551153a80891bb251d920fdf93df1cbf12766db2` on `2026-12-06`; accepted submitted verification (41/41 Jest suites, 199/199 tests, typecheck/lint clean, Android arm64 Release APK); OPPO A16 read-only UI hierarchy QA; screenshot/empty Beta DB and automated-only coverage limitations retained |
 
 **RED-007 owner acceptance:** Explicitly approved by the project owner on `2026-12-05` after review of the implementation report on branch `ui-redesign`, commit `743a4926caa615d6ebe4957cb650d8c7d4227e44`. See `docs/03-ui-ux/redesign/RED-007-IMPLEMENTATION-REPORT.md` for scope, verification results, and known QA evidence limitations.
 
@@ -89,7 +89,7 @@ Project task tracker for **RUVILO** (`dev` branch).
 **RED-011 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-011-IMPLEMENTATION-REPORT.md), implementation commit `b369b63fe5ddab16125e11152635b7ac704bc258`.  
 **RED-012 evidence reference:** [Implementation report](docs/03-ui-ux/redesign/RED-012-IMPLEMENTATION-REPORT.md).
 
-**Governance note:** RED-003 through RED-011 are owner-approved. RED-012 implementation is completed (`APPROVAL_PENDING / OWNER_APPROVAL_PENDING`); RED-013 through RED-015 remain sequentially gated and have not started.
+**Governance note:** RED-003 through RED-012 are owner-approved. RED-013 is authorized and unblocked; RED-014 and RED-015 remain sequentially gated.
 
 ## Current UI Redesign Workflow
 
@@ -107,9 +107,9 @@ Project task tracker for **RUVILO** (`dev` branch).
 | 10 | `RED-011 — Money and Income` | `COMPLETED` | `OWNER_APPROVED` (`2026-12-06`; implementation `b369b63fe5ddab16125e11152635b7ac704bc258`) |
 | 11 | `RED-012 — Expenses and Month Closing` | `COMPLETED` | `APPROVAL_PENDING / OWNER_APPROVAL_PENDING` (stopped cleanly before `RED-013`) |
 
-**Current workflow:** RED-003 through RED-011 completed and owner-approved → RED-012 `COMPLETED / APPROVAL_PENDING` → RED-013 through RED-015 remain sequentially gated.
+**Current workflow:** RED-003 through RED-012 completed and owner-approved → RED-013 `AUTHORIZED / UNBLOCKED / NOT_STARTED` → RED-014 and RED-015 remain sequentially gated.
 
-**Execution gate:** RED-012 implementation is submitted for Project Owner review. Stop cleanly at RED-012's review gate; do not start RED-013 without explicit owner approval.
+**Execution gate:** RED-012 is owner-approved. RED-013 may begin within its authorized scope; stop at the RED-013 owner review gate before RED-014.
 
 
 ## UI Redesign Sequential Authorization (2026-12-05)
