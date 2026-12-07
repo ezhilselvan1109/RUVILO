@@ -1,3 +1,8 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T09 Security, Policy & Fault-Injection Coverage
+
+- Added [backupPolicies.test.ts](tests/unit/features/backupPolicies.test.ts) validating passphrase/recovery-key constraints, path-traversal rejections, manifest validation, `OD-008` timestamp boundary comparisons, and automatic schedule/catch-up eligibility.
+- Added [backupRestoreSecurityAudit.test.ts](tests/integration/backup-restore/backupRestoreSecurityAudit.test.ts) verifying zero `client_secret`/`GOCSPX-`, strict `drive.appdata` PKCE scope, fail-closed `QuickCryptoProvider`, plaintext-SQLite Drive upload block, interrupted upload/quota recovery, wrong credential/GCM tamper restore fail-safety, and zero secret leaks across `Logger` and `backup_history` (`12/12` suites, `26/26` tests `PASS`).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T08 Backup & Restore Screens & Navigation (`SCR-24`–`SCR-28`, `SCR-01`)
 
 - Implemented [BackupRestoreHubScreen.tsx](src/features/backup/screens/BackupRestoreHubScreen.tsx) (`SCR-24`), [RecoveryCredentialsScreen.tsx](src/features/backup/screens/RecoveryCredentialsScreen.tsx) (`SCR-26` with `FLAG_SECURE` & `OD-013` zero-escrow confirmation), [DriveRestoreFlowScreen.tsx](src/features/restore/screens/DriveRestoreFlowScreen.tsx) (`SCR-25` with `FLAG_SECURE`, `OD-008` local-data-newer warning, and active-swap `BackHandler` guard), and [RestoreRecoveryDiagnosticScreen.tsx](src/features/restore/screens/RestoreRecoveryDiagnosticScreen.tsx) (`SCR-28` safe startup diagnostic + redacted share export).
