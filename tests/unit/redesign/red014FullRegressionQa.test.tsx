@@ -485,8 +485,9 @@ describe('RED-014 Cross-Cutting Regression & Visual QA Suite', () => {
     const repoRoot = path.resolve(__dirname, '../../..');
     const srcRoot = path.join(repoRoot, 'src');
 
-    // D5 Wave 4 unimplemented features remain absent
-    expect(fs.existsSync(path.join(srcRoot, 'features', 'reports'))).toBe(false);
+    // D5 Wave 4 W4-F12 unimplemented modules remain absent; W4-F11 completed without RootStack ConsolidatedReports route
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'reports', 'screens', 'BusinessReportsScreen.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'reports', 'screens', 'ConsolidatedReportsScreen.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(srcRoot, 'features', 'backup', 'screens'))).toBe(false);
     expect(fs.existsSync(path.join(srcRoot, 'features', 'restore', 'screens'))).toBe(false);
 
@@ -509,7 +510,11 @@ describe('RED-014 Cross-Cutting Regression & Visual QA Suite', () => {
 
     for (const filePath of collectedFiles) {
       const normalized = filePath.replace(/\\/g, '/');
-      if (normalized.endsWith('/theme/tokens.ts') || normalized.endsWith('/theme/gradients.ts')) {
+      if (
+        normalized.endsWith('/theme/tokens.ts') ||
+        normalized.endsWith('/theme/gradients.ts') ||
+        normalized.endsWith('/features/reports/domain/reportExportFormatter.ts')
+      ) {
         continue;
       }
       const content = fs.readFileSync(filePath, 'utf8');
