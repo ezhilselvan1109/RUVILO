@@ -17,6 +17,12 @@ Project task tracker for **RUVILO** (`dev` branch).
 
 ## Tasks
 
+
+| `WAVE-4` | Wave 4: Dashboard, Reports & Google Drive Backup/Restore | Phase 4 | **`IN_PROGRESS`** | `WAVE-3` | Complete W4-F2, W4-F11 and newly authorized W4-F12. | W4-F2 `COMPLETED / OWNER_APPROVED`; **W4-F11 `COMPLETED / OWNER_APPROVED` (2026-12-07)**; **W4-F12 `AUTHORIZED / NOT_STARTED` (2026-12-07)** | See feature-specific rows | W4-F11 recorded PASS; W4-F12 not yet run | W4-F11 Owner accepted; W4-F12 execution authorization granted | Project Owner authorization recorded in this commit | W4-F12 implementation and STEP-7.7 two-device physical QA remain outstanding |
+| `W4-F11` | Reports & Exports (`SCR-22` / `SCR-23`) | Phase 4 (Wave 4) | **`COMPLETED`** | W4-F2 | Seven business report types, owner consolidated reports, offline PDF/CSV export, tenant/currency/privacy invariants. | `src/features/reports/*`, `src/navigation/WorkspaceShellScreen.tsx` | Typecheck, lint, Jest, 100k benchmark, Android Release APK, OPPO A16 QA | Recorded PASS: 50/50 suites, 239/239 tests | Completion report reviewed; known physical QA gaps retained | **`OWNER_APPROVED` (2026-12-07)** | No remaining implementation blocker; two explicitly documented physical QA checks remain unverified |
+| `W4-F12` | Google Drive Backup & Restore (`SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`) | Phase 4 (Wave 4) | **`AUTHORIZED / NOT_STARTED`** | W4-F11; existing crypto foundation; STEP-7.7 device dependency for final physical QA | Scope existing backup/restore requirements, Google Drive authorization, encrypted backup/restore, recovery and migration safety, offline behavior, and test/QA plan before implementation. | Existing `src/features/backup/*`, `src/features/restore/*`, `src/infrastructure/crypto/*`; verify actual tree before editing | Not run — authorized to begin, not implemented | Not run | Planning/review pending | **Project Owner authorized start (2026-12-07)** | STEP-7.7 physical Device A → Device B QA remains deferred until a second device is available |
+
+
 | Task ID | Task Name | Phase | Status | Dependencies | Acceptance Criteria | Implementation Files | Tests Executed | Test Results | Review Status | Approval Status | Blockers |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `TASK-000` | Workspace Initialization | Phase 1 | `COMPLETED` | None | Initial directories (`.agents/`, `docs/`, `src/`, `assets/`, `tests/`) and governance files created. | `README.md`, `AGENTS.md`, `TASKS.md`, `CHANGELOG.md` | Directory & doc check | `PASS` | Approved | Owner Approved | None |
@@ -231,3 +237,27 @@ This approval accepts the F11-T01 deliverable with the findings above; it does n
 - **Verification Summary:** `F11-T02-REV-001` & `F11-T02-REV-002` resolved cleanly (`red014FullRegressionQa.test.tsx`, `f11T01PreflightContracts.test.ts`); `npm run typecheck` (`0`), `npm run lint` (`0`), full `npx jest --runInBand` (`50/50` suites, `239/239` tests), `100,000`-row `reportsPerformance.test.ts` (`4.01`–`129.20 ms` across monthly & 5-year queries/exports), `arm64-v8a` Release APK (`47,435,074` B; SHA-256 `022D6ABBF291C6D7578EB63C5B97F451339CEEC5A7D9A095D8E955C232A16E80`), and read-only OPPO A16 (`CPH2269`, `LRDYR8SKTW6HFE4D`) verification (`5` screenshots `w4_f11_01`–`05`, PDF & CSV Share Sheet, SAF Downloads picker, hardware `FLAG_SECURE` `SECURE` window flag & `0`-byte `screencap` block).
 - **Completion Report:** [wave-4-feature-11-completion-report.md](docs/04-planning/wave-4-feature-11-completion-report.md).
 - **Wave 4 Boundary Preserved:** `W4-F12` (Google Drive Backup & Restore — `SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`) remains **`NOT_AUTHORIZED`** and **`NOT_IMPLEMENTED`**.
+
+
+## Project Owner Final Decision — W4-F11 Acceptance & W4-F12 Authorization — 2026-12-07
+
+Authenticated Project Owner: `ezhilselvan1109` (repository owner), acting through the connected GitHub account.
+
+### W4-F11 — Final Owner Acceptance
+
+- **Decision:** `OWNER_APPROVED` — Wave 4 Feature 11 (Reports & Exports: `SCR-22` Business Reports and `SCR-23` Consolidated Reports) is formally accepted as completed on `dev`.
+- **Accepted implementation:** `F11-T01` through `F11-T08`, ending at commit `8cbcbd11710d4afe97fea9eeb6cc2e9b07ae446f`.
+- **Evidence accepted:** Completion report, recorded typecheck/lint results, Jest (`50/50` suites; `239/239` tests), 100,000-row benchmark, Android arm64-v8a Release APK and SHA-256, and five committed OPPO A16 QA screenshots.
+- **Known QA limitations retained:** The additional physical Dark Ledger screenshot and the post-Salary `FLAG_SECURE` release/logcat check were not completed because the device disconnected. Those checks remain explicitly unverified; this acceptance does not relabel them as passed.
+- **CI qualification:** No GitHub Actions workflow run or commit status check was found for the final commit during this review. The recorded test results are accepted as documented local execution results, not represented as GitHub-hosted CI results.
+- **Disposition:** W4-F11 status is `COMPLETED / OWNER_APPROVED`. No further F11 implementation is authorized or required by this decision.
+
+### W4-F12 — Explicit Start Authorization
+
+- **Decision:** `OWNER_AUTHORIZED_TO_START` — The Project Owner explicitly authorizes commencement of Wave 4 Feature 12, Google Drive Backup & Restore (`SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`), effective `2026-12-07`.
+- **Authorized work:** Begin with requirements/architecture and existing backup foundation inspection, then produce a scoped execution plan, dependency/security review, and implementation sequence for the approved W4-F12 screens and flows. Proceed sequentially under the repository's existing governance, test, privacy, encryption, offline-first, and migration guardrails.
+- **Status remains:** `AUTHORIZED / NOT_STARTED` until implementation actually begins; then update to `IN_PROGRESS`. It is **not** marked implemented or completed by this authorization.
+- **Existing deferral:** `STEP-7.7` physical Device A → Device B backup/restore verification remains `DEFERRED` pending availability of a second physical Android device. This authorization permits planning and implementation work but does not falsely close that hardware acceptance requirement.
+- **Guardrails:** Preserve encrypted `RVBAK2` backup format, fail-closed crypto behavior, authenticated Google Drive integration, tenant isolation, and safe restore/migration semantics. Do not weaken tests, fabricate physical-device evidence, or use live Beta financial data for destructive QA. Any material schema/ADR/security decision requiring Owner resolution must be documented and presented before crossing that decision gate.
+- **Scope boundary:** This authorization covers W4-F12 only; it does not authorize unrelated features or change previously approved exclusions.
+
