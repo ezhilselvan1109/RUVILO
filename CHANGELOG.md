@@ -1,3 +1,8 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T07 Atomic Restore Pipeline & Crash Recovery
+
+- Extended [FileSystemPort.ts](src/infrastructure/storage/FileSystemPort.ts), [ExpoFileSystemAdapter.ts](src/infrastructure/storage/ExpoFileSystemAdapter.ts), and [RestoreStateStore.ts](src/infrastructure/storage/RestoreStateStore.ts) (`ROLLBACK_PENDING`, SHA-256 safety verification, DB + attachments + WAL sidecar cleanup, `ENOSPC` safety preservation).
+- Implemented 24-step [ExecuteDriveRestoreUseCase.ts](src/features/restore/use-cases/ExecuteDriveRestoreUseCase.ts) and wired `executeDriveRestore`, `reinitializeAppContainer()`, and `inspectRecoveryBootDiagnostics()` in [container.ts](src/app/container.ts), verified in [atomicRestoreAndCrashRecovery.test.ts](tests/integration/backup-restore/atomicRestoreAndCrashRecovery.test.ts).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T06 Backup Use Cases & WorkManager Scheduler
 
 - Installed `expo-background-task`, `expo-task-manager`, and `expo-network` (Android WorkManager & Wi-Fi constraint detection).

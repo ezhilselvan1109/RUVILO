@@ -40,6 +40,8 @@ import { BackupCredentialVaultService } from '@features/backup/services/BackupCr
 import { ExpoBackupPipelineIoAdapter } from '@features/backup/services/ExpoBackupPipelineIoAdapter';
 import { ExpoSqliteBackupSnapshotAdapter } from '@features/backup/services/ExpoSqliteBackupSnapshotAdapter';
 import { SqliteBackupMetadataCollector } from '@features/backup/services/SqliteBackupMetadataCollector';
+import { ExecuteDriveRestoreUseCase } from '@features/restore/use-cases/ExecuteDriveRestoreUseCase';
+import { useSessionStore } from '@core/session/SessionStore';
 import { BackupCoordinator } from '@features/backup/use-cases/BackupCoordinator';
 import {
   BackupPreferencesAndHistoryUseCase,
@@ -176,6 +178,8 @@ export interface AppContainer {
   readonly exportReport: ExportReportUseCase;
   readonly backupCoordinator: BackupCoordinator;
   readonly restoreCoordinator: RestoreCoordinator;
+  readonly executeDriveRestore: ExecuteDriveRestoreUseCase;
+  readonly rolledBackOnStartup: boolean;
   dispose(): Promise<void>;
 }
 
@@ -188,20 +192,96 @@ export function getAppContainer(): AppContainer {
   return activeContainer;
 }
 
+export async function reinitializeAppContainer(): Promise<AppContainer> {
+  if (activeContainer) {
+    await activeContainer.dispose().catch(() => {
+      activeContainer = null;
+    });
+  }
+  const fresh = await initializeAppContainer();
+  const prefs = await fresh.securityUseCases.loadPreferences();
+  const pinEnabled = await fresh.securityUseCases.isAppLockEnabled();
+  const owners = await fresh.ownerRepo.listActiveOwners();
+  const store = useSessionStore.getState();
+  store.resetSessionState();
+  store.setDatabaseReady(fresh.schemaVersion, fresh.sqlCipherVersion);
+  store.setLocked(pinEnabled);
+  if (owners.length > 0) {
+    const primaryOwner = owners[0];
+    store.setActiveOwner(primaryOwner.id, primaryOwner.displayName);
+    const businesses = await fresh.businessRepo.listActiveByOwner(primaryOwner.id);
+    if (businesses.length > 0) {
+      store.setActiveBusiness(
+        businesses[0].id,
+        businesses[0].name,
+        businesses[0].currencyCode
+      );
+    }
+  }
+  Logger.info('AppBootstrap', 'AppContainer reinitialized post-restore.', {
+    owners: owners.length,
+    schemaVersion: fresh.schemaVersion,
+    theme: prefs.themeMode,
+  });
+  return fresh;
+}
+
+export async function inspectRecoveryBootDiagnostics(): Promise<{
+  hasPendingRestoreMarker: boolean;
+  safetyCopyExists: boolean;
+  safetyDirPath: string | null;
+  startedAtUtc: string | null;
+  targetArchiveName: string | null;
+}> {
+  const fs = new ExpoFileSystemAdapter();
+  const markerUri = new File(Paths.document, 'restore_state.json').uri;
+  const store = new RestoreStateStore(fs, markerUri);
+  try {
+    const marker = await store.readMarker();
+    if (!marker) {
+      return {
+        hasPendingRestoreMarker: false,
+        safetyCopyExists: false,
+        safetyDirPath: null,
+        startedAtUtc: null,
+        targetArchiveName: null,
+      };
+    }
+    const safetyCopyExists = await fs.exists(marker.safetyDbPath);
+    return {
+      hasPendingRestoreMarker: true,
+      safetyCopyExists,
+      safetyDirPath: marker.safetyDirPath ?? marker.safetyDbPath,
+      startedAtUtc: marker.startedAtUtc,
+      targetArchiveName: marker.targetArchiveName,
+    };
+  } catch {
+    return {
+      hasPendingRestoreMarker: false,
+      safetyCopyExists: false,
+      safetyDirPath: null,
+      startedAtUtc: null,
+      targetArchiveName: null,
+    };
+  }
+}
+
 export async function initializeAppContainer(): Promise<AppContainer> {
   if (activeContainer) {
     return activeContainer;
   }
 
   const fs = new ExpoFileSystemAdapter();
+  const cryptoProvider = QuickCryptoProvider.createDefault();
   const safetyDirUri = new Directory(Paths.document, 'ruvilo_safety').uri;
   await fs.ensureDirectory(safetyDirUri);
   const markerUri = new File(Paths.document, 'restore_state.json').uri;
-  const restoreStateStore = new RestoreStateStore(fs, markerUri);
+  const restoreStateStore = new RestoreStateStore(fs, markerUri, cryptoProvider);
 
   // ARCH-FIX-001 §G: Recover interrupted atomic restore before opening repositories.
   const recoveryStatus = await restoreStateStore.recoverInterruptedRestoreIfNeeded();
-  if (recoveryStatus === 'ROLLED_BACK') {
+  const rolledBackOnStartup = recoveryStatus === 'ROLLED_BACK';
+  if (rolledBackOnStartup) {
     Logger.warn('AppBootstrap', 'Recovered interrupted restore from verified safety copy.');
   }
 
@@ -233,7 +313,6 @@ export async function initializeAppContainer(): Promise<AppContainer> {
 
   const schemaVersion = await migrationRunner.runPendingMigrations();
 
-  const cryptoProvider = QuickCryptoProvider.createDefault();
   Logger.info('AppBootstrap', `Crypto provider ready: ${cryptoProvider.providerName}`);
 
   const random16 = () => cryptoProvider.randomBytes(16);
@@ -377,6 +456,43 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const advanceUseCases = new AdvanceUseCases(advanceRepo, random16);
   const payrollUseCases = new PayrollUseCases(payrollRepo, random16);
 
+  const restoreStagingDir = new Directory(Paths.cache, 'ruvilo_restore_staging').uri;
+  const executeDriveRestore = new ExecuteDriveRestoreUseCase(
+    cryptoProvider,
+    fs,
+    backupPipelineIo,
+    googleOAuth,
+    googleDriveClient,
+    snapshotAdapter,
+    restoreStateStore,
+    {
+      async getLocalMutationTimestamp() {
+        const meta = await metadataCollector.collectMetadata();
+        return meta.lastLocalMutationUtc;
+      },
+      async exportLiveSafetyCopy(safetyDbPath) {
+        await connection.exportConsistentSnapshotAsync(safetyDbPath);
+      },
+      async closeLiveDatabase() {
+        setRegisteredAutoBackupExecutor(null);
+        await connection.closeAsync();
+        activeContainer = null;
+      },
+      async openRestoredDatabase() {
+        const dbKey = (
+          await getOrCreateDatabaseKeyHex(keyStore, generateOpenSslRandomHex32Async)
+        ).keyHex;
+        const reopened = await openEncryptedExpoSQLiteConnection(DEFAULT_DATABASE_NAME, dbKey);
+        return reopened.connection;
+      },
+      async reloadApplicationSession() {
+        await reinitializeAppContainer();
+      },
+    },
+    restoreStagingDir,
+    safetyDirUri
+  );
+
   activeContainer = {
     connection,
     sqlCipherVersion,
@@ -438,6 +554,8 @@ export async function initializeAppContainer(): Promise<AppContainer> {
       googleDriveClient
     ),
     restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),
+    executeDriveRestore,
+    rolledBackOnStartup,
     async dispose() {
       setRegisteredAutoBackupExecutor(null);
       await connection.closeAsync();
