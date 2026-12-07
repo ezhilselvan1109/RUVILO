@@ -1,3 +1,9 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T03 Google OAuth 2.0 PKCE Integration
+
+- Installed `expo-auth-session@~55.0.19`, `expo-web-browser@~55.0.20`, and `expo-crypto@~55.0.19` (`app.json` `"scheme": "ruvilo"`).
+- Implemented [GoogleOAuthPkceClient.ts](src/infrastructure/google-drive/GoogleOAuthPkceClient.ts), [SecureOAuthTokenStore.ts](src/infrastructure/google-drive/SecureOAuthTokenStore.ts), and [ExpoOAuthBrowserTransport.ts](src/infrastructure/google-drive/ExpoOAuthBrowserTransport.ts) enforcing strict `https://www.googleapis.com/auth/drive.appdata` PKCE `S256`, Keystore token storage, coalesced token refresh, `NEEDS_REAUTH` revocation handling, and offline-safe disconnect (`zero client_secret`).
+- Documented Google Cloud setup in [google-oauth-setup.md](docs/02-architecture/google-oauth-setup.md) and added [googleOAuthPkce.test.ts](tests/unit/infrastructure/googleOAuthPkce.test.ts).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T02 `F7-REV-003` `v2 -> v3` Restore Test Closed
 
 - Resolved carried finding **`F7-REV-003`** with [v2ToV3RestoreMigration.test.ts](tests/integration/backup-restore/v2ToV3RestoreMigration.test.ts): verifies WAL-clean `v2` SQLite snapshot inside `RVBAK2` archive, tampered-chunk rejection, portable passphrase/recovery-key decryption, forward `v2 -> v3` `MigrationRunner` upgrade, `PRAGMA foreign_key_check`, historical financial/payroll data retention, and atomic migration failure & swap rollback without modifying migration history.
