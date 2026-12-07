@@ -11,4 +11,5 @@ build/
 coverage/
 .env
 .env.*
+!.env.example
 tmp-poc-artifacts/

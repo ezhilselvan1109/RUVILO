@@ -1,3 +1,8 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): Live Google OAuth Client Integration Attempt & Redirect Diagnostic
+
+- Added tracked [.env.example](.env.example) (`!.env.example` in [.gitignore](.gitignore)), configured gitignored local `.env` with public Client ID `176651374044-1vp7bir82r2a1trldfkmeqe6ss6bvm44.apps.googleusercontent.com` & `ruvilo://oauth2redirect`, rebuilt clean `arm64-v8a` Release APK (`48,130,736` bytes; SHA-256 `A9C445E4919BBBED4CCF0E65457035EF13CFF9B2225435719BB3A58E4B9A438B`), and re-verified `tsc=0`, `eslint=0`, and full `npx jest --runInBand` (`59/59` suites, `259/259` tests `PASS`).
+- Executed live OPPO A16 `Connect Google Drive` check: verified Chrome Custom Tab launch & cancellation UX (`PASS`), and recorded real Google OAuth blocker **`Error 400: invalid_request`** (`ruvilo://oauth2redirect` rejected by Google policy, and `com.ruvilo.app:/oauth2redirect` / reversed client ID rejected with **`Custom URI scheme is not enabled for your Android client`**). Updated [google-oauth-setup.md](docs/02-architecture/google-oauth-setup.md), [wave-4-feature-12-completion-report.md](docs/04-planning/wave-4-feature-12-completion-report.md), and [TASKS.md](TASKS.md); live Drive backup/restore retesting awaits enabling Custom URI scheme in Google Cloud Console.
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T10 Release APK, OPPO A16 QA, Docs Sync & Completion Report
 
 - Passed full `npm run typecheck` (`0`), `npm run lint` (`0`), and repository-wide `npx jest --runInBand` (`59/59` suites, `259/259` tests `PASS`).
