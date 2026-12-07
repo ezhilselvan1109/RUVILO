@@ -324,3 +324,26 @@ W4-F12 remains NOT_IMPLEMENTED and excluded.
 The execution checklist is prepared in [W4-F11-T01-PREFLIGHT-PREPARATION.md](W4-F11-T01-PREFLIGHT-PREPARATION.md). It records the current SDK/package baseline, the ignored Android workspace safety condition, and the future dependency, prebuild, PDF/offline, Share Sheet, SAF, privacy, and regression verification sequence.
 
 This preparation performed no package installation, expo prebuild, Gradle build, device verification, application source/test change, schema change, or navigation change. Live technical preflight remains NOT_RUN / PENDING; W4-F11 remains NOT_STARTED / START_AUTHORIZATION_REQUIRED.
+
+## Project Owner Final Decision — W4-F11 Acceptance & W4-F12 Authorization — 2026-12-07
+
+Authenticated Project Owner: `ezhilselvan1109` (repository owner), acting through the connected GitHub account.
+
+### W4-F11 — Final Owner Acceptance
+
+- **Decision:** `OWNER_APPROVED` — Wave 4 Feature 11 (Reports & Exports: `SCR-22` Business Reports and `SCR-23` Consolidated Reports) is formally accepted as completed on `dev`.
+- **Accepted implementation:** `F11-T01` through `F11-T08`, ending at commit `8cbcbd11710d4afe97fea9eeb6cc2e9b07ae446f`.
+- **Evidence accepted:** Completion report, recorded typecheck/lint results, Jest (`50/50` suites; `239/239` tests), 100,000-row benchmark, Android arm64-v8a Release APK and SHA-256, and five committed OPPO A16 QA screenshots.
+- **Known QA limitations retained:** The additional physical Dark Ledger screenshot and the post-Salary `FLAG_SECURE` release/logcat check were not completed because the device disconnected. Those checks remain explicitly unverified; this acceptance does not relabel them as passed.
+- **CI qualification:** No GitHub Actions workflow run or commit status check was found for the final commit during this review. The recorded test results are accepted as documented local execution results, not represented as GitHub-hosted CI results.
+- **Disposition:** W4-F11 status is `COMPLETED / OWNER_APPROVED`. No further F11 implementation is authorized or required by this decision.
+
+### W4-F12 — Explicit Start Authorization
+
+- **Decision:** `OWNER_AUTHORIZED_TO_START` — The Project Owner explicitly authorizes commencement of Wave 4 Feature 12, Google Drive Backup & Restore (`SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`), effective `2026-12-07`.
+- **Authorized work:** Begin with requirements/architecture and existing backup foundation inspection, then produce a scoped execution plan, dependency/security review, and implementation sequence for the approved W4-F12 screens and flows. Proceed sequentially under the repository's existing governance, test, privacy, encryption, offline-first, and migration guardrails.
+- **Status remains:** `AUTHORIZED / NOT_STARTED` until implementation actually begins; then update to `IN_PROGRESS`. It is **not** marked implemented or completed by this authorization.
+- **Existing deferral:** `STEP-7.7` physical Device A → Device B backup/restore verification remains `DEFERRED` pending availability of a second physical Android device. This authorization permits planning and implementation work but does not falsely close that hardware acceptance requirement.
+- **Guardrails:** Preserve encrypted `RVBAK2` backup format, fail-closed crypto behavior, authenticated Google Drive integration, tenant isolation, and safe restore/migration semantics. Do not weaken tests, fabricate physical-device evidence, or use live Beta financial data for destructive QA. Any material schema/ADR/security decision requiring Owner resolution must be documented and presented before crossing that decision gate.
+- **Scope boundary:** This authorization covers W4-F12 only; it does not authorize unrelated features or change previously approved exclusions.
+
