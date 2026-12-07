@@ -4,5 +4,6 @@ export interface FileSystemPort {
   writeTextAtomic(path: string, contents: string): Promise<void>;
   copyFile(fromPath: string, toPath: string): Promise<void>;
   deleteFileIfExists(path: string): Promise<void>;
+  deleteDirectoryIfExists?(dirPath: string): Promise<void>;
   ensureDirectory(dirPath: string): Promise<void>;
 }

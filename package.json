@@ -25,6 +25,7 @@
     "expo-sharing": "~55.0.25",
     "expo-sqlite": "55.0.20",
     "expo-web-browser": "~55.0.20",
+    "fflate": "^0.8.3",
     "react": "19.2.0",
     "react-native": "0.83.10",
     "react-native-nitro-modules": "0.37.2",

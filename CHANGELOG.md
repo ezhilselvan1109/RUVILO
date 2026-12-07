@@ -1,3 +1,8 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T05 ZIP Archive & Encrypted Backup Pipeline
+
+- Installed `fflate@0.8.3` for cross-platform Deflate ZIP packaging & verification.
+- Implemented [backupManifestPolicy.ts](src/features/backup/domain/backupManifestPolicy.ts), [ZipArchiveService.ts](src/features/backup/services/ZipArchiveService.ts), [ExpoSqliteBackupSnapshotAdapter.ts](src/features/backup/services/ExpoSqliteBackupSnapshotAdapter.ts) (`VACUUM INTO` + SQLCipher `PRAGMA rekey`), [SqliteBackupMetadataCollector.ts](src/features/backup/services/SqliteBackupMetadataCollector.ts), [ExpoBackupPipelineIoAdapter.ts](src/features/backup/services/ExpoBackupPipelineIoAdapter.ts), and [RunBackupPipeline.ts](src/features/backup/use-cases/RunBackupPipeline.ts), verified in [fullBackupPipeline.test.ts](tests/integration/backup-restore/fullBackupPipeline.test.ts).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T04 Google Drive `appDataFolder` Client
 
 - Implemented [GoogleDriveAppDataClient.ts](src/infrastructure/google-drive/GoogleDriveAppDataClient.ts) & [ExpoDriveTransport.ts](src/infrastructure/google-drive/ExpoDriveTransport.ts): paginated `files.list` (`spaces=appDataFolder`) with `appProperties`, chunked resumable upload (`256 KiB`-aligned, strictly enforcing `RVBAK2` encrypted header and blocking plaintext SQLite files), atomic media download, `401`/`403` `NEEDS_REAUTH` vs `storageQuotaExceeded` & offline network error handling, tested in [googleDriveAppDataClient.test.ts](tests/unit/infrastructure/googleDriveAppDataClient.test.ts).

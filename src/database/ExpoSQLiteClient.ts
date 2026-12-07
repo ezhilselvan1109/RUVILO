@@ -74,10 +74,13 @@ export async function generateOpenSslRandomHex32Async(): Promise<string> {
  */
 export async function openEncryptedExpoSQLiteConnection(
   databaseName: string,
-  keyHex: string
+  keyHex: string,
+  directory?: string
 ): Promise<{ connection: ExpoSQLiteConnection; sqlCipherVersion: string }> {
   const validatedHex = validateSqlCipherHexKey(keyHex);
-  const rawDb = await SQLite.openDatabaseAsync(databaseName, { useNewConnection: true });
+  const rawDb = directory
+    ? await SQLite.openDatabaseAsync(databaseName, { useNewConnection: true }, directory)
+    : await SQLite.openDatabaseAsync(databaseName, { useNewConnection: true });
   try {
     await rawDb.execAsync(`PRAGMA key = "x'${validatedHex}'";`);
     const cipherRow = await rawDb.getFirstAsync<{ cipher_version: string }>(

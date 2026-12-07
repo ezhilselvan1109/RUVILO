@@ -44,6 +44,13 @@ export class ExpoFileSystemAdapter implements FileSystemPort {
     }
   }
 
+  async deleteDirectoryIfExists(dirPath: string): Promise<void> {
+    const dir = new Directory(dirPath);
+    if (dir.exists) {
+      dir.delete();
+    }
+  }
+
   async ensureDirectory(dirPath: string): Promise<void> {
     const dir = new Directory(dirPath);
     if (!dir.exists) {
