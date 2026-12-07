@@ -6,7 +6,7 @@
 - **Tasks Covered:** `F11-T01` through `F11-T08` (`COMPLETED`)
 - **Database Schema Version:** `v3` (`LATEST_SCHEMA_VERSION === 3`; zero schema/migration modifications)
 - **Navigation Baseline:** Zero new routes added to `RootStackParamList` (`src/navigation/types.ts` unchanged)
-- **Out-of-Scope Gate (`D5`):** `W4-F12` (Google Drive Backup & Restore: `SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`) remains **`NOT_AUTHORIZED`** and **`NOT_IMPLEMENTED`**
+- **Out-of-Scope Gate (`D5`):** `W4-F12` (Google Drive Backup & Restore: `SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`) is **`OWNER_AUTHORIZED_TO_START`** effective `2026-12-07` and remains **`NOT_STARTED` / `NOT_IMPLEMENTED`** until work begins
 
 ---
 
@@ -118,5 +118,29 @@ All device checks were strictly **read-only** against the live `Beta` database (
 
 ## 7. Final Recommendation
 
-- **Wave 4 Feature 11 (`W4-F11`):** **`COMPLETED` (`F11-T01`–`F11-T08`)** — Ready for Project Owner final Wave 4 Feature 11 sign-off.
-- **Wave 4 Feature 12 (`W4-F12`):** Remains **`NOT_AUTHORIZED`** / **`NOT_IMPLEMENTED`** until explicit Project Owner authorization is issued.
+- **Wave 4 Feature 11 (`W4-F11`):** **`COMPLETED / OWNER_APPROVED` (`F11-T01`–`F11-T08`)** — Final Owner acceptance recorded on `2026-12-07`.
+- **Wave 4 Feature 12 (`W4-F12`):** **`OWNER_AUTHORIZED_TO_START / NOT_STARTED`** effective `2026-12-07`; implementation and verification remain outstanding.
+
+
+## Project Owner Final Decision — W4-F11 Acceptance & W4-F12 Authorization — 2026-12-07
+
+Authenticated Project Owner: `ezhilselvan1109` (repository owner), acting through the connected GitHub account.
+
+### W4-F11 — Final Owner Acceptance
+
+- **Decision:** `OWNER_APPROVED` — Wave 4 Feature 11 (Reports & Exports: `SCR-22` Business Reports and `SCR-23` Consolidated Reports) is formally accepted as completed on `dev`.
+- **Accepted implementation:** `F11-T01` through `F11-T08`, ending at commit `8cbcbd11710d4afe97fea9eeb6cc2e9b07ae446f`.
+- **Evidence accepted:** Completion report, recorded typecheck/lint results, Jest (`50/50` suites; `239/239` tests), 100,000-row benchmark, Android arm64-v8a Release APK and SHA-256, and five committed OPPO A16 QA screenshots.
+- **Known QA limitations retained:** The additional physical Dark Ledger screenshot and the post-Salary `FLAG_SECURE` release/logcat check were not completed because the device disconnected. Those checks remain explicitly unverified; this acceptance does not relabel them as passed.
+- **CI qualification:** No GitHub Actions workflow run or commit status check was found for the final commit during this review. The recorded test results are accepted as documented local execution results, not represented as GitHub-hosted CI results.
+- **Disposition:** W4-F11 status is `COMPLETED / OWNER_APPROVED`. No further F11 implementation is authorized or required by this decision.
+
+### W4-F12 — Explicit Start Authorization
+
+- **Decision:** `OWNER_AUTHORIZED_TO_START` — The Project Owner explicitly authorizes commencement of Wave 4 Feature 12, Google Drive Backup & Restore (`SCR-24`, `SCR-25`, `SCR-26`, `SCR-28`), effective `2026-12-07`.
+- **Authorized work:** Begin with requirements/architecture and existing backup foundation inspection, then produce a scoped execution plan, dependency/security review, and implementation sequence for the approved W4-F12 screens and flows. Proceed sequentially under the repository's existing governance, test, privacy, encryption, offline-first, and migration guardrails.
+- **Status remains:** `AUTHORIZED / NOT_STARTED` until implementation actually begins; then update to `IN_PROGRESS`. It is **not** marked implemented or completed by this authorization.
+- **Existing deferral:** `STEP-7.7` physical Device A → Device B backup/restore verification remains `DEFERRED` pending availability of a second physical Android device. This authorization permits planning and implementation work but does not falsely close that hardware acceptance requirement.
+- **Guardrails:** Preserve encrypted `RVBAK2` backup format, fail-closed crypto behavior, authenticated Google Drive integration, tenant isolation, and safe restore/migration semantics. Do not weaken tests, fabricate physical-device evidence, or use live Beta financial data for destructive QA. Any material schema/ADR/security decision requiring Owner resolution must be documented and presented before crossing that decision gate.
+- **Scope boundary:** This authorization covers W4-F12 only; it does not authorize unrelated features or change previously approved exclusions.
+
