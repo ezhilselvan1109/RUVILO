@@ -14,15 +14,15 @@ import { SQLiteBusinessRepository, type BusinessRepository } from '@database/rep
 import { SQLiteOwnerRepository, type OwnerRepository } from '@database/repositories/OwnerRepository';
 import type { NativeCryptoProvider } from '@infra/crypto/CryptoService';
 import { QuickCryptoProvider } from '@infra/crypto/QuickCryptoProvider';
-import {
-  ExpoOAuthBrowserAdapter,
-  defaultOAuthHttpPost,
-  resolveRuntimeRedirectUri,
-} from '@infra/google-drive/ExpoOAuthBrowserTransport';
 import { ExpoDriveFileIo, FetchDriveHttpTransport } from '@infra/google-drive/ExpoDriveTransport';
 import { GoogleDriveAppDataClient } from '@infra/google-drive/GoogleDriveAppDataClient';
 import type { GoogleDriveBackupClient, GoogleOAuthSessionPort } from '@infra/google-drive/GoogleDriveClient';
-import { GoogleOAuthPkceClient, resolveEnvGoogleOAuthConfig } from '@infra/google-drive/GoogleOAuthPkceClient';
+import { resolveEnvGoogleOAuthConfig } from '@infra/google-drive/GoogleOAuthPkceClient';
+import {
+  createDefaultNativeGoogleAuthAdapter,
+  defaultRevokeHttpPost,
+  NativeAndroidGoogleAuthClient,
+} from '@infra/google-drive/NativeAndroidGoogleAuthClient';
 import { SecureOAuthTokenStore } from '@infra/google-drive/SecureOAuthTokenStore';
 import { ExpoSecureStorageService } from '@infra/security/SecureStorageService';
 import { ExpoFileSystemAdapter } from '@infra/storage/ExpoFileSystemAdapter';
@@ -351,15 +351,11 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   const backupPrefsRepo = new BackupPreferencesRepository(settingsRepo);
   const oauthEnv = resolveEnvGoogleOAuthConfig();
   const oauthTokenStore = new SecureOAuthTokenStore(keyStore);
-  const googleOAuth = new GoogleOAuthPkceClient(
+  const googleOAuth = new NativeAndroidGoogleAuthClient(
     oauthTokenStore,
-    cryptoProvider,
-    new ExpoOAuthBrowserAdapter(),
-    defaultOAuthHttpPost,
-    {
-      clientId: oauthEnv.clientId,
-      redirectUri: resolveRuntimeRedirectUri(),
-    }
+    createDefaultNativeGoogleAuthAdapter(),
+    defaultRevokeHttpPost,
+    oauthEnv.clientId
   );
   const googleDriveClient = new GoogleDriveAppDataClient(
     googleOAuth,

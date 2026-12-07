@@ -5,9 +5,12 @@ import { GOOGLE_DRIVE_APPDATA_SCOPE, type DriveConnectionStatus } from './Google
 
 export const GOOGLE_OAUTH_TOKEN_STORAGE_KEY = 'ruvilo.google_oauth.appdata.v1';
 
+export type OAuthAuthMode = 'NATIVE_PLAY_SERVICES' | 'PKCE';
+
 export interface StoredOAuthTokenRecord {
   readonly accessToken: string;
   readonly refreshToken: string | null;
+  readonly authMode?: OAuthAuthMode;
   readonly tokenType: 'Bearer';
   readonly expiresAtMs: number;
   readonly scope: typeof GOOGLE_DRIVE_APPDATA_SCOPE;
@@ -19,6 +22,7 @@ export interface StoredOAuthTokenRecord {
 const storedOAuthSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string().nullable(),
+  authMode: z.enum(['NATIVE_PLAY_SERVICES', 'PKCE']).optional(),
   tokenType: z.literal('Bearer'),
   expiresAtMs: z.number().finite(),
   scope: z.literal(GOOGLE_DRIVE_APPDATA_SCOPE),
@@ -54,7 +58,8 @@ export function validateGrantedAppDataScope(rawScope?: string | null): typeof GO
 
 /**
  * Hardware-backed token persistence (`ExpoSecureStorageService`) for Google Drive OAuth.
- * Never persists tokens in SQLite or plaintext logs (`SEC-003`, `ADR-010`).
+ * Supports short-lived Android Play Services `AuthorizationClient` access tokens (`refreshToken: null`)
+ * as well as legacy PKCE records without persisting tokens in SQLite or plaintext logs (`SEC-003`, `ADR-010`).
  */
 export class SecureOAuthTokenStore {
   constructor(private readonly secureStore: SecureKeyStorePort) {}

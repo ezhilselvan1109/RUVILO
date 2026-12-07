@@ -348,7 +348,7 @@ export function BackupRestoreHubScreen({
                   </View>
 
                   <Text style={[tokens.typography.bodySmall, { color: tokens.colors.textSecondary }]}>
-                    RUVILO uses PKCE OAuth with app-private Google Drive storage (`drive.appdata`). Backups are end-to-end encrypted (`RVBAK2`) before leaving this phone.
+                    RUVILO uses Google Play Services native Android authorization for app-private Google Drive storage (`drive.appdata`). Backups are end-to-end encrypted (`RVBAK2`) before leaving this phone.
                   </Text>
 
                   {!overview.clientIdConfigured ? (

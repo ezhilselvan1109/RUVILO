@@ -111,7 +111,10 @@ function mapDriveFileToSummary(item: z.infer<typeof driveFileSchema>): DriveBack
  */
 export class GoogleDriveAppDataClient implements GoogleDriveBackupClient {
   constructor(
-    private readonly oauth: Pick<GoogleOAuthSessionPort, 'getValidAccessToken' | 'markNeedsReauth'>,
+    private readonly oauth: Pick<
+      GoogleOAuthSessionPort,
+      'getValidAccessToken' | 'markNeedsReauth' | 'trySilentRenewOnUnauthorized'
+    >,
     private readonly http: DriveHttpTransport,
     private readonly fileIo: DriveFileIoPort,
     private readonly uploadChunkBytes: number = DEFAULT_DRIVE_UPLOAD_CHUNK_BYTES
@@ -361,6 +364,30 @@ export class GoogleDriveAppDataClient implements GoogleDriveBackupClient {
         throw new RestoreError(msg, detail);
       }
       throw new BackupError(msg, detail);
+    }
+
+    if (res.status === 401 && this.oauth.trySilentRenewOnUnauthorized) {
+      const renewedToken = await this.oauth.trySilentRenewOnUnauthorized();
+      if (renewedToken) {
+        try {
+          res = await this.http.request({
+            url: params.url,
+            method: params.method,
+            headers: {
+              ...params.headers,
+              Authorization: `Bearer ${renewedToken}`,
+            },
+            body: params.body,
+          });
+        } catch (err) {
+          const msg = 'Unable to reach Google Drive. Check internet connection and retry.';
+          const detail = err instanceof Error ? redactText(err.message) : undefined;
+          if (params.context === 'download' || params.context === 'metadata') {
+            throw new RestoreError(msg, detail);
+          }
+          throw new BackupError(msg, detail);
+        }
+      }
     }
 
     if (!res.ok) {

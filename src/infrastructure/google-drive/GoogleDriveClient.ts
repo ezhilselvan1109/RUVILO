@@ -48,6 +48,7 @@ export interface GoogleOAuthSessionPort extends GoogleOAuthPort {
   getConnectionDetails(): Promise<OAuthConnectionState>;
   connectInteractive(): Promise<OAuthConnectionState>;
   markNeedsReauth(reason?: string): Promise<void>;
+  trySilentRenewOnUnauthorized?(): Promise<string | null>;
 }
 
 /**

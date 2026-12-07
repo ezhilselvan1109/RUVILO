@@ -25,6 +25,7 @@
       "react-native-quick-crypto",
       "./plugins/withSqlCipherOpenSsl",
       "./plugins/withFlagSecure",
+      "./plugins/withGoogleDriveAuth",
       "expo-sharing",
       "expo-web-browser",
       "expo-background-task"

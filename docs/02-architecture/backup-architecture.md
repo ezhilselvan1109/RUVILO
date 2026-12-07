@@ -16,7 +16,7 @@
 
 ## 2. Google OAuth & `appDataFolder` Storage (`ADR-010`)
 
-- **OAuth Scope & PKCE Flow:** Uses mobile **OAuth 2.0 PKCE** requesting strictly `https://www.googleapis.com/auth/drive.appdata` without embedding any `client_secret` in source control or app binaries (`SEC-005`). Tokens reside exclusively in Android Keystore / iOS Keychain.
+- **OAuth Scope & Android Native Authorization:** Uses **Google Play Services `Identity.getAuthorizationClient`** requesting strictly `https://www.googleapis.com/auth/drive.appdata` for `com.ruvilo.app` without embedding any `client_secret`, browser redirects, or `openid`/`profile`/`email` scopes (`SEC-005`). Short-lived access tokens (`refreshToken: null`) reside exclusively in Android Keystore via `ExpoSecureStorageService` and renew silently via Play Services when expired.
 - **Private App-Managed Storage (`appDataFolder`):**
   - **Upload & Download:** Resumable uploads (`uploadType=resumable`, `parents: ['appDataFolder']`) and authenticated media downloads to app-private staging.
   - **Listing & Version Handling:** `files.list` with `spaces=appDataFolder` reads Drive `appProperties` (`schema_version`, `created_at_utc`, `last_local_mutation_utc`, `sha256_hex`) to display sorted snapshot versions inside RUVILO's Backup & Restore UI.
@@ -129,14 +129,14 @@ sequenceDiagram
 sequenceDiagram
     actor Owner
     participant UI as "Restore Screen (Device B)"
-    participant Auth as "PKCE OAuth + Keychain/Keystore"
+    participant Auth as "Android AuthorizationClient + Keystore"
     participant Drive as "Google Drive appDataFolder"
     participant Restore as "ExecuteAtomicRestoreUseCase"
     participant FS as "Local SQLite, Attachments & Marker"
 
     Owner->>UI: Connect Google Account on Device B
-    UI->>Auth: OAuth PKCE Consent (drive.appdata)
-    Auth-->>UI: Tokens stored in Device B Secure Storage
+    UI->>Auth: Play Services Authorize (drive.appdata)
+    Auth-->>UI: Access token stored in Device B Keystore
     UI->>Drive: List appDataFolder snapshots (metadata)
     Drive-->>UI: Sorted snapshot list
     Owner->>UI: Select snapshot & enter Passphrase / Recovery Key (OD-013)
