@@ -1,3 +1,9 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T10 Release APK, OPPO A16 QA, Docs Sync & Completion Report
+
+- Passed full `npm run typecheck` (`0`), `npm run lint` (`0`), and repository-wide `npx jest --runInBand` (`59/59` suites, `259/259` tests `PASS`).
+- Executed clean Android prebuild and `arm64-v8a` Release APK build (`48,130,552` bytes; SHA-256 `2846DE1434FABB30DA35B00115422A365971C0B95AEFDF9A80FA06F1E7EC5BDF`).
+- Executed read-only OPPO A16 (`CPH2269`) runtime QA (`4272 ms` cold launch, `4` screenshots under [device-verification](docs/03-ui-ux/device-verification/), hardware `FLAG_SECURE` `0`-byte capture proof on `SCR-25` & `SCR-26`, clean `logcat`); synchronized [backup-architecture.md](docs/02-architecture/backup-architecture.md), [screen-inventory.md](docs/03-ui-ux/screen-inventory.md), [wave-4-feature-breakdown.md](docs/04-planning/wave-4-feature-breakdown.md), and published [wave-4-feature-12-completion-report.md](docs/04-planning/wave-4-feature-12-completion-report.md) (`F7-REV-003` **`CLOSED`**; `STEP-7.7` **`DEFERRED`** pending Device B).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T09 Security, Policy & Fault-Injection Coverage
 
 - Added [backupPolicies.test.ts](tests/unit/features/backupPolicies.test.ts) validating passphrase/recovery-key constraints, path-traversal rejections, manifest validation, `OD-008` timestamp boundary comparisons, and automatic schedule/catch-up eligibility.

@@ -65,11 +65,10 @@ Per [feature-implementation-plan.md](file:///d:/learning/RUVILO/docs/04-planning
    - Windows build host requires `ANDROID_HOME=R:\` junction for CMake/Gradle Release builds (`WAVE-2` item 6).
 
 
-## 4. Project Owner Decision Update — 2026-12-06
+## 4. Project Owner Decision & Execution Update — 2026-12-07
 
-- W4-F2 (F2-T01–F2-T06): COMPLETED / OWNER_APPROVED.
-- W4-F11: SCOPE_APPROVED; Q1 Option A (expo-print + expo-sharing PDF, pure-TypeScript CSV), Q2 Both (Share Sheet + Save to Downloads), Q3 Reports-tab Business / Consolidated mode, and Q4 FLAG_SECURE when enabled.
-- W4-F11 implementation has not been authorized to start. SCR-22 transaction-row drilldown is APPROVED (Option B: navigate to existing `IncomeDetail`, `ExpenseDetail`, and `SalarySlip` routes); implementation remains NOT_STARTED / START_AUTHORIZATION_REQUIRED pending technical preflight and a separate explicit start instruction.
-- W4-F12 remains NOT_IMPLEMENTED and out of scope.
+- **`W4-F2` (`F2-T01`–`F2-T06`):** `COMPLETED / OWNER_APPROVED` (`2026-12-06`).
+- **`W4-F11` (`F11-T01`–`F11-T08`):** `COMPLETED / OWNER_APPROVED` (`2026-12-07`, commit `8cbcbd1`).
+- **`W4-F12` (`F12-T01`–`F12-T10`):** **`OWNER_AUTHORIZED_TO_START` (`2026-12-07`) -> `COMPLETED` pending Final Owner Acceptance**; `F7-REV-003` (`v2 -> v3` restore test) **`CLOSED`** via [v2ToV3RestoreMigration.test.ts](file:///d:/learning/RUVILO/tests/integration/backup-restore/v2ToV3RestoreMigration.test.ts); `STEP-7.7` physical Device A -> Device B restoration remains honestly **`DEFERRED`** pending availability of a second physical Android handset. See [wave-4-feature-12-completion-report.md](file:///d:/learning/RUVILO/docs/04-planning/wave-4-feature-12-completion-report.md).
 
 Canonical decision record: [wave-4-owner-decision-record.md](wave-4-owner-decision-record.md).

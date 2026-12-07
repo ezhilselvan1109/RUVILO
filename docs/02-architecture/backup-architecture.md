@@ -1,6 +1,6 @@
 # Google Drive Backup and Restore Architecture — RUVILO
 
-**Document Status:** `APPROVED` (`2026-12-02` — `ADR-010`, `ADR-011`, `OD-008`, `OD-013`, `ARCH-FIX-001` §G–H; `ADR-003` SQLCipher Snapshot Handling Subject to Mandatory 8-Point PoC)  
+**Document Status:** `IMPLEMENTED` (`2026-12-07` — `W4-F12` (`F12-T01`–`F12-T10`), SQLCipher Snapshot PoC Verified, `ADR-010`, `ADR-011`, `OD-008`, `OD-013`, `ARCH-FIX-001` §G–H)
 **Related Requirements:** `FR-BACKUP-001`–`004`, `FR-RESTORE-001`–`003`, `BRR-001`–`006`, `NFR-BACKUP-001`, `NFR-RESTORE-001`, `NFR-SECURITY-002`
 
 ---
