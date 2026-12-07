@@ -828,7 +828,7 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
     app.unmount();
   });
 
-  test('3. SettingsHubScreen enforces !isLocked guard, switches & persists Light/Dark themes, verifies crypto, keeps encryption mandatory, and shows Wave 4 Backup Pending', async () => {
+  test('3. SettingsHubScreen enforces !isLocked guard, switches & persists Light/Dark themes, verifies crypto, keeps encryption mandatory, and wires Backup & Restore hub', async () => {
     useSessionStore.setState({ isLocked: true });
     const lockedApp = await mountAndFlush(() =>
       React.createElement(ThemeProvider, {
@@ -854,6 +854,7 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
     const onOpenBusinessSwitcher = jest.fn();
     const onEditActiveOwner = jest.fn();
     const onEditActiveBusiness = jest.fn();
+    const onOpenBackupHub = jest.fn();
 
     const app = await mountAndFlush(() =>
       React.createElement(ThemeProvider, {
@@ -864,6 +865,7 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
             onOpenBusinessSwitcher,
             onEditActiveOwner,
             onEditActiveBusiness,
+            onOpenBackupHub,
             onWorkspaceReset: jest.fn(),
           }),
         }),
@@ -877,13 +879,13 @@ describe('RED-013 UI Tests — CashAdjustmentScreen, SettingsHubScreen & Wave 4 
     expect(text).toContain('Local Data Encryption');
     expect(text).toContain('Always Active');
     expect(text).toContain('Google Drive Backup & Restore');
-    expect(text).toContain('Wave 4 Pending');
-    expect(text).toContain('Wave 4 Backup & Restore Pending (W4-F12)');
+    expect(text).toContain('Not Connected');
     expect(text).toContain('Owners: 1 · Active Businesses for Owner: 1');
 
-    // SQLCipher row and Wave 4 Pending backup row must be non-interactive (no fake toggle or backup trigger)
+    // SQLCipher row remains non-interactive; Backup & Restore row navigates to BackupRestoreHub
     expect(findByTestID(tree, 'settings-sqlcipher-row')!.type).toBe('View');
-    expect(findByTestID(tree, 'settings-backup-pending-row')!.type).toBe('View');
+    (findByTestID(tree, 'settings-backup-hub-row')!.props.onPress as () => void)();
+    expect(onOpenBackupHub).toHaveBeenCalledTimes(1);
 
     // Navigation callbacks wired cleanly
     (findByTestID(tree, 'settings-edit-owner-row')!.props.onPress as () => void)();

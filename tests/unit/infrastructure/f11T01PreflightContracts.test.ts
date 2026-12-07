@@ -42,10 +42,10 @@ describe('F11-T01 Live Technical Preflight Contracts', () => {
     expect(appJson.expo.plugins).toContain('expo-sharing');
   });
 
-  test('exposes installed expo-print, expo-sharing, and SAF TypeScript contracts without schema or route drift', () => {
+  test('exposes installed expo-print, expo-sharing, and SAF TypeScript contracts without schema or W4-F11 route drift', () => {
     expect(LATEST_SCHEMA_VERSION).toBe(3);
-    expect(fs.existsSync(path.join(ROOT, 'src/features/backup/screens'))).toBe(false);
-    expect(fs.existsSync(path.join(ROOT, 'src/features/restore/screens'))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, 'src/features/backup/screens/BackupRestoreHubScreen.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT, 'src/features/restore/screens/DriveRestoreFlowScreen.tsx'))).toBe(true);
 
     const navTypes = fs.readFileSync(path.join(ROOT, 'src/navigation/types.ts'), 'utf8');
     expect(navTypes).not.toContain('ConsolidatedReports');

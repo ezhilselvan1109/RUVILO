@@ -47,12 +47,14 @@ export function SettingsHubScreen({
   onOpenBusinessSwitcher,
   onEditActiveOwner,
   onEditActiveBusiness,
+  onOpenBackupHub,
   onWorkspaceReset,
 }: {
   onOpenOwnerSwitcher: () => void;
   onOpenBusinessSwitcher: () => void;
   onEditActiveOwner: () => void;
   onEditActiveBusiness: (businessId: string) => void;
+  onOpenBackupHub?: () => void;
   onWorkspaceReset: () => void;
 }) {
   const { mode, tokens, setThemeMode } = useAppTheme();
@@ -77,6 +79,7 @@ export function SettingsHubScreen({
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [autoLockSeconds, setAutoLockSeconds] = useState('0');
   const [flagSecure, setFlagSecure] = useState(true);
+  const [driveStatusLabel, setDriveStatusLabel] = useState<'Connected' | 'Needs Reauth' | 'Not Connected'>('Not Connected');
   const [toast, setToast] = useState<{
     visible: boolean;
     tone: 'success' | 'warning' | 'error' | 'info';
@@ -118,6 +121,17 @@ export function SettingsHubScreen({
     setAutoLockSeconds(String(prefs.security.autoLockSeconds));
     setFlagSecure(prefs.security.flagSecureEnabled);
     await syncFlagSecurePreference(prefs.security.flagSecureEnabled);
+    const oauthPort = (getAppContainer() as { googleOAuth?: { getConnectionStatus?: () => Promise<string> } }).googleOAuth;
+    if (oauthPort?.getConnectionStatus) {
+      const status = await oauthPort.getConnectionStatus().catch(() => 'DISCONNECTED');
+      setDriveStatusLabel(
+        status === 'CONNECTED'
+          ? 'Connected'
+          : status === 'NEEDS_REAUTH'
+            ? 'Needs Reauth'
+            : 'Not Connected'
+      );
+    }
   }, [isLocked]);
 
   useEffect(() => {
@@ -629,17 +643,17 @@ export function SettingsHubScreen({
         <SettingsRow
           icon="cloudUpload"
           title="Google Drive Backup & Restore"
-          subtitle="Encrypted Drive snapshots, recovery vault & restore wizard arrive in Wave 4 (W4-F12). SQLite remains primary local storage."
-          badgeText="Wave 4 Pending"
-          badgeTone="neutral"
-          testID="settings-backup-pending-row"
-        />
-
-        <StateBanner
-          kind="info"
-          title="Wave 4 Backup & Restore Pending (W4-F12)"
-          description="This build works 100% offline using local encrypted SQLite/SQLCipher. Google Drive backup & restore UI (SCR-24–SCR-26) is not enabled yet and never performs real-time cloud sync."
-          testID="settings-backup-pending-banner"
+          subtitle="Manage encrypted RVBAK2 backups, Recovery Passphrase, automatic schedules, and atomic Drive restore."
+          badgeText={driveStatusLabel}
+          badgeTone={
+            driveStatusLabel === 'Connected'
+              ? 'success'
+              : driveStatusLabel === 'Needs Reauth'
+                ? 'danger'
+                : 'neutral'
+          }
+          onPress={onOpenBackupHub}
+          testID="settings-backup-hub-row"
         />
       </View>
 

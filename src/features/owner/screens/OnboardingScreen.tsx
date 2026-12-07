@@ -89,7 +89,13 @@ function StepIndicator({ step }: { step: OnboardingStep }) {
   );
 }
 
-export function OnboardingScreen({ onCompleted }: { onCompleted: () => void }) {
+export function OnboardingScreen({
+  onCompleted,
+  onOpenDriveRestore,
+}: {
+  onCompleted: () => void;
+  onOpenDriveRestore?: () => void;
+}) {
   const { mode, tokens } = useAppTheme();
   const setActiveOwner = useSessionStore((s) => s.setActiveOwner);
   const setActiveBusiness = useSessionStore((s) => s.setActiveBusiness);
@@ -285,6 +291,15 @@ export function OnboardingScreen({ onCompleted }: { onCompleted: () => void }) {
               rightIcon="chevronRight"
               onPress={() => setStep('owner')}
             />
+            {onOpenDriveRestore ? (
+              <AppButton
+                testID="onboarding-restore-drive-btn"
+                title="Restore from Google Drive"
+                size="md"
+                variant="secondary"
+                onPress={onOpenDriveRestore}
+              />
+            ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>

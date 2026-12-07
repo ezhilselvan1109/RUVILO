@@ -28,6 +28,10 @@ import { CashAdjustmentScreen } from '@features/cash/screens/CashAdjustmentScree
 import { OnboardingScreen } from '@features/owner/screens/OnboardingScreen';
 import { OwnerFormScreen } from '@features/owner/screens/OwnerFormScreen';
 import { AppLockScreen } from '@features/settings/screens/AppLockScreen';
+import { BackupRestoreHubScreen } from '@features/backup/screens/BackupRestoreHubScreen';
+import { RecoveryCredentialsScreen } from '@features/backup/screens/RecoveryCredentialsScreen';
+import { DriveRestoreFlowScreen } from '@features/restore/screens/DriveRestoreFlowScreen';
+import { RestoreRecoveryDiagnosticScreen } from '@features/restore/screens/RestoreRecoveryDiagnosticScreen';
 import { BottomSheetPortalProvider } from '@shared/components/BottomSheetModal';
 import { AppTheme, useAppTheme } from '@theme/theme';
 import type { RootStackParamList } from './types';
@@ -40,6 +44,7 @@ export function RootNavigator() {
   const activeOwnerId = useSessionStore((s) => s.activeOwnerId);
   const isLocked = useSessionStore((s) => s.isLocked);
   const [hasOwners, setHasOwners] = useState<boolean | null>(null);
+  const [showOnboardingRestore, setShowOnboardingRestore] = useState(false);
 
   const checkOwners = useCallback(async () => {
     const owners = await getAppContainer().ownerUseCases.listOwnersWithCounts();
@@ -66,7 +71,21 @@ export function RootNavigator() {
       />
       {!hasOwners ? (
         <BottomSheetPortalProvider>
-          <OnboardingScreen onCompleted={() => setHasOwners(true)} />
+          {showOnboardingRestore ? (
+            <DriveRestoreFlowScreen
+              entryPoint="onboarding"
+              onBack={() => setShowOnboardingRestore(false)}
+              onRestoreCompleted={async () => {
+                await checkOwners();
+                setShowOnboardingRestore(false);
+              }}
+            />
+          ) : (
+            <OnboardingScreen
+              onCompleted={() => setHasOwners(true)}
+              onOpenDriveRestore={() => setShowOnboardingRestore(true)}
+            />
+          )}
         </BottomSheetPortalProvider>
       ) : (
         <>
@@ -106,6 +125,55 @@ export function RootNavigator() {
               <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
               <Stack.Screen name="ClosedPeriods" component={ClosedPeriodsScreen} />
               <Stack.Screen name="CashAdjustment" component={CashAdjustmentScreen} />
+              <Stack.Screen name="BackupRestoreHub">
+                {(props) => (
+                  <BackupRestoreHubScreen
+                    onBack={() => props.navigation.goBack()}
+                    onOpenRecoveryCredentials={() => props.navigation.navigate('RecoveryCredentials')}
+                    onOpenDriveRestore={() =>
+                      props.navigation.navigate('DriveRestoreFlow', { entryPoint: 'settings' })
+                    }
+                    onOpenRecoveryDiagnostics={() =>
+                      props.navigation.navigate('RestoreRecoveryDiagnostic', { errorMessage: null })
+                    }
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="RecoveryCredentials">
+                {(props) => (
+                  <RecoveryCredentialsScreen
+                    onBack={() => props.navigation.goBack()}
+                    onCompleted={() => props.navigation.goBack()}
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="DriveRestoreFlow">
+                {(props) => (
+                  <DriveRestoreFlowScreen
+                    entryPoint={props.route.params?.entryPoint ?? 'settings'}
+                    onBack={() => props.navigation.goBack()}
+                    onRestoreCompleted={async () => {
+                      await checkOwners();
+                      props.navigation.reset({
+                        index: 0,
+                        routes: [{ name: 'WorkspaceShell' }],
+                      });
+                    }}
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="RestoreRecoveryDiagnostic">
+                {(props) => (
+                  <RestoreRecoveryDiagnosticScreen
+                    errorMessage={props.route.params?.errorMessage ?? null}
+                    onRetryInitialization={() => props.navigation.goBack()}
+                    onOpenDriveRestore={() =>
+                      props.navigation.navigate('DriveRestoreFlow', { entryPoint: 'recovery' })
+                    }
+                    onDismiss={() => props.navigation.goBack()}
+                  />
+                )}
+              </Stack.Screen>
             </Stack.Navigator>
           </BottomSheetPortalProvider>
           <AppLockScreen visible={isLocked} />

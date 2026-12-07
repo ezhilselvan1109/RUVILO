@@ -25,4 +25,8 @@ export type RootStackParamList = {
   ExpenseDetail: { expenseId: string };
   ClosedPeriods: undefined;
   CashAdjustment: { initialType?: CashAdjustmentType } | undefined;
+  BackupRestoreHub: undefined;
+  DriveRestoreFlow: { entryPoint?: 'settings' | 'onboarding' | 'recovery' } | undefined;
+  RecoveryCredentials: undefined;
+  RestoreRecoveryDiagnostic: { errorMessage?: string | null } | undefined;
 };

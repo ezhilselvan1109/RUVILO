@@ -60,6 +60,10 @@ jest.mock('@shared/components/LoadingScreen', () => ({
   LoadingScreen: 'LoadingScreen',
 }));
 
+jest.mock('@features/restore/screens/RestoreRecoveryDiagnosticScreen', () => ({
+  RestoreRecoveryDiagnosticScreen: 'RestoreRecoveryDiagnosticScreen',
+}));
+
 const mockSessionState = {
   dbStatus: 'UNINITIALIZED' as 'UNINITIALIZED' | 'INITIALIZING' | 'READY' | 'ERROR',
   activeOwnerId: null as string | null,

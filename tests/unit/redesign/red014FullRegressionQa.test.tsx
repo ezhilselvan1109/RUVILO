@@ -485,11 +485,13 @@ describe('RED-014 Cross-Cutting Regression & Visual QA Suite', () => {
     const repoRoot = path.resolve(__dirname, '../../..');
     const srcRoot = path.join(repoRoot, 'src');
 
-    // D5 Wave 4 W4-F12 unimplemented modules remain absent; W4-F11 completed without RootStack ConsolidatedReports route
+    // W4-F11 & W4-F12 implemented screens present; W4-F11 ConsolidatedReports remains tab-hosted (not RootStack)
     expect(fs.existsSync(path.join(srcRoot, 'features', 'reports', 'screens', 'BusinessReportsScreen.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(srcRoot, 'features', 'reports', 'screens', 'ConsolidatedReportsScreen.tsx'))).toBe(true);
-    expect(fs.existsSync(path.join(srcRoot, 'features', 'backup', 'screens'))).toBe(false);
-    expect(fs.existsSync(path.join(srcRoot, 'features', 'restore', 'screens'))).toBe(false);
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'backup', 'screens', 'BackupRestoreHubScreen.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'backup', 'screens', 'RecoveryCredentialsScreen.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'restore', 'screens', 'DriveRestoreFlowScreen.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(srcRoot, 'features', 'restore', 'screens', 'RestoreRecoveryDiagnosticScreen.tsx'))).toBe(true);
 
     // Collect all UI source files outside theme token definitions
     const collectedFiles: string[] = [];

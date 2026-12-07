@@ -9,6 +9,7 @@ import {
   type NetworkStateSnapshot,
 } from '../domain/backupSchedulePolicy';
 import type { BackupHistoryRecord, BackupHistoryRepository } from '../repositories/BackupHistoryRepository';
+export type { BackupHistoryRecord, BackupRunStatus, BackupTriggerType } from '../repositories/BackupHistoryRepository';
 import { BackupPreferencesRepository } from '../repositories/BackupPreferencesRepository';
 import type {
   BackgroundSchedulerAvailability,

@@ -236,6 +236,7 @@ export function WorkspaceShellScreen({
               onEditActiveBusiness={(id) =>
                 navigation.navigate('BusinessForm', { mode: 'edit', businessId: id })
               }
+              onOpenBackupHub={() => navigation.navigate('BackupRestoreHub')}
               onWorkspaceReset={onWorkspaceReset}
             />
           ) : activeTab === 'Team' ? (

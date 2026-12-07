@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, type AppStateStatus, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { TenantIsolationError } from '@core/errors/AppError';
 import { Logger } from '@core/logging/Logger';
 import { useSessionStore } from '@core/session/SessionStore';
+import { RestoreRecoveryDiagnosticScreen } from '@features/restore/screens/RestoreRecoveryDiagnosticScreen';
 import { LoadingScreen } from '@shared/components/LoadingScreen';
-import { AppTheme, useAppTheme } from '@theme/theme';
+import { useAppTheme } from '@theme/theme';
 import { getAppContainer, initializeAppContainer } from '../container';
 
 export function DatabaseProvider({ children }: { children: React.ReactNode }) {
@@ -167,38 +168,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   if (dbStatus === 'ERROR') {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.title}>Database Initialization Failed</Text>
-        <Text style={styles.detail}>{lastError ?? 'Unknown storage error.'}</Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={styles.retryBtn}
-          onPress={() => setAttempt((n) => n + 1)}
-        >
-          <Text style={styles.retryText}>Retry Initialization</Text>
-        </TouchableOpacity>
-      </View>
+      <RestoreRecoveryDiagnosticScreen
+        errorMessage={lastError ?? 'Unknown storage error.'}
+        onRetryInitialization={() => setAttempt((n) => n + 1)}
+      />
     );
   }
 
   return <>{children}</>;
 }
-
-const styles = StyleSheet.create({
-  errorContainer: {
-    flex: 1,
-    backgroundColor: AppTheme.colors.background,
-    padding: AppTheme.spacing.lg,
-    justifyContent: 'center',
-  },
-  title: { color: AppTheme.colors.error, fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  detail: { color: AppTheme.colors.textSecondary, fontSize: 14, marginBottom: 20 },
-  retryBtn: {
-    minHeight: AppTheme.minTouchTargetDp,
-    backgroundColor: AppTheme.colors.primary,
-    borderRadius: AppTheme.radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  retryText: { color: AppTheme.colors.primaryText, fontWeight: '600' },
-});
