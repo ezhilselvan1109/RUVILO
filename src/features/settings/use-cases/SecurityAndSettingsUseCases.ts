@@ -355,6 +355,8 @@ export class SecurityAndSettingsUseCases {
 
     await this.secureStore.deleteItemAsync(PIN_RECORD_KEY);
     await this.secureStore.deleteItemAsync(PIN_LOCKOUT_KEY);
+    await this.secureStore.deleteItemAsync('ruvilo.google_oauth.appdata.v1');
+    await this.secureStore.deleteItemAsync('ruvilo.backup.recovery_vault.v1');
     useSessionStore.getState().resetSessionState();
     // Read light sanity count to ensure DB stays open & encrypted
     await this.db.getFirstAsync<{ cnt: number }>('SELECT count(*) AS cnt FROM owners;');

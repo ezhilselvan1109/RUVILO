@@ -14,11 +14,39 @@ import { SQLiteBusinessRepository, type BusinessRepository } from '@database/rep
 import { SQLiteOwnerRepository, type OwnerRepository } from '@database/repositories/OwnerRepository';
 import type { NativeCryptoProvider } from '@infra/crypto/CryptoService';
 import { QuickCryptoProvider } from '@infra/crypto/QuickCryptoProvider';
+import {
+  ExpoOAuthBrowserAdapter,
+  defaultOAuthHttpPost,
+  resolveRuntimeRedirectUri,
+} from '@infra/google-drive/ExpoOAuthBrowserTransport';
+import { ExpoDriveFileIo, FetchDriveHttpTransport } from '@infra/google-drive/ExpoDriveTransport';
+import { GoogleDriveAppDataClient } from '@infra/google-drive/GoogleDriveAppDataClient';
+import type { GoogleDriveBackupClient, GoogleOAuthSessionPort } from '@infra/google-drive/GoogleDriveClient';
+import { GoogleOAuthPkceClient, resolveEnvGoogleOAuthConfig } from '@infra/google-drive/GoogleOAuthPkceClient';
+import { SecureOAuthTokenStore } from '@infra/google-drive/SecureOAuthTokenStore';
 import { ExpoSecureStorageService } from '@infra/security/SecureStorageService';
 import { ExpoFileSystemAdapter } from '@infra/storage/ExpoFileSystemAdapter';
 import { RestoreStateStore } from '@infra/storage/RestoreStateStore';
 import { SQLiteBackupHistoryRepository, type BackupHistoryRepository } from '@features/backup/repositories/BackupHistoryRepository';
+import { BackupPreferencesRepository } from '@features/backup/repositories/BackupPreferencesRepository';
+import {
+  ExpoNetworkConnectivityAdapter,
+  ExpoWorkManagerBackupScheduler,
+  setRegisteredAutoBackupExecutor,
+  type BackgroundSchedulerPort,
+  type NetworkConnectivityPort,
+} from '@features/backup/services/AndroidBackgroundBackupScheduler';
+import { BackupCredentialVaultService } from '@features/backup/services/BackupCredentialVaultService';
+import { ExpoBackupPipelineIoAdapter } from '@features/backup/services/ExpoBackupPipelineIoAdapter';
+import { ExpoSqliteBackupSnapshotAdapter } from '@features/backup/services/ExpoSqliteBackupSnapshotAdapter';
+import { SqliteBackupMetadataCollector } from '@features/backup/services/SqliteBackupMetadataCollector';
 import { BackupCoordinator } from '@features/backup/use-cases/BackupCoordinator';
+import {
+  BackupPreferencesAndHistoryUseCase,
+  ConfigureRecoveryCredentialsUseCase,
+  RunManualBackupUseCase,
+} from '@features/backup/use-cases/BackupManagementUseCases';
+import { RunBackupPipeline } from '@features/backup/use-cases/RunBackupPipeline';
 import { SQLiteCategoryRepository, type CategoryRepository } from '@features/business/repositories/CategoryRepository';
 import { BusinessUseCases } from '@features/business/use-cases/BusinessUseCases';
 import {
@@ -118,7 +146,16 @@ export interface AppContainer {
   readonly reportExporter: ReportFileExporterPort;
   readonly settingsRepo: ApplicationSettingsRepository;
   readonly backupHistoryRepo: BackupHistoryRepository;
+  readonly backupPrefsRepo: BackupPreferencesRepository;
   readonly cryptoProvider: NativeCryptoProvider;
+  readonly googleOAuth: GoogleOAuthSessionPort;
+  readonly googleDriveClient: GoogleDriveBackupClient;
+  readonly backupVault: BackupCredentialVaultService;
+  readonly backupScheduler: BackgroundSchedulerPort;
+  readonly networkConnectivity: NetworkConnectivityPort;
+  readonly configureRecoveryCredentials: ConfigureRecoveryCredentialsUseCase;
+  readonly runManualBackup: RunManualBackupUseCase;
+  readonly backupManagement: BackupPreferencesAndHistoryUseCase;
   readonly ownerUseCases: OwnerUseCases;
   readonly businessUseCases: BusinessUseCases;
   readonly employeeUseCases: EmployeeUseCases;
@@ -231,6 +268,84 @@ export async function initializeAppContainer(): Promise<AppContainer> {
   });
   const settingsRepo = new ApplicationSettingsRepository(connection, txManager);
   const backupHistoryRepo = new SQLiteBackupHistoryRepository(connection, txManager);
+  await backupHistoryRepo.markStaleInProgressAsFailed().catch(() => 0);
+  const backupPrefsRepo = new BackupPreferencesRepository(settingsRepo);
+  const oauthEnv = resolveEnvGoogleOAuthConfig();
+  const oauthTokenStore = new SecureOAuthTokenStore(keyStore);
+  const googleOAuth = new GoogleOAuthPkceClient(
+    oauthTokenStore,
+    cryptoProvider,
+    new ExpoOAuthBrowserAdapter(),
+    defaultOAuthHttpPost,
+    {
+      clientId: oauthEnv.clientId,
+      redirectUri: resolveRuntimeRedirectUri(),
+    }
+  );
+  const googleDriveClient = new GoogleDriveAppDataClient(
+    googleOAuth,
+    new FetchDriveHttpTransport(),
+    new ExpoDriveFileIo()
+  );
+  const backupVault = new BackupCredentialVaultService(keyStore, cryptoProvider);
+  const backupScheduler = new ExpoWorkManagerBackupScheduler();
+  const networkConnectivity = new ExpoNetworkConnectivityAdapter();
+  const snapshotAdapter = new ExpoSqliteBackupSnapshotAdapter(
+    () => connection,
+    async () => (await getOrCreateDatabaseKeyHex(keyStore, generateOpenSslRandomHex32Async)).keyHex,
+    cryptoProvider,
+    fs,
+    Paths.document.uri
+  );
+  const metadataCollector = new SqliteBackupMetadataCollector(connection);
+  const backupPipelineIo = new ExpoBackupPipelineIoAdapter();
+  const backupStagingDir = new Directory(Paths.cache, 'ruvilo_backup_staging').uri;
+  const runBackupPipeline = new RunBackupPipeline(
+    cryptoProvider,
+    fs,
+    backupPipelineIo,
+    snapshotAdapter,
+    metadataCollector,
+    attachmentStorage,
+    backupHistoryRepo,
+    googleOAuth,
+    googleDriveClient,
+    backupStagingDir
+  );
+  const configureRecoveryCredentials = new ConfigureRecoveryCredentialsUseCase(backupVault);
+  const runManualBackup = new RunManualBackupUseCase(
+    backupVault,
+    googleOAuth,
+    networkConnectivity,
+    backupPrefsRepo,
+    runBackupPipeline
+  );
+  const backupManagement = new BackupPreferencesAndHistoryUseCase(
+    backupPrefsRepo,
+    backupHistoryRepo,
+    backupVault,
+    googleOAuth,
+    backupScheduler,
+    networkConnectivity,
+    metadataCollector,
+    runBackupPipeline,
+    runManualBackup
+  );
+  setRegisteredAutoBackupExecutor(async () => {
+    const res = await backupManagement.runAutomaticBackupCheck('BACKGROUND_WORKER');
+    if (res.outcome === 'SUCCEEDED' || res.outcome === 'SKIPPED_NO_CHANGES') return 'SUCCEEDED';
+    if (
+      res.outcome === 'DEFERRED_OFFLINE' ||
+      res.outcome === 'DEFERRED_WIFI_ONLY' ||
+      res.outcome === 'DEFERRED_OS' ||
+      res.outcome === 'NEEDS_REAUTH' ||
+      res.outcome === 'NEEDS_CREDENTIALS' ||
+      res.outcome === 'IDLE'
+    ) {
+      return 'DEFERRED';
+    }
+    return 'FAILED';
+  });
   const biometricService = new ExpoBiometricAuthService();
 
   const securityUseCases = new SecurityAndSettingsUseCases(
@@ -286,7 +401,16 @@ export async function initializeAppContainer(): Promise<AppContainer> {
     reportExporter,
     settingsRepo,
     backupHistoryRepo,
+    backupPrefsRepo,
     cryptoProvider,
+    googleOAuth,
+    googleDriveClient,
+    backupVault,
+    backupScheduler,
+    networkConnectivity,
+    configureRecoveryCredentials,
+    runManualBackup,
+    backupManagement,
     ownerUseCases,
     businessUseCases,
     employeeUseCases,
@@ -307,9 +431,15 @@ export async function initializeAppContainer(): Promise<AppContainer> {
       consolidatedReportRepo
     ),
     exportReport: new ExportReportUseCase(reportExporter),
-    backupCoordinator: new BackupCoordinator(cryptoProvider, backupHistoryRepo),
+    backupCoordinator: new BackupCoordinator(
+      cryptoProvider,
+      backupHistoryRepo,
+      googleOAuth,
+      googleDriveClient
+    ),
     restoreCoordinator: new RestoreCoordinator(cryptoProvider, fs, restoreStateStore),
     async dispose() {
+      setRegisteredAutoBackupExecutor(null);
       await connection.closeAsync();
       activeContainer = null;
     },

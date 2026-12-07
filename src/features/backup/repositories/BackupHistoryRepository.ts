@@ -37,6 +37,8 @@ export interface BackupHistoryRepository {
     errorSummary?: string | null;
   }): Promise<void>;
   listRecent(limit?: number): Promise<BackupHistoryRecord[]>;
+  getLastSucceeded(): Promise<BackupHistoryRecord | null>;
+  markStaleInProgressAsFailed(reason?: string): Promise<number>;
 }
 
 interface BackupHistoryDbRow {
@@ -146,5 +148,53 @@ export class SQLiteBackupHistoryRepository
       startedAtUtc: row.started_at_utc,
       completedAtUtc: row.completed_at_utc,
     }));
+  }
+
+  async getLastSucceeded(): Promise<BackupHistoryRecord | null> {
+    const row = await this.db.getFirstAsync<BackupHistoryDbRow>(
+      `SELECT id, trigger_type, drive_file_id, archive_name, schema_version,
+              archive_size_bytes, sha256_hex, encryption_scheme_version, status,
+              error_code, error_summary, started_at_utc, completed_at_utc
+       FROM backup_history
+       WHERE status = 'SUCCEEDED'
+       ORDER BY COALESCE(completed_at_utc, started_at_utc) DESC
+       LIMIT 1;`
+    );
+    if (!row) return null;
+    return {
+      id: row.id,
+      triggerType: row.trigger_type,
+      driveFileId: row.drive_file_id,
+      archiveName: row.archive_name,
+      schemaVersion: row.schema_version,
+      archiveSizeBytes: row.archive_size_bytes,
+      sha256Hex: row.sha256_hex,
+      encryptionSchemeVersion: row.encryption_scheme_version,
+      status: row.status,
+      errorCode: row.error_code,
+      errorSummary: row.error_summary,
+      startedAtUtc: row.started_at_utc,
+      completedAtUtc: row.completed_at_utc,
+    };
+  }
+
+  async markStaleInProgressAsFailed(
+    reason = 'Backup run interrupted before upload confirmation.'
+  ): Promise<number> {
+    const now = this.utcNow();
+    let updated = 0;
+    await this.txManager.runInTransaction(async (conn) => {
+      const res = await conn.runAsync(
+        `UPDATE backup_history
+         SET status = 'FAILED',
+             error_code = 'BACKUP_INTERRUPTED',
+             error_summary = ?,
+             completed_at_utc = ?
+         WHERE status = 'IN_PROGRESS';`,
+        [reason, now]
+      );
+      updated = res.changes;
+    });
+    return updated;
   }
 }

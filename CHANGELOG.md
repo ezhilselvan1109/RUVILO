@@ -1,3 +1,8 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T06 Backup Use Cases & WorkManager Scheduler
+
+- Installed `expo-background-task`, `expo-task-manager`, and `expo-network` (Android WorkManager & Wi-Fi constraint detection).
+- Implemented [backupSchedulePolicy.ts](src/features/backup/domain/backupSchedulePolicy.ts), [BackupPreferencesRepository.ts](src/features/backup/repositories/BackupPreferencesRepository.ts), [BackupCredentialVaultService.ts](src/features/backup/services/BackupCredentialVaultService.ts), [AndroidBackgroundBackupScheduler.ts](src/features/backup/services/AndroidBackgroundBackupScheduler.ts), and [BackupManagementUseCases.ts](src/features/backup/use-cases/BackupManagementUseCases.ts), wired cleanly in [container.ts](src/app/container.ts) and verified in [backupUseCasesAndScheduler.test.ts](tests/integration/backup-restore/backupUseCasesAndScheduler.test.ts).
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T05 ZIP Archive & Encrypted Backup Pipeline
 
 - Installed `fflate@0.8.3` for cross-platform Deflate ZIP packaging & verification.
