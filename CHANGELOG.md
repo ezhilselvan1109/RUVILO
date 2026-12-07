@@ -1,3 +1,7 @@
+## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T02 `F7-REV-003` `v2 -> v3` Restore Test Closed
+
+- Resolved carried finding **`F7-REV-003`** with [v2ToV3RestoreMigration.test.ts](tests/integration/backup-restore/v2ToV3RestoreMigration.test.ts): verifies WAL-clean `v2` SQLite snapshot inside `RVBAK2` archive, tampered-chunk rejection, portable passphrase/recovery-key decryption, forward `v2 -> v3` `MigrationRunner` upgrade, `PRAGMA foreign_key_check`, historical financial/payroll data retention, and atomic migration failure & swap rollback without modifying migration history.
+
 ## 2026-12-07 — Wave 4 Feature 12 (`W4-F12`): F12-T01 Backup Foundation Audit
 
 - Authorized to start W4-F12 (`OWNER_AUTHORIZED_TO_START`) and completed **`F12-T01 — Existing Backup Foundation Audit`**:
